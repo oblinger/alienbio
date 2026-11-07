@@ -8,5 +8,4 @@ stones:
   pebbles:
     prefix: P
   inbox:
-agent: ABIO
 namespace: true
