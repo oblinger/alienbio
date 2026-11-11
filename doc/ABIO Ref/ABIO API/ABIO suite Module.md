@@ -1,4 +1,4 @@
-:>> [[ABIO]] → [[ABIO Ref]] → [[ABIO API]] → [ABIO suite Module](ha://p/ABIO%20suite%20Module) 
+:>> [[ABIO]] → [[ABIO Ref]] → [[ABIO API]] → [ABIO suite Module](ha://pop/ABIO~suite~Module) 
 # Suite Module
 Suite construction and the suite runtime: blocks and skeletons, worlds, tasks and objectives, the brief, the runner, mass trials, the experiment harness, and the Expr heads over all of it (`expr_heads`, `expr_experiment`, `rate_law`).
 

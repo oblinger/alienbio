@@ -1,7 +1,7 @@
 ---
 description: "`TransportFlux`, `GeneralFlow`, `Flow` and `apply_flows`: amount-conserving transport between compartments and the flow pass both simulators run. Source: `src/alienbio/bio/flow.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO TransportFlux](ha://p/ABIO%20TransportFlux) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO TransportFlux](ha://pop/ABIO~TransportFlux) 
 # ABIO TransportFlux
 The flow layer: `TransportFlux` moves a conserved amount of one or more species from one compartment to another, `GeneralFlow` is an arbitrary edit, and `apply_flows` runs every flow of a world as pass 2 of each simulator step.
 

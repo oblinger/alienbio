@@ -1,7 +1,7 @@
 ---
 description: "`dist`: the suite's sampling seam — `Seed` (an int with SHA-256 child derivation and a numpy generator), the `Dist` protocol and its five frozen distributions (`Constant`, `Uniform`, `Normal`, `LogNormal`, `Choice`), and `support_of`. Source: `src/alienbio/suite/dist.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Dist](ha://p/ABIO%20Dist) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Dist](ha://pop/ABIO~Dist) 
 # ABIO Dist
 The determinism root of the framework: every seed in a run is a `Seed` derived from the spec's base seed by labelled SHA-256 children, and every randomized parameter is a `Dist` sampled from one.
 

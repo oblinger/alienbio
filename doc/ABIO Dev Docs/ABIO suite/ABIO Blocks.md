@@ -1,7 +1,7 @@
 ---
 description: "`blocks`: the concrete `SkeletonBlock` library every generator composes — the mass-action primitive and its source/sink configs, the conflict crux and its frontier sweep, the pressure drain with its Poisson schedule, the four modifier blocks, transport and the lattice, the population block. Source: `src/alienbio/suite/blocks.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Blocks](ha://p/ABIO%20Blocks) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Blocks](ha://pop/ABIO~Blocks) 
 # ABIO Blocks
 The block catalog of the world generators: twelve frozen `SkeletonBlock` subclasses, each emitting one reaction, one flux set or one law set when it realizes, plus the Poisson schedule and the conflict-frontier sweep.
 

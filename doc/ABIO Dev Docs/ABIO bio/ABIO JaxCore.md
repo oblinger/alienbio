@@ -1,7 +1,7 @@
 ---
 description: "`jax_core`: the pure JAX kernels behind `JaxWorldSimulator` — padding reactions, modulators and compiled rate laws into tensors, the simultaneous rationed reaction update over a `[compartments, molecules]` array, the native-flow transfer, and the jitted step and `fori_loop` run builders. Source: `src/alienbio/bio/jax_core.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO JaxCore](ha://p/ABIO%20JaxCore) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO JaxCore](ha://pop/ABIO~JaxCore) 
 # ABIO JaxCore
 The page for the kernel module under the JAX simulator: what each builder lowers a reaction list into, the one reaction update every JAX path runs, its non-negativity argument, and how the step and run functions are put together.
 

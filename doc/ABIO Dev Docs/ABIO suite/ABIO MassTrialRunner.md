@@ -1,7 +1,7 @@
 ---
 description: "`MassTrialRunner` and `ReliabilityMap`: the condition grid, the seeded trial sweep under concurrency and a stop hook, error isolation, and the reducer that turns records into cell statistics, 2×2 contrasts and provenance. Source: `src/alienbio/suite/mass_trial.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO MassTrialRunner](ha://p/ABIO%20MassTrialRunner) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO MassTrialRunner](ha://pop/ABIO~MassTrialRunner) 
 # ABIO MassTrialRunner
 The sweep engine: it crosses the swept dials into a grid of cells, runs a fixed number of seeded trials per cell through `runner.run`, and reduces every `TrialRecord` into one frozen `ReliabilityMap`.
 

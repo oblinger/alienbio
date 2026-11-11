@@ -1,7 +1,7 @@
 ---
 description: "`rate_expr`: the compiled rate-law tree both simulators run — node builders, `eval_rate`, `lower_jax`, serialization, `ROUNDING_FLOOR` / `RATE_CAP`. Source: `src/alienbio/bio/rate_expr.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO RateExpr](ha://p/ABIO%20RateExpr) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO RateExpr](ha://pop/ABIO~RateExpr) 
 # ABIO RateExpr
 The compiled form of a rate law: a small tree of tuples, built once from the rate grammar, that the reference simulator evaluates in Python and the JAX core lowers to array ops, so both read one law identically.
 

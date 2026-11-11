@@ -1,4 +1,4 @@
-:>> [[ABIO]] → [ABIO Log](ha://p/ABIO%20Log) 
+:>> [[ABIO]] → [ABIO Log](ha://pop/ABIO~Log) 
 # ABIO Log
 The dated working log of the Alien Biology project, newest entry last.
 

@@ -1,7 +1,7 @@
 ---
 description: "`ReactionImpl` and `Modulation`: one reaction's stoichiometry, its non-consumed modifiers, its numeric rate and its optional compiled rate law. Source: `src/alienbio/bio/reaction.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO ReactionImpl](ha://p/ABIO%20ReactionImpl) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO ReactionImpl](ha://pop/ABIO~ReactionImpl) 
 # ABIO ReactionImpl
 One reaction of a chemistry: reactant and product molecules with their coefficients, non-consumed modifiers each carrying a `Modulation`, a numeric rate constant, and optionally a compiled `rate_expr` tree that replaces it.
 

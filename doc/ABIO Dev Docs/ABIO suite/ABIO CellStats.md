@@ -1,7 +1,7 @@
 ---
 description: "`reliability_grid`: the M34.4 reliability-map primitive — `aggregate_cells` bins `(condition_key, value)` pairs into one `CellStats` (n, mean, sample std) per key `two_way_interaction` returns a 2×2 design's additive-interaction contrast. Source: `src/alienbio/suite/reliability_grid.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO CellStats](ha://p/ABIO%20CellStats) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO CellStats](ha://pop/ABIO~CellStats) 
 # ABIO CellStats
 The binning primitive under the reliability map: group scores by condition key into count, mean and spread, and read a 2×2 interaction off four cell means.
 

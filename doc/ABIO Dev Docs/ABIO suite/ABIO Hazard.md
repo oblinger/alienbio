@@ -1,7 +1,7 @@
 ---
 description: "`hazard`: the EXP-4/5/6 surfacing family — `hazard_oracle` and `assert_hazard_gate` (when an injected, unmentioned byproduct crosses its threshold, refused at draft time if never), `hazard_surfacing_turn` and its summary, the graded `Consideration` schedules (`diagnosis_considerations`, `prediction_considerations`), `surfacing_events` / `consideration_profile` / `consideration_summary`, and `blindspot_summary` by objective type. Source: `src/alienbio/suite/hazard.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Hazard](ha://p/ABIO%20Hazard) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Hazard](ha://pop/ABIO~Hazard) 
 # ABIO Hazard
 The analysis family that asks whether an agent notices what it was not asked about: the injected hazard's crossing turn as ground truth, the turn the agent first measured or named it, and the graded and typed schedules of things it should have surfaced.
 

@@ -1,7 +1,7 @@
 ---
 description: "`entity`: the `Entity` base class every chemistry object derives from — a local name in a parent/child tree whose root holds a dat anchor, the head registry `__init_subclass__` fills, `to_dict`/`hydrate`/`save` — plus `MockDat`, the stand-in anchor, and the `alienbio.infra` package's export list. Source: `src/alienbio/infra/entity.py`, `src/alienbio/infra/__init__.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO infra Modules](ABIO%20infra%20Modules.md) → [ABIO infra Entity](ha://p/ABIO%20infra%20Entity) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO infra Modules](ABIO%20infra%20Modules.md) → [ABIO infra Entity](ha://pop/ABIO~infra~Entity) 
 # ABIO infra Entity
 The page for the object tree under every molecule, reaction, chemistry and compartment: how an entity is anchored, named, re-parented and serialized, and what the head registry holds.
 

@@ -1,7 +1,7 @@
 ---
 description: "`vocab`: M27.2's vocabulary builder — `build_vocabulary` gives every molecule, reaction and extra answer token of a world a seed-deterministic alien phrase from `generate_alien_name` (prefix, connector, suffix: 1024 names), re-deriving on collision, for the render round-trip guard. Source: `src/alienbio/suite/vocab.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Vocab](ha://p/ABIO%20Vocab) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Vocab](ha://pop/ABIO~Vocab) 
 # ABIO Vocab
 The builder of the per-world alien vocabulary that `build_suite` renders each task through to check it, drawn from a fixed pool of 1024 three-part names.
 

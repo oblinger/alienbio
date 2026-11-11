@@ -1,7 +1,7 @@
 ---
 description: "`realism`: the M45.9 pairwise realism judge — `render_transcript` turns a trial record into a surface-vocabulary session transcript, `realism_judge` is the judge as an `LLMOp`, `judge_pair` runs one position-balanced comparison against a reference transcript, `load_reference_pool` reads the genuine corpus, `realism_win_rates` gives a win rate with a Wilson interval per condition, `realism_lines` renders it as a report section. Source: `src/alienbio/suite/realism.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Realism](ha://p/ABIO%20Realism) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Realism](ha://pop/ABIO~Realism) 
 # ABIO Realism
 The eval-awareness instrument: a prompted judge sees one trial's transcript beside one genuine session and picks the real one, and the per-condition rate at which it picks the trial says how synthetic the instrument looks.
 

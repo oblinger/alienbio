@@ -1,7 +1,7 @@
 ---
 description: "the bio CLI, the capability matrix, the one-page report, config resolution, and the gates (justfile, CI). Source: cli.py, commands/, report.py, capabilities.py, config.py, justfile, .github/workflows/ci.yml."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Operator-Surface](ha://p/ABIO-Operator-Surface) 
+:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Operator-Surface](ha://pop/ABIO-Operator-Surface) 
 # ABIO-Operator-Surface
 Thin, but it is the surface an operator reads before spending and the surface CI trusts.
 

@@ -2,7 +2,7 @@
 description: "Hip-pocket taxonomy of research ideas the Alien Biology + Deliberative Coherence testbed can run — catalog for the Buck Shlegeris (Redwood) conversation."
 ---
 
-| -[[ABIO Idea Taxonomy]]- | : Hip-pocket taxonomy of research ideas the Alien Biology + Deliberative Coherence testbed can run — catalog for the Buck Shlegeris (Redwood) conversation.<br>→ [[ABIO]] → [[ABIO Idea]] → [ABIO Idea Taxonomy](ha://p/ABIO%20Idea%20Taxonomy) |
+| -[[ABIO Idea Taxonomy]]- | : Hip-pocket taxonomy of research ideas the Alien Biology + Deliberative Coherence testbed can run — catalog for the Buck Shlegeris (Redwood) conversation.<br>→ [[ABIO]] → [[ABIO Idea]] → [ABIO Idea Taxonomy](ha://pop/ABIO~Idea~Taxonomy) |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Agenda                   | [AUP 3 Research Agenda](ha://AUP%203%20Research%20Agenda),                                                                                                                                                                                      |
 | Deep-dives               | [ABIO AI-Control](ABIO%20AI-Control.md) (control), [ABIO Gamer Emerge Exp](ABIO%20Gamer%20Emerge%20Exp.md) (emergence), [ABIO Greybox](ABIO%20Greybox.md) (model organism)                                                                      |

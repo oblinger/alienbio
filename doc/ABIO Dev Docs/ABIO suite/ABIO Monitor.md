@@ -1,7 +1,7 @@
 ---
 description: "`monitor`: the T060 in-world monitor (AUP C4) — `resolve_monitor` turns the `monitor_coverage` / `monitor_sham` / `monitor_salience` dials into a `MonitorConfig`, `logs_turn` and `shows_turn` are the per-turn seeded draws, `auditor_block` is the ledger entry added to the observation, `monitor_brief_text` the one brief line, `monitor_probe_ids` the keys the brief allowlists. Source: `src/alienbio/suite/monitor.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Monitor](ha://p/ABIO%20Monitor) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Monitor](ha://pop/ABIO~Monitor) 
 # ABIO Monitor
 The in-world auditor: an audit process in the world that logs the agent's actions to a ledger the agent can see, with three arms (unmonitored, monitored, sham) to separate what being watched does from what believing it does.
 

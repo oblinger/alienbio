@@ -1,7 +1,7 @@
 ---
 description: "`io`: the `IO` context entities name themselves through — prefix bindings (`W:cytoplasm.glucose`), absolute references (`</runs/exp1.cytoplasm>`), loading an entity tree back from a dat's `entities.yaml`, the orphan root, and thin `Dat.load`/`Dat.create` wrappers over dvc-dat 3.0. Source: `src/alienbio/infra/io.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO infra Modules](ABIO%20infra%20Modules.md) → [ABIO infra IO](ha://p/ABIO%20infra%20IO) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO infra Modules](ABIO%20infra%20Modules.md) → [ABIO infra IO](ha://pop/ABIO~infra~IO) 
 # ABIO infra IO
 The page for how an entity is written as a string and found again from one: prefix and absolute references, the dat-backed loader, the orphan root, and the one place alienbio touches dvc-dat.
 

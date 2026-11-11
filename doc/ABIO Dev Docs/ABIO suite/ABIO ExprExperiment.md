@@ -1,7 +1,7 @@
 ---
 description: "`expr_experiment`: layers 3–6 of the Expr head catalog and the experiment-file front end — the pattern, carve and objective heads, `task`, the suite heads, `brief` and `episode` (the brief-side and episode-side dial vectors), `power`, the nine agent heads, the `experiment` head that turns quoted `task`/`brief`/`episode` calls into an `ExperimentSpec`, `load_experiment`, and its inverse `spec_to_text`. Source: `src/alienbio/suite/expr_experiment.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExprExperiment](ha://p/ABIO%20ExprExperiment) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExprExperiment](ha://pop/ABIO~ExprExperiment) 
 # ABIO ExprExperiment
 The page for how an experiment file becomes an `ExperimentSpec`: which heads build tasks and objectives by hand, how the `experiment` head reads its quoted calls so that free names are axes and every other keyword is a fixed dial, how a file is loaded, and how a spec is written back.
 

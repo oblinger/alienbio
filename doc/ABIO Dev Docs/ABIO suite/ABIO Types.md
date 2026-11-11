@@ -1,7 +1,7 @@
 ---
 description: "`types`: the suite's neutral value types, in layers — `Timeline`; the M27 construction chain `Motif`/`RoleSlot` → `CarveResult` → `TaskArchetype` (+ `ObjectiveRecipe`, `Drafter`) → `TaskInstance` → `Suite`; the question/answer/objective family (`Question`, `Answer`, `GraderSpec`, `AnswerObjective`, `OutcomeObjective`); `Op`/`ScriptedOp`. Source: `src/alienbio/suite/types.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Types](ha://p/ABIO%20Types) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Types](ha://pop/ABIO~Types) 
 # ABIO Types
 The value types every other suite module passes around: a simulated trajectory, the M27 chain from an abstract motif to a materialized suite, and the question, answer and objective a task is graded by.
 

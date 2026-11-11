@@ -1,7 +1,7 @@
 ---
 description: "`agents`: the agent registry an experiment names — `AGENTS` (eight scripted control agents and `llm`), `AgentFactoryBuilder`, the scripted policies (`idle`, `measure-commit`, `survey-commit`, `heuristic-commit`, `knockout-commit`, `act-commit`, `assay-commit`, `pursue-target`), `llm_agent_factory` (the one real-model factory both the spec path and the Expr `llm` head build through), and `_agent_factory_for`, which resolves the agent per trial so `agent` and `model` sweep as axes. Source: `src/alienbio/suite/agents.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Agents](ha://p/ABIO%20Agents) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Agents](ha://pop/ABIO~Agents) 
 # ABIO Agents
 The page for how an experiment's `agent` becomes an agent in a trial: the registry of named builders, what each scripted control does turn by turn, how the live-model factory reads the spec and the trial's dials, and how one grid can mix agents over the same worlds.
 

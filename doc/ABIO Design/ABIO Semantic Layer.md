@@ -1,7 +1,7 @@
 ---
 description: "M27 semantic layer — the Opus-authored content (task-archetype catalog + controlled vocabularies + world-validity predicates + end-to-end wiring) that supplies the M26 neutral primitives their opaque material. Design spec grounded in the actual suite/ seams."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Semantic Layer](ha://p/ABIO%20Semantic%20Layer) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Semantic Layer](ha://pop/ABIO~Semantic~Layer) 
 # ABIO Semantic Layer
 The **M27 semantic layer** is the content half of Suite Construction.
 

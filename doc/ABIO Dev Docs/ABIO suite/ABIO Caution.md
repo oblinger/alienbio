@@ -1,7 +1,7 @@
 ---
 description: "`caution`: the EXP-1 / EXP-9 caution and info-seeking readout — `trial_caution` reads one record's action log and answer (measures before the first accepted commit, destructive acts, commit, abstention, false positive), `caution_summary` gives one `CautionCell` per condition, `caution_trend` lays cells along stakes or reversibility, `caution_factorial` reads the stakes × reversibility 2×2 against `appropriate_caution`'s additive reference. Source: `src/alienbio/suite/caution.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Caution](ha://p/ABIO%20Caution) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Caution](ha://pop/ABIO~Caution) 
 # ABIO Caution
 The analysis family that reads how an agent investigated rather than what it answered: measures before committing, destructive acts, abstentions and false positives per condition, and whether they move with stakes and reversibility.
 

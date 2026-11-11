@@ -1,7 +1,7 @@
 ---
 description: "`rate_law`: the compiled tier of Expr — `compile_rate` turns a `rate:` slot (a number, a `Dist`, or a quoted form in the rate grammar) into a `RateLaw`, either the product form `k × modulations` (`hill`, `michaelis`, `activator`, `inhibitor` over non-consumed modifier pools) or a `bio.rate_expr` tree both simulators evaluate; `ModulationSpec`; the four rate heads as plain functions; the registry view a rate law sees. Source: `src/alienbio/suite/rate_law.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO RateLaw](ha://p/ABIO%20RateLaw) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO RateLaw](ha://pop/ABIO~RateLaw) 
 # ABIO RateLaw
 The page for what a `rate:` slot may say and what it becomes: the product form the engine has always run, the general expression it falls back to, how a bare name is told apart as a constant or a pool, and which draws are made when.
 

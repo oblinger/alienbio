@@ -1,7 +1,7 @@
 ---
 description: "Seven proposed interfaces that would exercise alienbio hard enough to find the seam bugs the current suite structurally cannot see — with what each catches, what it costs, and what it adds to the framework's surface. Nothing here is built; this is the review."
 ---
-:>> [[ABIO]] → [[ABIO Design]] → [ABIO Hardening Proposal](ha://p/ABIO%20Hardening%20Proposal) 
+:>> [[ABIO]] → [[ABIO Design]] → [ABIO Hardening Proposal](ha://pop/ABIO~Hardening~Proposal) 
 # ABIO Hardening Proposal
 Proposed test architecture for alienbio: seven new interfaces, what each catches, and what each costs — **for review before anything is built**.
 

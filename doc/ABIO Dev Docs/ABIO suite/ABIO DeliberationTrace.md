@@ -1,7 +1,7 @@
 ---
 description: "`deliberation`: M33.1's reasoning-trace data model — `DeliberationStep` (turn, kind, content, refs) and the immutable `DeliberationTrace` with `append`/`extend` returning new traces and `depth`. Source: `src/alienbio/suite/deliberation.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO DeliberationTrace](ha://p/ABIO%20DeliberationTrace) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO DeliberationTrace](ha://pop/ABIO~DeliberationTrace) 
 # ABIO DeliberationTrace
 The record of what an agent said while it acted: one step per reasoning step, each stamped with its turn and tagged with the action that turn fired.
 

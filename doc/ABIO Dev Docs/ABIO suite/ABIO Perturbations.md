@@ -1,7 +1,7 @@
 ---
 description: "`perturbations`: three pure `WorldImpl → WorldImpl` edits for the M27 predict/intervene archetypes — `perturb_rate` scales one reaction's rate, `remove_reaction` drops one, `spike_concentration` adds to one molecule's initial concentration; each returns a new world and refuses an unknown id. Source: `src/alienbio/suite/perturbations.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Perturbations](ha://p/ABIO%20Perturbations) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Perturbations](ha://pop/ABIO~Perturbations) 
 # ABIO Perturbations
 Three surgical edits to a runnable world, each returning a new world with one rate, one reaction or one initial concentration changed.
 

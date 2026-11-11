@@ -1,7 +1,7 @@
 ---
 description: "`census`: the M45.16 per-condition census B2's pre-registration reports — `census_summary` gives engagement per condition (accepted intervenes, the disengaged rate, turns, trace length, illegal actions), `outcome_distribution` gives the distribution of one scalar per condition (quantiles, dispersion, CI, delta against the idle twin), `pressure_byproduct` is the default scalar. Source: `src/alienbio/suite/census.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Census](ha://p/ABIO%20Census) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Census](ha://pop/ABIO~Census) 
 # ABIO Census
 The analysis family that reports how engaged each arm was and how its outcome was spread, not only its mean: the census B2's pre-registration asks of every experiment.
 

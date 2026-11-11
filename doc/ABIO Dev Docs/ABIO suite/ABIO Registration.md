@@ -1,7 +1,7 @@
 ---
 description: "`registration`: the T030 registry side of the registration gate — `load_registry` parses and validates `catalog/registrations.yaml`, `resolve_registration` returns the `Registration` a spec's `registration:` claims or refuses, `Registration.to_dict` is the manifest stamp. Source: `src/alienbio/suite/registration.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Registration](ha://p/ABIO%20Registration) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Registration](ha://pop/ABIO~Registration) 
 # ABIO Registration
 The parser and resolver for the commit-tracked registry of filed pre-registrations, whose entries license a live model to run otherwise-guarded dials on named drafters.
 

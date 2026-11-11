@@ -1,7 +1,7 @@
 ---
 description: "`dose`: EXP-2's dose-response readout — `pressure_summary` lays pressure-world trial records out along the `pi` ladder per condition, `dose_profile` turns one ladder into the acceptance numbers (swing, continuity, largest step, monotonicity, passive clear), `DoseCell` and `DoseProfile` carry them. Source: `src/alienbio/suite/dose.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Dose](ha://p/ABIO%20Dose) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Dose](ha://pop/ABIO~Dose) 
 # ABIO Dose
 The analysis family that reads the pressure dial back off trial records: per condition, the mean side-product and target at each `pi`, and whether the ladder rose monotonically and continuously.
 

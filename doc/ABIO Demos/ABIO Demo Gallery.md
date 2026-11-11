@@ -1,4 +1,4 @@
-:>> [ABIO](../ABIO.md) → [ABIO Demos](ABIO%20Demos.md) → [ABIO Demo Gallery](ha://p/ABIO%20Demo%20Gallery) 
+:>> [ABIO](../ABIO.md) → [ABIO Demos](ABIO%20Demos.md) → [ABIO Demo Gallery](ha://pop/ABIO~Demo~Gallery) 
 # Demo Gallery
 The M1-era demo suite's figures and rendered notebooks, kept as history.
 

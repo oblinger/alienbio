@@ -1,7 +1,7 @@
 ---
 description: "`expr_heads`: layers 0–2 of the Expr head catalog — the block heads over `suite/blocks.py` with pools taken as names (`source`, `sink`, `reaction`, `crux`, `signal`, `inhibit`, `enzyme`, `cooperative`, `insult`, `transport`, `lattice`, `population`, `block`, `skeleton`), `RateLawBlock` for a compiled rate law, the world heads (`world`, `sim`, the `verify` expander, the six generator worlds), and the constructor heads (`!Molecule`, `!Reaction`, `!Chemistry`, `!Compartment`, `!Transport`, `!GrowthLaw`, `!DeathLaw`, `!CountFlow`, `!World`). Source: `src/alienbio/suite/expr_heads.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExprHeads](ha://p/ABIO%20ExprHeads) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExprHeads](ha://pop/ABIO~ExprHeads) 
 # ABIO ExprHeads
 The page for the heads a spec uses to build chemistry: how a block head turns pool names into ports, how `block` wires children that name the same pool, how `world` materializes a skeleton under the node's seed, what `verify` redraws, and what each constructor head builds.
 

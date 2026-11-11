@@ -1,7 +1,7 @@
 ---
 description: "`observation`: the `Observation` type (one `{id: value}` dict per compartment) and the pure pipeline from a ground-truth `WorldState` to what the agent sees — `full_observation`, `choose_hidden`, `project_observation`, `add_measurement_noise`, composed by `narrow_observation` under the `observability` and `observation_noise` dials. Source: `src/alienbio/suite/observation.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Observation](ha://p/ABIO%20Observation) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Observation](ha://pop/ABIO~Observation) 
 # ABIO Observation
 The pipeline that turns the exact world state into the agent's view each turn: read every value, hide a seeded fraction of molecule ids, multiply the rest by seeded relative noise.
 

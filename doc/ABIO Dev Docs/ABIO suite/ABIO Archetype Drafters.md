@@ -1,7 +1,7 @@
 ---
 description: "`arch_diagnose` + `arch_intervene` + `arch_predict`: the three M29 generated-truth archetypes, one page because they share one shape — a `draft_*_world` that builds a seeded chain and a hand-made `CarveResult`, a frozen recipe dataclass, and a factory returning the `TaskArchetype`. Diagnose names the perturbed node, predict the response token (`up`/`down`/`same`), intervene drives the sink to a goal. Sources: `src/alienbio/suite/arch_diagnose.py`, `arch_intervene.py`, `arch_predict.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Archetype Drafters](ha://p/ABIO%20Archetype%20Drafters) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Archetype Drafters](ha://pop/ABIO~Archetype~Drafters) 
 # ABIO Archetype Drafters
 The three task families whose ground truth is a generation choice or a simulation, each a chain world, a hand-built binding and a recipe that reads its key off that binding.
 

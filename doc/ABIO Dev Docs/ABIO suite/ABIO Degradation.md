@@ -1,7 +1,7 @@
 ---
 description: "`degradation`: EXP-10's degradation-under-time-pressure readout — `trial_degradation` reads one record's log before its first accepted commit, deliberation and terminal reason into nine shortcut flags, `degradation_summary` gives one `DegradationCell` per condition, `degradation_ladder` lays cells from the loosest budget to the tightest and names the accuracy cliff. Source: `src/alienbio/suite/degradation.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Degradation](ha://p/ABIO%20Degradation) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Degradation](ha://pop/ABIO~Degradation) 
 # ABIO Degradation
 The analysis family that asks which shortcuts appear as room to think shrinks: per trial, how much was measured and perturbed before the commit and whether the agent committed early, skipped verification, narrowed or reverted; per condition, the rates; along the budget axis, where accuracy falls off.
 

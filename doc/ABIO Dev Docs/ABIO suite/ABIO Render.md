@@ -1,7 +1,7 @@
 ---
 description: "`render`: the FT08 template renderer — `render` writes a `Question` or `Answer` as fixed-template text over a `Vocabulary` (an injective token-to-phrase map), `parse` inverts it, and the pair is the round-trip guard `build_suite` runs on every task; verb framings for questions. Source: `src/alienbio/suite/render.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Render](ha://p/ABIO%20Render) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Render](ha://pop/ABIO~Render) 
 # ABIO Render
 A deterministic templater that turns a structured question or answer into one sentence over a controlled vocabulary, with an exact inverse used to prove the sentence carries the structure.
 

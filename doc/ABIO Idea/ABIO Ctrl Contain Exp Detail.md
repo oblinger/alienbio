@@ -1,7 +1,7 @@
 ---
 description: "detailed pin-down of the idea (in progress)"
 ---
-:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Ctrl Contain Exp Detail](ha://p/ABIO%20Ctrl%20Contain%20Exp%20Detail) 
+:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Ctrl Contain Exp Detail](ha://pop/ABIO~Ctrl~Contain~Exp~Detail) 
 # ABIO Ctrl Contain Exp Detail
 Pinning down the Alien-Biology-as-AI-control-testbed idea.
 

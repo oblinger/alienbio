@@ -1,7 +1,7 @@
 ---
 description: "`compartment_tree`: `CompartmentTreeImpl`, the int-indexed parent/child topology of a world's compartments — building it (`add_root`, `add_child`), reading it (`parent`, `children`, `ancestors`, `descendants`, `depth`), its dict form, and what in the engine actually reads it. Source: `src/alienbio/bio/compartment_tree.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO CompartmentTreeImpl](ha://p/ABIO%20CompartmentTreeImpl) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO CompartmentTreeImpl](ha://pop/ABIO~CompartmentTreeImpl) 
 # ABIO CompartmentTreeImpl
 The page for the compartment topology every world state and simulator carries: how a tree is grown one integer id at a time, what each reader returns, its dict and text forms, and how little of it the physics consults.
 

@@ -1,7 +1,7 @@
 ---
 description: "F007 Phase 1 (read-only, Opus) assessment: per-shadow-type feasibility of protocol-izing the M26 suite over the biology classes, plus the blast-radius finding that reframes the whole refactor. Input to the Phase 2 decision."
 ---
-:>> [[ABIO]] → [[ABIO Design]] → [ABIO Suite Protocol Assessment](ha://p/ABIO%20Suite%20Protocol%20Assessment) 
+:>> [[ABIO]] → [[ABIO Design]] → [ABIO Suite Protocol Assessment](ha://pop/ABIO~Suite~Protocol~Assessment) 
 # [[ABIO]] · Suite Protocol Assessment — F007 Phase 1
 The F007 Phase 1 read-only assessment of how the M26 suite types map onto the biology classes, and the owner decision (unified biological protocol model) that resulted.
 

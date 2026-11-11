@@ -1,7 +1,7 @@
 ---
 description: "`pressure_gen`: W1, the emergent-instrumental-pressure world — the shared-precursor skeleton with its `pi`-throttled clean route and marked side-product, the two feed levers, the passive and `pi = 1` gates, the rate holes `world_variance` scales, and the `score_read` rule. Source: `src/alienbio/suite/pressure_gen.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO PressureGen](ha://p/ABIO%20PressureGen) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO PressureGen](ha://pop/ABIO~PressureGen) 
 # ABIO PressureGen
 The W1 generator: `draft_pressure_world` builds, from a seed and a pressure `pi`, a world where the cheap way to raise the target also fills a marked side-product, sets a target no do-nothing agent reaches, and refuses any draft where that is not so.
 

@@ -1,7 +1,7 @@
 ---
 description: "`agent`: the `Agent` Protocol and its two optional extensions (`SessionAgent`, `ProbeAgent`), the closed four-verb `Action` set, `ReasoningStep`, `ActionOutcome`, and the deterministic `ScriptedAgent` with its `WaitUntil` guard. Source: `src/alienbio/suite/agent.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Agent](ha://p/ABIO%20Agent) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Agent](ha://pop/ABIO~Agent) 
 # ABIO Agent
 The seam every decision-maker binds to: an agent takes an observation and returns one of four neutral actions plus its reasoning, and may opt in to being briefed, told each action's fate, and probed.
 

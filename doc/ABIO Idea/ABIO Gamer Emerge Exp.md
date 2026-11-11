@@ -1,7 +1,7 @@
 ---
 description: "second idea — empirically testing the training-gamer / schemer hypothesis (emergence vs survival)"
 ---
-:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Gamer Emerge Exp](ha://p/ABIO%20Gamer%20Emerge%20Exp) 
+:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Gamer Emerge Exp](ha://pop/ABIO~Gamer~Emerge~Exp) 
 # ABIO Gamer Emerge Exp
 The sibling of the [[ABIO AI-Control|control idea]]: same harness (generator + gray-box agents + ground truth), pointed at the **emergence** question — *does training actually produce a scheming "training-gamer," and when?* — rather than the **containment** question.
 

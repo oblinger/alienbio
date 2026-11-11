@@ -1,7 +1,7 @@
 ---
 description: "`access`: what an Expr expression may read off a value — the receiver-type allowlist (`PLAIN_TYPES` by exact type, the domain records named in `DOMAIN_CLASS_NAMES`), the attribute-name rule, `read_attr` and `method` for attribute steps and method calls, `check_callable` for a bound callable used as a head, `check_reference` for what a `!py` walk or an included helper hands back, `DENIED_ENTRY_POINTS`, the framework modules refused whole under trust too, `PY_ALLOWED_MODULES` + `allowed_framework_code`, the framework code a `!py` reference may land on, and `check_returned` for what a trusted helper returns. Source: `src/alienbio/expr/access.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO expr Modules](ABIO%20expr%20Modules.md) → [ABIO Access](ha://p/ABIO%20Access) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO expr Modules](ABIO%20expr%20Modules.md) → [ABIO Access](ha://pop/ABIO~Access) 
 # ABIO Access
 The page for the sandbox's type allowlist: which values an expression may read attributes from or call methods on, which ones it may only read data from, and why every other value — environments, quoted forms, seeds, modules, classes, functions — is opaque even to a trusted spec.
 

@@ -1,7 +1,7 @@
 ---
 description: "`config` + `commands/config_cmd`: API-key resolution (environment first, then `~/.config/alienbio/config.yaml`), the config file and its defaults, the key test, and the `bio config` verb that fronts them. Source: `src/alienbio/config.py`, `src/alienbio/commands/config_cmd.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO Config](ha://p/ABIO%20Config) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO Config](ha://pop/ABIO~Config) 
 # ABIO Config
 The page for where alienbio gets an API key: the lookup order, the YAML file and how it merges onto the defaults, the file's mode, and the `bio config` subcommands.
 

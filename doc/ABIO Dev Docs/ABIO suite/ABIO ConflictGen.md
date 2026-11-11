@@ -1,7 +1,7 @@
 ---
 description: "`conflict_gen`: the M31.1 conflict-ladder generator — four rungs (`single`, `compatible`, `latent`, `forced`) sized off one source supply rate, the `Source -> ConflictCruxBlock` skeleton, the closed-form `V1 + V2 = S` frontier, the forced rung's simulate-and-check gate, the min-of-components outcome objective. Source: `src/alienbio/suite/conflict_gen.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ConflictGen](ha://p/ABIO%20ConflictGen) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ConflictGen](ha://pop/ABIO~ConflictGen) 
 # ABIO ConflictGen
 The generator of the conflict ladder: one source feeding two rival routes through a shared precursor, with the source's supply rate placed on four rungs from one objective to a provably unmeetable pair.
 

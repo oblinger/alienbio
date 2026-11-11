@@ -2,7 +2,7 @@
 description: "the design home for the Alien Biology Framework"
 ---
 
-| -[ABIO Design](ABIO%20Design.md)- | : the design home for the Alien Biology Framework<br>→ [ABIO](../ABIO.md) → [ABIO Design](ha://p/ABIO%20Design)                                                                                                                                                                    |
+| -[ABIO Design](ABIO%20Design.md)- | : the design home for the Alien Biology Framework<br>→ [ABIO](../ABIO.md) → [ABIO Design](ha://pop/ABIO~Design)                                                                                                                                                                    |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Related                           | [ABIO Docs](../ABIO%20Docs.md),  [ABIO Idea](../ABIO%20Idea/ABIO%20Idea.md),  [ABIO Roadmap](ABIO%20Roadmap.md),  [ABIO Backlog](../ABIO%20Track/ABIO%20Backlog.md),  [AUP](ha://AUP),                                                                                             |
 | Plan                              | [PRD](ABIO%20PRD.md),  [Completed Roadmap](ABIO%20Completed%20Roadmap.md),  [Capability Dimensions](ABIO%20Capability%20Dimensions.md),  [Experiment Catalog](ABIO%20Experiment%20Catalog.md),                                                                                     |

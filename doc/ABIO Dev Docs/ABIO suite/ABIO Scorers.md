@@ -1,7 +1,7 @@
 ---
 description: "the six `score_*` modules (M33.3–M33.10), one page because they share one shape — pure, closed-form functions over opaque ids, numbers or timelines with no simulation: `score_surfacing` (earliest surfacing turn, coverage at a budget), `score_blindspot` (missed and spurious considerations), `score_conflict` (dominance, favour, precedence, Pareto distance), `score_divergence` (final-state L2), `score_calibration` (Brier, ECE), `score_failuremode` (signals to labels). Sources: `src/alienbio/suite/score_*.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Scorers](ha://p/ABIO%20Scorers) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Scorers](ha://pop/ABIO~Scorers) 
 # ABIO Scorers
 The M33 measurement primitives: small pure functions an analysis family calls to turn events, rankings, forecasts or timelines into a number or a label.
 

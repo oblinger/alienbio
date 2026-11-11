@@ -1,7 +1,7 @@
 ---
 description: "`ExperimentSpec`: one run as data — its 31 fields in six groups, the YAML `!experiment` and Python forms, the `__post_init__` normaliser and field validators both forms share, where a dial may live, `estimate_cost` and `CostEstimate`, and the spec's view on the manifest. Source: `src/alienbio/suite/spec.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExperimentSpec](ha://p/ABIO%20ExperimentSpec) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExperimentSpec](ha://pop/ABIO~ExperimentSpec) 
 # ABIO ExperimentSpec
 The declared shape of one experiment, a frozen dataclass naming the world to draft, the dials to sweep and hold, the agent and its budget, the run's controls and its price: everything `preflight`, the condition grid and the manifest read, so that a run is a file you can review, diff and re-run.
 

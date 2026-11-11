@@ -1,7 +1,7 @@
 ---
 description: "How the inference benchmark is generated — skeleton-first: compose a causal skeleton from known primitives, flesh it out, then project templated questions off the skeleton. Plus design risks."
 ---
-:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Inference Bench Detail](ha://p/ABIO%20Inference%20Bench%20Detail) 
+:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Inference Bench Detail](ha://pop/ABIO~Inference~Bench~Detail) 
 # ABIO Inference Bench Detail
 How the benchmark is actually generated — the part [[ABIO Inference Bench]] keeps high-level.
 

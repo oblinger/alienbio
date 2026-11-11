@@ -1,7 +1,7 @@
 ---
 description: "`skeleton`: the recursive `SkeletonBlock` tree every generated world is built from — ports and pool bindings, the `Fragment` each block emits, `Skeleton.materialize` into a `WorldImpl`, the `validate` canaries, the `oracle` read off the crux, `indirection_depth`. Source: `src/alienbio/suite/skeleton.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Skeleton](ha://p/ABIO%20Skeleton) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Skeleton](ha://pop/ABIO~Skeleton) 
 # ABIO Skeleton
 The composition core of the world generators: a tree of blocks wired by shared pools, which `materialize` turns into one `WorldImpl` under a seed and `oracle` simulates to read the generator-held truth off one named block.
 

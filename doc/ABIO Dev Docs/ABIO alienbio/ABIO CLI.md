@@ -1,7 +1,7 @@
 ---
 description: "`cli` + `commands`: the `bio` front door — `main(argv)`, the help it generates from the `COMMANDS` registry, how it hands everything after the verb to that verb's own parser, and the exit-code contract across the four verbs. Source: `src/alienbio/cli.py`, `src/alienbio/commands/__init__.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO CLI](ha://p/ABIO%20CLI) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO CLI](ha://pop/ABIO~CLI) 
 # ABIO CLI
 The page for the `bio` entry point and its verb table: how one argument picks a command, what each command is handed, which parser reads the rest, and what each exit code means.
 

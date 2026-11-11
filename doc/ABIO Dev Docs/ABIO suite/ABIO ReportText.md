@@ -1,7 +1,7 @@
 ---
 description: "`report_text`: the plain-text `report.txt` over a `ReliabilityMap` — `render_report` prints the header, condition table, failure census, design block and one section per analysis family that has records; `idle_baseline_comparison` and `primary_contrast_result` are its two own reads. Source: `src/alienbio/suite/report_text.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ReportText](ha://p/ABIO%20ReportText) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ReportText](ha://pop/ABIO~ReportText) 
 # ABIO ReportText
 The renderer of `report.txt`: a fixed header and condition table, then one section for each analysis family whose oracle the records carry, then the idle-baseline lines.
 

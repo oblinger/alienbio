@@ -1,7 +1,7 @@
 ---
 description: "`commands/suite_cmd`: the `bio suite` verb — `run` (and its `--dry` preflight printout), `resume`, `aggregate`, `report` and `models`, each a thin call into the experiment pipeline, with the parser, the printed plan and the exit codes. Source: `src/alienbio/commands/suite_cmd.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO SuiteCmd](ha://p/ABIO%20SuiteCmd) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO SuiteCmd](ha://pop/ABIO~SuiteCmd) 
 # ABIO SuiteCmd
 The page for the `bio suite` verb: what each of its five subverbs calls in the experiment pipeline, what `--dry` prints and when it refuses, and what reaches the terminal and the exit code.
 

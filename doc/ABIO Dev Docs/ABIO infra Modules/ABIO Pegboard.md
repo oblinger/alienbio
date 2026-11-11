@@ -1,7 +1,7 @@
 ---
 description: "`mk`: the maker pegboard — `Pegboard`, a registry of one-letter entity makers with an ambient anchor stack, and `mk`, its one instance, so `mk.M(\"A\")` builds a molecule anchored on `MockDat(\"mol/A\")` or on whatever `with mk.anchor(target)` names. Source: `src/alienbio/infra/mk.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO infra Modules](ABIO%20infra%20Modules.md) → [ABIO Pegboard](ha://p/ABIO%20Pegboard) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO infra Modules](ABIO%20infra%20Modules.md) → [ABIO Pegboard](ha://pop/ABIO~Pegboard) 
 # ABIO Pegboard
 The page for how `mk.M("A")` becomes an anchored entity: maker registration, the attribute lookup that turns a key into a maker, and the three ways a new entity gets its anchor.
 

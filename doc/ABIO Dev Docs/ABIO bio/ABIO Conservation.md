@@ -1,7 +1,7 @@
 ---
 description: "`conservation`: the opt-in atom-balance check over a chemistry's reactions (`check_conservation` / `validate_conservation`, `BalanceViolation`, `ConservationError`), the `conservation_outcome` verdict that names a vacuous pass, the boundary-reaction exemption, and the `total_quantity` canary over a world state. Source: `src/alienbio/bio/conservation.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO Conservation](ha://p/ABIO%20Conservation) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO Conservation](ha://pop/ABIO~Conservation) 
 # ABIO Conservation
 The page for `bio/conservation.py`: how a reaction's conserved-quantity vector is booked, which reactions are exempt, what the one gate that calls it (`Skeleton.validate`) actually checks and records, and the whole-state canary nothing in `src/` runs.
 

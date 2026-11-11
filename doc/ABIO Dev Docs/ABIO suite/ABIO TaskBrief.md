@@ -1,7 +1,7 @@
 ---
 description: "`TaskBrief` + `Affordances` + `build_brief`/`render_brief`: what a live agent is told before turn 0, the refusals made while building it, and the dial helpers that feed it. Source: `src/alienbio/suite/brief.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO TaskBrief](ha://p/ABIO%20TaskBrief) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO TaskBrief](ha://pop/ABIO~TaskBrief) 
 # ABIO TaskBrief
 The briefing a trial's agent receives once, before turn 0: a frozen record of the question, the commitment, what it is told about the world, what it may measure and intervene on, and the episode's limits, built by a pure function that refuses a contradictory spec before any model is called.
 

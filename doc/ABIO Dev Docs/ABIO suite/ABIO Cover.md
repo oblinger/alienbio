@@ -1,7 +1,7 @@
 ---
 description: "`cover`: the FT02 set-covering solver — `cover` partitions items (each a `FeatureSet`) into containers whose feature union satisfies an `admissible` oracle, greedy exact-match placement then threshold-stopped best-first merges and cost-reducing moves, deterministic under a tie-break seed; `Cover` is the result. Source: `src/alienbio/suite/cover.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Cover](ha://p/ABIO%20Cover) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Cover](ha://pop/ABIO~Cover) 
 # ABIO Cover
 A small combinatorial solver that groups feature sets into as few admissible containers as an aggressiveness knob allows.
 

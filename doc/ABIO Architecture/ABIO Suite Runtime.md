@@ -1,4 +1,4 @@
-:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO Suite Runtime](ha://p/ABIO%20Suite%20Runtime) 
+:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO Suite Runtime](ha://pop/ABIO~Suite~Runtime) 
 # ABIO Suite Runtime
 The Phase-2 layer that makes the [[ABIO Suite Construction|suite-construction]] primitives *live*: an agent acts on a generated world turn by turn, one immutable record per trial comes out, and a mass-trial sweep reduces many records to a reliability map.
 

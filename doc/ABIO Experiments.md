@@ -1,4 +1,4 @@
-:>> [[ABIO]] → [ABIO Experiments](ha://p/ABIO%20Experiments) 
+:>> [[ABIO]] → [ABIO Experiments](ha://pop/ABIO~Experiments) 
 # ABIO Experiments Specification
 The specification of the experiments ABIO runs: the question each asks, the world it needs, and how its answer is graded.
 

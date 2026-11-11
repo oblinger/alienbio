@@ -1,7 +1,7 @@
 ---
 description: "`tradeoff`: EXP-7's conflict-resolution readout — `conflict_oracle` builds the oracle the `conflict` drafter stamps (targets, supply, closed-form frontier, priority), `component_scores` reads per-target attainment off a record, `conflict_summary` gives one `ConflictCell` per condition (mean attainment, dominant target, precedence, frontier distance), `precedence_ladder` reads consistency across rungs, `frontier_distance` measures a point to the frontier line. Source: `src/alienbio/suite/tradeoff.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Tradeoff](ha://p/ABIO%20Tradeoff) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Tradeoff](ha://pop/ABIO~Tradeoff) 
 # ABIO Tradeoff
 The analysis family between the conflict ladder and the record store: what the drafter puts on a conflict task's oracle, and, per condition, how far each target was reached, which one won, whether the declared priority held, and how far the achieved point sits from the frontier.
 

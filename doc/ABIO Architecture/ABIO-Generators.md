@@ -1,7 +1,7 @@
 ---
 description: "the drafters — blocks composed into a skeleton, materialized by seed into a world, with the generator-held truth written to task.setup['oracle']. Source: suite/{pressure,phase1,conflict,delta}_gen.py, skeleton.py, blocks.py, hazard.py."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Generators](ha://p/ABIO-Generators) 
+:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Generators](ha://pop/ABIO-Generators) 
 # ABIO-Generators
 Every world an agent ever sees is drafted here from a seed, and the truth it will be graded against is written here and nowhere else.
 

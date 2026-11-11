@@ -1,7 +1,7 @@
 ---
 description: "Alien Biology as a contamination-proof, scalable benchmark for inference — measuring how well a model reasons about a novel world. A capability/eval contribution, not a safety experiment."
 ---
-:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Inference Bench](ha://p/ABIO%20Inference%20Bench) 
+:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Inference Bench](ha://pop/ABIO~Inference~Bench) 
 # ABIO Inference Bench
 A contamination-proof benchmark that scores how well a model **infers the hidden rules of a freshly-generated world** — letting it run experiments to gather evidence, then grading its conclusions against ground truth only we hold.
 

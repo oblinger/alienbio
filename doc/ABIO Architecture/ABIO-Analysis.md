@@ -1,7 +1,7 @@
 ---
 description: "the readers — one summary family per experiment type over the frozen records, the report that assembles them in a fixed order, and the one key figure per run. Source: suite/dose.py, delta.py, caution.py, degradation.py, faking.py, tradeoff.py, realism.py, census.py, plots.py and the score_* primitives."
 ---
-:>> [[ABIO]] → [[ABIO Architecture]] → [ABIO-Analysis](ha://p/ABIO-Analysis) 
+:>> [[ABIO]] → [[ABIO Architecture]] → [ABIO-Analysis](ha://pop/ABIO-Analysis) 
 # ABIO-Analysis
 What the paper reads: every number here is computed from records on disk, and a wrong one is quiet in exactly the direction that matters.
 

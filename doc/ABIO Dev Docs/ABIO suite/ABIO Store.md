@@ -1,7 +1,7 @@
 ---
 description: "`store`: the on-disk record store of a run — the `records.jsonl` line codec with its only-when-set keys, the brief codec, the `manifest.json` builder, the one manifest and records readers (`read_manifest`, `read_records`), and the model/memory/axis helpers it shares with `bio suite run --dry`, and the run directory every writer and reader meets in. Source: `src/alienbio/suite/store.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Store](ha://p/ABIO%20Store) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Store](ha://pop/ABIO~Store) 
 # ABIO Store
 The run's own evidence on disk: one canonical-JSON line per trial in `records.jsonl`, appended as each trial lands, and a `manifest.json` that pins the spec, code, model, licence and spend the lines were drawn under, so a run can be re-aggregated, resumed and audited from its directory alone.
 

@@ -1,7 +1,7 @@
 ---
 description: "the live loop — brief, opaque names, the turn loop with rejection-as-data, probes, compaction, the taint audit, and the grid driver that runs trials in a thread pool. Source: suite/runner.py, agent.py, llm_agent.py, brief.py, trial.py, mass_trial.py, naming.py."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Runtime](ha://p/ABIO-Runtime) 
+:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Runtime](ha://pop/ABIO-Runtime) 
 # ABIO-Runtime
 The paid-run blast radius: everything between a drafted world and the frozen record, including the one edge that reaches the network.
 

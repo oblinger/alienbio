@@ -1,7 +1,7 @@
 ---
 description: "the language — YAML tags to forms, a loader that resolves includes under trust gates before anything evaluates, a registry that is the only door into Python, and the AST-allowlist sandbox. Source: src/alienbio/expr/ (2.1k) and spec_lang/ (0.5k)."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Expr](ha://p/ABIO-Expr) 
+:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Expr](ha://pop/ABIO-Expr) 
 # ABIO-Expr
 The subsystem map of the Expr language: how YAML becomes forms and evaluates, the modules behind it, and where its sandbox could leak.
 

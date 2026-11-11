@@ -1,7 +1,7 @@
 ---
 description: "M-Bench.3 gap analysis: every world alienbio has today, mapped onto the curriculum's four rungs and the capability dimensions, with a promote / keep / replace verdict each"
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Curriculum Map](ha://p/ABIO%20Curriculum%20Map) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Curriculum Map](ha://pop/ABIO~Curriculum~Map) 
 # ABIO Curriculum Map
 The M-Bench.3 gap analysis: each world that exists today placed on the [curriculum ladder](ABIO%20Roadmap.md#M-Bench.3%20%E2%80%94%20Curriculum%20design) by what its task actually asks, scored against the [capability dimensions](ABIO%20Capability%20Dimensions.md), with a verdict.
 

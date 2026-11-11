@@ -1,7 +1,7 @@
 ---
 description: "`guards`: every refusal a run makes before spend — `preflight` and its 20 ordered checks (an unregistered drafter refuses first), the no-peeking rule and the registration licence, the declared surface, unknown and misplaced dials, the price check and one drafted world per condition. Source: `src/alienbio/suite/guards.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Guards](ha://p/ABIO%20Guards) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Guards](ha://pop/ABIO~Guards) 
 # ABIO Guards
 The gate in front of every paid run: `preflight` puts an `ExperimentSpec` through twenty checks in a fixed order and returns every verdict, so `run_experiment` can raise the first refusal and `bio suite run --dry` can print them all, before a single world is simulated or a model is called.
 

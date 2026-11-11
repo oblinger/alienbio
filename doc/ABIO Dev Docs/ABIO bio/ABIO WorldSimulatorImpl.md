@@ -1,7 +1,7 @@
 ---
 description: "`WorldSimulatorImpl` + `ReactionSpec`: the reference stepper — reaction, flow and population passes off a frozen state. Source: `src/alienbio/bio/world_simulator.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO WorldSimulatorImpl](ha://p/ABIO%20WorldSimulatorImpl) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO WorldSimulatorImpl](ha://pop/ABIO~WorldSimulatorImpl) 
 # ABIO WorldSimulatorImpl
 The reference simulator: advances a multi-compartment `WorldStateImpl` one `dt` at a time through a reaction pass, a flow pass and a population pass, each read off the frozen start-of-step state.
 

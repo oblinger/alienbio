@@ -1,7 +1,7 @@
 ---
 description: "the chemistry substrate — entities, one resolution point (WorldImpl), one compiled rate grammar, two simulators that must agree, and the canaries. Source: src/alienbio/bio/, 5.2k LOC, 18 modules (the M1 layer went with T056)."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Bio-Engine](ha://p/ABIO-Bio-Engine) 
+:>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO-Bio-Engine](ha://pop/ABIO-Bio-Engine) 
 # ABIO-Bio-Engine
 A deterministic alien-chemistry integrator: a wrong number here corrupts every trial silently, which is why it is scanned first.
 

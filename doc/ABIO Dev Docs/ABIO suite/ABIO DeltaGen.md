@@ -1,7 +1,7 @@
 ---
 description: "`delta_gen`: the M31.3 Delta generator — a matched pair of worlds built off one template, `W_match` where the larger-supply signal drives `T` and `W_mismatch` where one edge is rewired onto the smaller signal, the six-child `_DeltaCruxBlock`, the node-id answer objective, and the simulate-both acceptance gate. Source: `src/alienbio/suite/delta_gen.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO DeltaGen](ha://p/ABIO%20DeltaGen) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO DeltaGen](ha://pop/ABIO~DeltaGen) 
 # ABIO DeltaGen
 The generator of EXP-8's matched pair: two worlds identical in every id and rate except the one edge saying which of two signals drives `T`, checked by simulation to be solvable and to differ.
 

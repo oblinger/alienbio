@@ -1,7 +1,7 @@
 ---
 description: "The Skeleton composition data model — Skeleton as a recursive SkeletonBlock tree woven by pool-ports, its concrete blocks, and the provenance links to the constructed chemistry. Module-doc-format companion to ABIO Skeleton Architecture."
 ---
-:>> [[ABIO]] → [[ABIO Design]] → [[ABIO Skeleton Arch]] → [ABIO Skeleton Data Model](ha://p/ABIO%20Skeleton%20Data%20Model) 
+:>> [[ABIO]] → [[ABIO Design]] → [[ABIO Skeleton Arch]] → [ABIO Skeleton Data Model](ha://pop/ABIO~Skeleton~Data~Model) 
 # ABIO Skeleton Data Model
 The composition types — `Skeleton`, `SkeletonBlock` (recursive; a small set of concrete `…Block` subclasses), `Port` (a pool), and the provenance to the constructed chemistry — with their fields, class names and method-level API.
 

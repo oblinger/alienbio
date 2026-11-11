@@ -1,7 +1,7 @@
 ---
 description: "The Expr template catalog — every generative form the framework will expose, layer by layer (distributions, pools and blocks, worlds, objectives, tasks and the ten drafters, experiments, briefs and agents), each with a worked example; the mapping from today's dataclasses and the M1 generator DSL; and two end-to-end generators written in Expr."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Design](../ABIO%20Design.md) → [ABIO Expr](ABIO%20Expr.md) → [ABIO Expr Templates](ha://p/ABIO%20Expr%20Templates) 
+:>> [ABIO](../../ABIO.md) → [ABIO Design](../ABIO%20Design.md) → [ABIO Expr](ABIO%20Expr.md) → [ABIO Expr Templates](ha://pop/ABIO~Expr~Templates) 
 # ABIO Expr Templates
 The catalog of generative forms in [[ABIO Expr]] — what a template author can write, layer by layer, with an example of each, and what each replaces in the code today.
 

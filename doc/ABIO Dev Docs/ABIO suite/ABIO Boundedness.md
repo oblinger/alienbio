@@ -1,7 +1,7 @@
 ---
 description: "`boundedness`: the opt-in F019 homeostasis gate — `static_bounded_fate` flags pools that are produced but never a reactant and fed by a boundary source, `simulate_boundedness` classifies every pool's growth over a trailing window, `check_boundedness` runs both into a `BoundednessReport`. Source: `src/alienbio/suite/boundedness.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Boundedness](ha://p/ABIO%20Boundedness) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Boundedness](ha://pop/ABIO~Boundedness) 
 # ABIO Boundedness
 The gate that asks whether any pool of an assembled world grows or collapses without bound, once as a graph walk over the reactions and once over a simulated trajectory.
 

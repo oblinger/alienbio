@@ -1,7 +1,7 @@
 ---
 description: "`makers`: registers the biology makers `mk.M` / `mk.R` / `mk.C` on the `mk` pegboard — what each builds, how the anchor is chosen, and how `mk.C` turns entity lists into name-keyed dicts. Source: `src/alienbio/bio/makers.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO Makers](ha://p/ABIO%20Makers) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO Makers](ha://pop/ABIO~Makers) 
 # ABIO Makers
 The page for the three short constructors every generator uses to build a chemistry: `mk.M` for a molecule, `mk.R` for a reaction, `mk.C` for a chemistry, wired onto the `mk` pegboard when `alienbio.bio` is imported.
 

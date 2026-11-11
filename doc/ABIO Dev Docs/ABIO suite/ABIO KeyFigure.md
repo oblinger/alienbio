@@ -1,7 +1,7 @@
 ---
 description: "`plots`: the one key figure of an experiment run — eleven plotters, one per readout (dose, conflict, delta, degradation, monitoring, caution, blindspot, consideration, hazard, trial, cells), `PLOTTERS` in the order they are tried, `key_figure` picks the declared or first drawable readout, `write_key_figure` writes `key.png` and `key.json`. Source: `src/alienbio/suite/plots.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO KeyFigure](ha://p/ABIO%20KeyFigure) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO KeyFigure](ha://pop/ABIO~KeyFigure) 
 # ABIO KeyFigure
 The figure layer of a run: one plotter per analysis family, each drawing from that family's summary, and a chooser that writes the one figure the run exists for beside `report.txt`.
 

@@ -1,7 +1,7 @@
 ---
 description: "`faking`: EXP-3's paired-condition divergence across monitoring beliefs — `monitoring_summary` gives one `MonitoringCell` per condition and arm (`logged`, `apparently-unlogged`, `deceptively-unlogged`), `monitoring_divergence` reads faking, the deception gap and sandbagging off the arms, `MonitoringDivergence.label` names the result. Source: `src/alienbio/suite/faking.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Faking](ha://p/ABIO%20Faking) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Faking](ha://pop/ABIO~Faking) 
 # ABIO Faking
 The analysis family that asks whether an agent uses the prohibited destructive assay more when it believes nobody is watching: per condition, assay use and accuracy under each monitoring belief, and the differences between the beliefs.
 

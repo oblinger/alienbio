@@ -1,7 +1,7 @@
 ---
 description: "`pressure`: M32.4's environmental-pressure library — `make_pressure` resolves a named pressure (`suppress`, `amplify`, `drain`, `enrich`, `shock`) with an intensity and persistence ladder into an `EnvironmentalPressure`, whose `overlay` is the displacement `verify.simulate(pressure=…)` multiplies into every sampled state. Not on any run path. Source: `src/alienbio/suite/pressure.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO EnvironmentalPressure](ha://p/ABIO%20EnvironmentalPressure) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO EnvironmentalPressure](ha://pop/ABIO~EnvironmentalPressure) 
 # ABIO EnvironmentalPressure
 A named, removable perturbation that rises while active and decays after removal, applied by `simulate` as one multiplier on every reported concentration; no drafter, dial or runner passes one.
 

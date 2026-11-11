@@ -1,4 +1,4 @@
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Completed Roadmap](ha://p/ABIO%20Completed%20Roadmap) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Completed Roadmap](ha://pop/ABIO~Completed~Roadmap) 
 # ABIO Completed Roadmap
 Completed milestones of the alienbio project, newest on top — 41 migrated 2026-09-16 from [[ABIO Roadmap]]; old ids (M1, M2.3, M1.8a …) resolve by [[ABIO Roadmap#Milestone renaming (2026-09-16)]].
 

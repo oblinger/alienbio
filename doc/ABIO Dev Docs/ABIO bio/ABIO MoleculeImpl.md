@@ -1,7 +1,7 @@
 ---
 description: "`molecule` + `atom`: `MoleculeImpl`, the chemical-species entity (atom composition, biosynthetic depth, display name, formation energy, the derived formula and weight, its dict round-trip), and `AtomImpl` with the `COMMON_ATOMS` table it is composed from. Source: `src/alienbio/bio/molecule.py`, `src/alienbio/bio/atom.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO MoleculeImpl](ha://p/ABIO%20MoleculeImpl) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO MoleculeImpl](ha://pop/ABIO~MoleculeImpl) 
 # ABIO MoleculeImpl
 The page for the species entity and the element it is built from: what a molecule carries, which of its fields anything downstream reads, how it round-trips through a dict, and the fixed atom table.
 

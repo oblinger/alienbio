@@ -1,7 +1,7 @@
 ---
 description: "`report` + `commands/report_cmd`: `bio report` — one pytest run to JUnit, the four sections it lays out (the capability matrix with each proving test's sentence and outcome, the broader suites, the examples run fresh, the runs on disk), the verdict read off the page, and the Markdown and self-contained HTML it writes. Source: `src/alienbio/report.py`, `src/alienbio/commands/report_cmd.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO Report](ha://p/ABIO%20Report) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO Report](ha://pop/ABIO~Report) 
 # ABIO Report
 The page for `bio report`: where each row's outcome and sentence come from, what the four sections hold, how the verdict in the title is decided, and what is written where.
 

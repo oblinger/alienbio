@@ -1,7 +1,7 @@
 ---
 description: "`effect_size` + `stats_summary`: M34.3's closed-form statistics, one page because they are one family — single-sample `sample_mean`/`_variance`/`_std`, `standard_error`, `mean_confidence_interval` (Student-t by default), `t_critical`, and two-sample `cohens_d`, `welch_t`. Sources: `src/alienbio/suite/effect_size.py`, `src/alienbio/suite/stats_summary.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Stats](ha://p/ABIO%20Stats) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Stats](ha://pop/ABIO~Stats) 
 # ABIO Stats
 The suite's descriptive and two-sample statistics: means, variances and a confidence interval over one sample, and the mean difference, Cohen's d and Welch's t between two.
 

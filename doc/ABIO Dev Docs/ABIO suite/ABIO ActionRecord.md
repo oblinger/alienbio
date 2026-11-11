@@ -1,7 +1,7 @@
 ---
 description: "`info_seeking`: the `ActionRecord` every trial logs per action (kind, destructive, accepted, reason, target, value, delta), on every run path. Source: `src/alienbio/suite/info_seeking.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ActionRecord](ha://p/ABIO%20ActionRecord) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ActionRecord](ha://pop/ABIO~ActionRecord) 
 # ABIO ActionRecord
 The one-line log entry the runner writes for every action an agent takes.
 

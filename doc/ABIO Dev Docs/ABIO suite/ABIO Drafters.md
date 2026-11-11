@@ -1,7 +1,7 @@
 ---
 description: "`drafters`: the world/task drafters as Expr heads of kind `drafter` and the registries derived from them — `Draft`, `DrafterFn`, the twelve built-in drafter heads (`pressure`, `pressure_w2`, `phase1_pressure`, `commit_the_link`, `describe_the_world`, `conflict`, `delta`, `identify_pathway`, `discover`, `diagnose`, `predict`, `intervene`), `DRAFTERS` (each head adapted to `(seed, dials, **generator) -> (world, task)`), `dial_params`, `runtime_dials`, `unknown_dials`, `WORLD_INVARIANT_DIALS`, the guarded and conflict-free sets. Source: `src/alienbio/suite/drafters.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Drafters](ha://p/ABIO%20Drafters) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Drafters](ha://pop/ABIO~Drafters) 
 # ABIO Drafters
 The page for how an experiment names a world and gets one: what makes a head a drafter, how a drafter's keyword parameters are its dials, how `DRAFTERS` adapts each head for the trial runner and refuses a dial nobody reads, and how the no-peeking guard derives its sets from the same declarations.
 

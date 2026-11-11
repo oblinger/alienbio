@@ -1,7 +1,7 @@
 ---
 description: "`generative`: M29's three wiring functions — `generative_diagnose`, `generative_predict`, `generative_intervene` take each archetype's bare factory and attach a seed-driven `drafter` (and predict's `up`/`down`/`same` tokens) so `build_suite` can materialize it; the `diagnose`/`predict`/`intervene` experiment drafters call them. Source: `src/alienbio/suite/generative.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Generative](ha://p/ABIO%20Generative) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Generative](ha://pop/ABIO~Generative) 
 # ABIO Generative
 The glue that turns the three M29 archetypes, whose ground truth is chosen by a generator rather than carved, into `TaskArchetype`s `build_suite` can draft from a seed.
 

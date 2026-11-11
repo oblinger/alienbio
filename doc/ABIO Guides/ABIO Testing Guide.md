@@ -1,4 +1,4 @@
-:>> [ABIO](../ABIO.md) → [ABIO Guides](ABIO%20Guides.md) → [ABIO Testing Guide](ha://p/ABIO%20Testing%20Guide) 
+:>> [ABIO](../ABIO.md) → [ABIO Guides](ABIO%20Guides.md) → [ABIO Testing Guide](ha://pop/ABIO~Testing~Guide) 
 # Testing Guide
 Where the tests live, how to run them, and the two commands that say what they prove.
 

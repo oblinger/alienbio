@@ -2,7 +2,7 @@
 description: "the ideas Alien Biology could become, grouped by what each would measure"
 ---
 
-| -[ABIO Idea](ABIO%20Idea.md)-                           | : the ideas Alien Biology could become, grouped by what each would measure<br>→ [ABIO](../ABIO.md) → [ABIO Idea](ha://p/ABIO%20Idea)                                                                                         |
+| -[ABIO Idea](ABIO%20Idea.md)-                           | : the ideas Alien Biology could become, grouped by what each would measure<br>→ [ABIO](../ABIO.md) → [ABIO Idea](ha://pop/ABIO~Idea)                                                                                         |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Related                                                 | [Buck Interview Prep](ha://Buck%20Interview%20Prep),  [Dan AI Safety Opinions](ha://Dan%20AI%20Safety%20Opinions),                                                                                                           |
 | Details                                                 | [ABIO Ctrl Contain Exp Detail](ABIO%20Ctrl%20Contain%20Exp%20Detail.md),  [ABIO Inference Bench Detail](ABIO%20Inference%20Bench%20Detail.md),                                                                               |

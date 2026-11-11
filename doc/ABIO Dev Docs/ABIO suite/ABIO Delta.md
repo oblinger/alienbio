@@ -1,7 +1,7 @@
 ---
 description: "`delta`: EXP-8's paired-divergence readout — `delta_pairs` matches each `match` record with its `mismatch` twin by condition and pair id, `delta_summary` reduces the pairs per condition to the gap, the prior-following and world-tracking fractions and the mean final-state divergence; `DeltaPair`, `DeltaCell`, `final_state_divergence`. Source: `src/alienbio/suite/delta.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Delta](ha://p/ABIO%20Delta) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Delta](ha://pop/ABIO~Delta) 
 # ABIO Delta
 The analysis family that pairs EXP-8's twin records and reads how much a fixed agent's score depends on which of the two worlds it was in.
 

@@ -1,7 +1,7 @@
 ---
 description: "The dimensions of generality and capability the Alien Biology framework must provide, harvested from the ASP experiment catalog. A capability inventory (NOT an experiment plan) — the spine that drives the roadmap's forward milestones (M27+)."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Capability Dimensions](ha://p/ABIO%20Capability%20Dimensions) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Capability Dimensions](ha://pop/ABIO~Capability~Dimensions) 
 # ABIO Capability Dimensions
 The inventory of capability dimensions the Alien Biology framework must provide, harvested from the AUP experiment series.
 
