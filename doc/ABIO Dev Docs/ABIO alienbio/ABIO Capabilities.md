@@ -8,7 +8,7 @@ The page for the capability matrix: the fixed table of 35 dimensions, how the te
 ![ABIO Capabilities](ABIO%20Capabilities.svg) 
 *A static scan* is the topic behind the `ast.parse` edge: the matrix reads the test files as text and never imports or runs them, so it proves a test exists, not that it passes; *What the gate refuses* governs the three red outcomes of `--check`.
 
-`capabilities.py` imports nothing from the library; it reads `tests/capabilities/test_*.py` relative to the repository. Its two consumers are `bio test-matrix` (this page) and `bio report`, which pairs the same matrix with JUnit outcomes ([ABIO Report](ABIO%20Report.md)); CI runs `bio test-matrix --check`, and `tests/capabilities/test_matrix.py` runs the same checks under pytest. The dimensions are the ones [ABIO Capability Dimensions](../../ABIO%20Design/ABIO%20Capability%20Dimensions.md) lists, whose generated status column `render_markdown` writes; the `@capability` marker is declared in `tests/capabilities/conftest.py`. The front door is [ABIO CLI](ABIO%20CLI.md).
+`capabilities.py` imports nothing from the library; it reads `tests/capabilities/test_*.py` relative to the repository. Its two consumers are `bio test-matrix` (this page) and `bio report`, which pairs the same matrix with JUnit outcomes ([ABIO Report](ABIO%20Report.md)); CI runs `bio test-matrix --check`, and `tests/capabilities/test_matrix.py` runs the same checks under pytest. The dimensions are the ones [ABIO Capability Dimensions](../../Design/ABIO%20Capability%20Dimensions.md) lists, whose generated status column `render_markdown` writes; the `@capability` marker is declared in `tests/capabilities/conftest.py`. The front door is [ABIO CLI](ABIO%20CLI.md).
 
 
 

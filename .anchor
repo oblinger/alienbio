@@ -2,10 +2,11 @@ slug: ABIO
 traits:
 - code
 page: doc/ABIO.md
-backlog: doc/ABIO Track/ABIO Backlog.md
-inbox: doc/ABIO Track/ABIO Inbox/ABIO Inbox.md
+backlog: doc/Track/Backlog.md
+inbox: doc/Track/Inbox/Inbox.md
 stones:
   pebbles:
     prefix: P
   inbox:
 namespace: true
+bare_facets: true

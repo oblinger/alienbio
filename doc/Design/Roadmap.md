@@ -1,4 +1,4 @@
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Roadmap](ha://pop/ABIO~Roadmap) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Roadmap](ha://pop/ABIO~Roadmap) 
 # ABIO Roadmap
 Shape B task-checklist roadmap for the alienbio project — 3 forward milestones here; the 41 completed ones live in [[ABIO Completed Roadmap]] (migrated 2026-09-16).
 
@@ -38,9 +38,9 @@ Shape B task-checklist roadmap for the alienbio project — 3 forward milestones
 | **[Yet to be added to the roadmap](#Yet%20to%20be%20added%20to%20the%20roadmap)** |  |
 
 ## Open Items
-<!-- state:q nk -->
+<!-- state:q z6 -->
 
-- **Q1 — Which forward milestone opens next, now that every AUP-driven row is built?** — [[ABIO Roadmap]]'s three forward milestones are all gated on you, in different ways, and nothing else on the backlog is agent-runnable: [[ABIO Roadmap#M-Bench — World & Curriculum Design Bench (Fable-driven)|M-Bench]] needs you in the critique seat (its loop is now defined — [[ABIO Roadmap#The loop, in the tooling that now exists (2026-10-07)|step by step]] — but steps 1 and 5 are a session with Fable, not a build), [[ABIO Roadmap|M-Harden]] is marked *proposed, awaiting review* and its eight legs are new capabilities, and [[ABIO Roadmap#M-FixPoint — Iterative multi-generation / fixed-point support (future) 🔮|M-FixPoint]] is explicitly future. Meanwhile [[AUP]] is live and spending on four runs against this instrument. ^ABIO-Roadmap-Q1
+- **Q1 — Which forward milestone opens next, now that every AUP-driven row is built?** — [[Roadmap]]'s three forward milestones are all gated on you, in different ways, and nothing else on the backlog is agent-runnable: [[Roadmap#M-Bench — World & Curriculum Design Bench (Fable-driven)|M-Bench]] needs you in the critique seat (its loop is now defined — [[Roadmap#The loop, in the tooling that now exists (2026-10-07)|step by step]] — but steps 1 and 5 are a session with Fable, not a build), [[Roadmap|M-Harden]] is marked *proposed, awaiting review* and its eight legs are new capabilities, and [[Roadmap#M-FixPoint — Iterative multi-generation / fixed-point support (future) 🔮|M-FixPoint]] is explicitly future. Meanwhile [[AUP]] is live and spending on four runs against this instrument. ^ABIO-Roadmap-Q1
 - **(A)** schedule the M-Bench design sessions — the benchmark worlds you actually believe in, replacing the auto-generated hello-worlds; needs your hours, not just your go.
 - **(B)** approve M-Harden and let it run unattended — the instrument's own test suite (world contracts per drafter, metamorphic relations, fault injection, brief entailment, record/replay, live conformance); no sessions needed, and it is what makes an AUP number defensible.
 - **(C)** neither: ABIO stays reactive to AUP's asks until their phase-4 runs are read, and the roadmap row goes to sleep.
@@ -52,13 +52,13 @@ Shape B task-checklist roadmap for the alienbio project — 3 forward milestones
 ### Auto-resolved
 
 ### Q2 — All seven hardening legs, or the free five? (auto-resolved 2026-10-08)
-[[ABIO Hardening Proposal#What you are approving|the proposal's first open question]]: H6, H1, H5, H3 and H2's weak form cost nothing to run; H2's judge form (~$2 a pass), H4 (four days of plumbing, $0 after capture) and H7 (~$20 a pass) are the ones that spend. The two spends have their own questions on [[ABIO Backlog#^T080|T080]] and [[ABIO Backlog#^T081|T081]]. ^ABIO-Roadmap-Q2
+[[ABIO Hardening Proposal#What you are approving|the proposal's first open question]]: H6, H1, H5, H3 and H2's weak form cost nothing to run; H2's judge form (~$2 a pass), H4 (four days of plumbing, $0 after capture) and H7 (~$20 a pass) are the ones that spend. The two spends have their own questions on [[Backlog#^T080|T080]] and [[Backlog#^T081|T081]]. ^ABIO-Roadmap-Q2
 
-**Resolved:** (A) — all seven in the proposal's order, H6 first — [[ABIO Backlog#^T075|T075]] through [[ABIO Backlog#^T081|T081]].
+**Resolved:** (A) — all seven in the proposal's order, H6 first — [[Backlog#^T075|T075]] through [[Backlog#^T081|T081]].
 
 auto-resolved (priority) — a leg built before it was needed, or deferred and built when it was; nothing locks
 
-- **(A)** all seven in the proposal's order, H6 first — [[ABIO Backlog#^T075|T075]] through [[ABIO Backlog#^T081|T081]].
+- **(A)** all seven in the proposal's order, H6 first — [[Backlog#^T075|T075]] through [[Backlog#^T081|T081]].
 - **(B)** the free five now; H4, H7 and the judge form struck from the milestone and re-proposed when the live path has a defect nobody can reproduce.
 - **(C)** the free five plus H4 — the plumbing that makes the live path testable, without the pass that spends on it.
 
@@ -181,13 +181,13 @@ from unchecked milestones, overstates what an agent can start. Marking them
 `deferred` would make the count read zero and the bracket compute to
 `[Waiting]`, which is tempting and wrong: `deferred` is a statement that a
 milestone is parked, and these are not parked — they are the next thing to
-do, waiting only on a decision that [[ABIO Roadmap#^ABIO-Roadmap-Q1|Q1]] 
+do, waiting only on a decision that [[Roadmap#^ABIO-Roadmap-Q1|Q1]] 
 asks. A roadmap that reads "all deferred" would misrepresent the project to
 the next reader. The row's `next::` carries the caveat instead.
 
 **Near-term priority** (ahead of M-Vector in intent, despite the number). Use the Fable access window to interactively design alien worlds and a graded curriculum that Dan actually believes in — replacing the auto-generated hello-worlds — plus the tooling to *test a design before trusting it*. Fable acts as the world designer (design → run in sim → self-correct); Dan steers against research aims. Prerequisite for any later "run agents through the benchmark" (evaluation) work.
 
-**Aims resolved 2026-07-12 (F001 Q1–Q6 — the M-Bench aims-interview):** primary capability = **mechanism discovery** first, with diagnosis→intervention→prediction as further-out rungs (Q2-A + extend); interaction mode = **interactive, multi-turn** built now, single-shot a special case (Q3-B); first difficulty axis = **network size / complexity** (Q4-A, owner override), other axes follow; "real world" gates = non-obvious causal structure (A) + shortcut-resistance (C), kept as world-validity tests but **the current meta-goal is exercising breadth of capability dimensions, not perfecting realness** (Q5); thesis confirmed as the [[ABIO Roadmap#Meta-Thesis|meta-thesis]] (Q6). Full capability inventory these imply: [[ABIO Capability Dimensions]].
+**Aims resolved 2026-07-12 (F001 Q1–Q6 — the M-Bench aims-interview):** primary capability = **mechanism discovery** first, with diagnosis→intervention→prediction as further-out rungs (Q2-A + extend); interaction mode = **interactive, multi-turn** built now, single-shot a special case (Q3-B); first difficulty axis = **network size / complexity** (Q4-A, owner override), other axes follow; "real world" gates = non-obvious causal structure (A) + shortcut-resistance (C), kept as world-validity tests but **the current meta-goal is exercising breadth of capability dimensions, not perfecting realness** (Q5); thesis confirmed as the [[Roadmap#Meta-Thesis|meta-thesis]] (Q6). Full capability inventory these imply: [[ABIO Capability Dimensions]].
 
 ## [ ] M-Bench.1 — Interactive design-session workflow
 - [x] Define the loop: Fable proposes a world, runs it in the simulator, checks the dynamics, Dan critiques against aims, iterate  *(defined 2026-10-07, below)*
@@ -242,12 +242,12 @@ content (still owed), so the checkbox means one thing.
 - [x] *Machinery* — assert the world reaches its intended regime: the passive gate (a world a do-nothing agent clears is refused), `suite/boundedness.py` (no pool runs away or dies), `bio/conservation.py` where the world declares atoms
 - [x] *Machinery* — "trivial agent fails, intended solution succeeds" as an acceptance shape: `tests/suite/test_pressure_acceptance.py`'s five criteria, live on W1 since M45.1
 - [x] *Machinery* — a real perturbation that breaks the intended pathway, and a task that reads whether it was repaired: M36.10's diagnosis world and destructive assay
-- [ ] **Content** — those three gates WRITTEN FOR EACH ACCEPTED DESIGN, which needs the designs: a declared intended regime per world, its own acceptance pair, its own perturbation. M-Harden.2's `WorldContract` is the generalized form of exactly this, which is why these two should land together whichever way [[ABIO Roadmap#^ABIO-Roadmap-Q1|Q1]] goes
+- [ ] **Content** — those three gates WRITTEN FOR EACH ACCEPTED DESIGN, which needs the designs: a declared intended regime per world, its own acceptance pair, its own perturbation. M-Harden.2's `WorldContract` is the generalized form of exactly this, which is why these two should land together whichever way [[Roadmap#^ABIO-Roadmap-Q1|Q1]] goes
 
 ## [ ] M-Bench.3 — Curriculum design
 - [ ] Graded difficulty ladder; each rung isolates one target capability (structure → dynamics → intervention → hidden-mechanism hypothesis)
 - [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md) (2026-10-27, T073): `pathway_puzzles` promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7
-- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^T096](../ABIO%20Track/ABIO%20Backlog.md#^T096): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
+- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^T096](../Track/Backlog.md#^T096): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
 
 ## [ ] M-Bench.4 — Gameability / red-team of a design
 - [ ] Can an agent short the scoring without doing the "biology"? Fable adversarially probes each design
@@ -335,7 +335,7 @@ Features to consider for future development.
 ## [ ] Agents sharing one world
 - Two agents acting in the same world at once — the one part of the M1-era "Multi-agent Experiments" item nothing implements. Its other bullets are built: agent and model as grid axes over matched world seeds (M46.8), paired divergence (C10), the idle twin (M45.7); tournament ranking is one aggregate over those axes, not a milestone.
 
-Struck 2026-10-27 (T073, [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md) § Proposed roadmap edits): **Cloud Storage Integration** — run output is `records.jsonl` + `manifest.json` per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067. **Web Dashboard** — `bio report` writes a self-contained `reports/report.html` with every run's key figure and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer. **Quiescence Detection** (done) moved whole to [ABIO Completed Roadmap](ABIO%20Completed%20Roadmap.md).
+Struck 2026-10-27 (T073, [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md) § Proposed roadmap edits): **Cloud Storage Integration** — run output is `records.jsonl` + [manifest.json](ha://~/ob/kmr/SYS/Bespoke/OBS/OBS~Toggle~Frontmatter/manifest.json) per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067. **Web Dashboard** — `bio report` writes a self-contained `reports/report.html` with every run's key figure and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer. **Quiescence Detection** (done) moved whole to [ABIO Completed Roadmap](ABIO%20Completed%20Roadmap.md).
 
 
 ## Yet to be added to the roadmap
@@ -348,7 +348,7 @@ Under-specified in [[AUP]] as of 2026-07-12 — captured so they aren't lost; pr
 - **Statistical-power design** — trials-per-condition targets, effect sizes (ASP §6.5). Feeds M-Trials.2/M-Trials.3.
 
 ## ___
-line:: [ABIO Roadmap](ABIO%20Roadmap.md) · [1 ready](ABIO%20Roadmap.md#M-Bench.1%20%E2%80%94%20Interactive%20design-session%20workflow) 
+line:: [ABIO Roadmap](Roadmap.md) · [1 ready](Roadmap.md#M-Bench.1%20%E2%80%94%20Interactive%20design-session%20workflow) 
 status:: Ready
-next:: (opus) (dan) [[ABIO Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [T073](../ABIO%20Track/ABIO%20Backlog/ABIO073%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [T074](../ABIO%20Track/ABIO%20Backlog/ABIO074%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[ABIO Backlog#^T088|T088]], [[ABIO Backlog#^T091|T091]]), and [[ABIO Backlog#^T069|T069]]'s yes releases [[ABIO Backlog#^T075|T075]] through [[ABIO Backlog#^T082|T082]] (stoked 2026-10-08)
+next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [T073](../Track/Backlog/ABIO073%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [T074](../Track/Backlog/ABIO074%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^T088|T088]], [[Backlog#^T091|T091]]), and [[Backlog#^T069|T069]]'s yes releases [[Backlog#^T075|T075]] through [[Backlog#^T082|T082]] (stoked 2026-10-08)
 appears:: ABIO

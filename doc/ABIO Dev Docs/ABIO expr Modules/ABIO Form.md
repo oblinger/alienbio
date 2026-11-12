@@ -8,7 +8,7 @@ The page for the data every Expr spec becomes: the three tagged forms the interp
 ![ABIO Form](ABIO%20Form.svg) 
 *Three spellings, one tree* is the topic behind the three arrows into the form tree; *Equality and hashing* governs the note on `Call` (‡).
 
-`form.py` defines shapes only and imports nothing from the rest of `expr/`; meaning is given by [ABIO Interp](ABIO%20Interp.md). The inline text spelling is [ABIO Parse](ABIO%20Parse.md), the YAML spelling [ABIO YamlTags](ABIO%20YamlTags.md), and the resolution of `Include` and `PyRef` before evaluation [ABIO Include](ABIO%20Include.md). `x.py` has no page of its own and is covered here, in § [X Interface](#x-interface). The design of the five shapes is [ABIO Expr](../../ABIO%20Design/ABIO%20Expr/ABIO%20Expr.md); the user's view is [ABIO Expr Spec](../../ABIO%20Guides/ABIO%20Expr%20Spec.md) and [ABIO Expr Python API](../../ABIO%20Guides/ABIO%20Expr%20Python%20API.md).
+`form.py` defines shapes only and imports nothing from the rest of `expr/`; meaning is given by [ABIO Interp](ABIO%20Interp.md). The inline text spelling is [ABIO Parse](ABIO%20Parse.md), the YAML spelling [ABIO YamlTags](ABIO%20YamlTags.md), and the resolution of `Include` and `PyRef` before evaluation [ABIO Include](ABIO%20Include.md). `x.py` has no page of its own and is covered here, in § [X Interface](#x-interface). The design of the five shapes is [ABIO Expr](../../Design/ABIO%20Expr/ABIO%20Expr.md); the user's view is [ABIO Expr Spec](../../ABIO%20Guides/ABIO%20Expr%20Spec.md) and [ABIO Expr Python API](../../ABIO%20Guides/ABIO%20Expr%20Python%20API.md).
 
 
 

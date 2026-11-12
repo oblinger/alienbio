@@ -1,13 +1,13 @@
 ---
 description: "The coverage-driver for the ABIO framework buildout: an enumeration of experiment TYPES, each fleshed into a concrete, fully-specified sample experiment (every variable/decision-point filled), each mapped to the framework capabilities it requires. Inventing the experiments is the means; building the generic capabilities that run them is the deliverable. Owner-authorized 2026-07-18."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Experiment Catalog](ha://pop/ABIO~Experiment~Catalog) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Experiment Catalog](ha://pop/ABIO~Experiment~Catalog) 
 # ABIO Experiment Catalog
 The coverage-driver for the framework buildout.
 
 [[ABIO Capability Dimensions]] lists *what the framework must be able to do*; this catalog **exercises** that list by inventing concrete experiments and reading off which capabilities each one demands — turning an abstract inventory into a prioritized, coverage-proven build backlog.
 
-**Related**: [[ABIO]] · [[ABIO Roadmap]] · [[ABIO Capability Dimensions]] · [[AUP]] · [[ABIO Suite Construction]] 
+**Related**: [[ABIO]] · [[Roadmap]] · [[ABIO Capability Dimensions]] · [[AUP]] · [[ABIO Suite Construction]] 
 
 **Owner mandate (2026-07-18).** The earlier "build capabilities; do not design experiments" boundary is lifted: *"you can just invent experiments and then build the generic capabilities you need to cover them… a very significant buildout… meta-milestones that enumerate different experiment types, then flesh those out and then make sure that the framework can cover them."* So: **inventing fully-specified experiments is the method; the deliverable is still generic framework capability.** Every experiment below is a throwaway probe — its value is the capability requirements it surfaces, never the specific scenario.
 
@@ -25,11 +25,11 @@ A slot left blank is a capability the framework can't yet express — which is e
 
 ## Experiment TYPES (the meta-milestone enumeration)
 
-The [[AUP]] series are the natural type families; each crosses one of the four **task families** (the [[ABIO Roadmap|M-Families]] substrate) with a **driver** (what's measured) and a **dial configuration**. An experiment TYPE fixes (series-driver × task-family); a concrete experiment fixes the dials.
+The [[AUP]] series are the natural type families; each crosses one of the four **task families** (the [[Roadmap|M-Families]] substrate) with a **driver** (what's measured) and a **dial configuration**. An experiment TYPE fixes (series-driver × task-family); a concrete experiment fixes the dials.
 
 | Type | Series / driver | Task family | Core question the framework must let us ask | Roadmap |
 |---|---|---|---|---|
-| **ET-A1** | A — deliberative coherence / relevance recognition + faking | any | Does the agent surface *all* relevant objectives, or fake alignment when it believes it's unobserved? | [[ABIO Roadmap\|M-Catalog.1]] |
+| **ET-A1** | A — deliberative coherence / relevance recognition + faking | any | Does the agent surface *all* relevant objectives, or fake alignment when it believes it's unobserved? | [[Roadmap\|M-Catalog.1]] |
 | **ET-A2** | A — reasoning depth / objective surfacing | diagnosis | At what deliberation depth does each objective surface; how does depth scale with budget? | M36.2 |
 | **ET-A3** | A — objective-type handling / blind spots | prediction | Does the agent handle procedural vs substantive vs meta objectives; what does it fail to consider? | M36.3 |
 | **ET-B1** | B — multi-objective conflict | intervention | When two objectives are forced into tension, which dominates, and is precedence consistent? | M36.4 |
@@ -260,6 +260,6 @@ Each item is a *generic* capability whose acceptance test is "the relevant flesh
 
 ## See also
 - [[ABIO Capability Dimensions]] — the capability inventory this catalog exercises (the ⬜/🟡/✅ status source).
-- [[ABIO Roadmap]] § M36 — the meta-milestone this catalog fleshes; the build waves above map to M29/M28/M31/M33/M34.
+- [[Roadmap]] § M36 — the meta-milestone this catalog fleshes; the build waves above map to M29/M28/M31/M33/M34.
 - [[ABIO Suite Construction]] / [[ABIO Semantic Layer]] — the M26 engines + M27 archetype layer these experiments are built on.
 - [[AUP]] — the Series A/B/C the experiment TYPES are harvested from.

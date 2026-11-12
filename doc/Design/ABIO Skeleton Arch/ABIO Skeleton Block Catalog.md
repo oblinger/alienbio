@@ -1,7 +1,7 @@
 ---
 description: "The complete enumeration of Skeleton building blocks — role, typed ports, params, emitted fragment, and purpose for each. The buildable catalog behind ABIO Skeleton Architecture."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Design](../ABIO%20Design.md) → [ABIO Skeleton Arch](ABIO%20Skeleton%20Arch.md) → [ABIO Skeleton Block Catalog](ha://pop/ABIO~Skeleton~Block~Catalog) 
+:>> [ABIO](../../ABIO.md) → [ABIO Design](../Design.md) → [ABIO Skeleton Arch](ABIO%20Skeleton%20Arch.md) → [ABIO Skeleton Block Catalog](ha://pop/ABIO~Skeleton~Block~Catalog) 
 # ABIO Skeleton Block Catalog
 The complete, buildable enumeration of typed blocks the Skeleton subsystem stacks — one spec per block.
 

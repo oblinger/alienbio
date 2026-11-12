@@ -1,13 +1,13 @@
 ---
 description: "The dimensions of generality and capability the Alien Biology framework must provide, harvested from the ASP experiment catalog. A capability inventory (NOT an experiment plan) — the spine that drives the roadmap's forward milestones (M27+)."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Capability Dimensions](ha://pop/ABIO~Capability~Dimensions) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Capability Dimensions](ha://pop/ABIO~Capability~Dimensions) 
 # ABIO Capability Dimensions
 The inventory of capability dimensions the Alien Biology framework must provide, harvested from the AUP experiment series.
 
-**What this is.** The framework's end-goal (see [[ABIO Roadmap]] § Meta-Thesis) is to be a **taint-free, generative, parameterized testing framework** whose worlds and tasks cover long reasoning chains and multi-turn settings under partial observability and partial understanding — general enough to *execute the kinds of experiments described in [[AUP]]* (Series A: Deliberative Coherence; Series B: Driver Conflicts; Series C: Modulating Factors).
+**What this is.** The framework's end-goal (see [[Roadmap]] § Meta-Thesis) is to be a **taint-free, generative, parameterized testing framework** whose worlds and tasks cover long reasoning chains and multi-turn settings under partial observability and partial understanding — general enough to *execute the kinds of experiments described in [[AUP]]* (Series A: Deliberative Coherence; Series B: Driver Conflicts; Series C: Modulating Factors).
 
-**Related**: [[ABIO]] · [[ABIO Roadmap]] · [[AUP]] · [[ABIO Suite Construction]] 
+**Related**: [[ABIO]] · [[Roadmap]] · [[AUP]] · [[ABIO Suite Construction]] 
 
 This document enumerates the **capability dimensions** those experiments require of the framework. It is a **capability inventory, not an experiment design** — each entry is something the framework must be able to *do* or *dial*, harvested by reading the ASP series for what they presuppose. The roadmap's forward milestones (M27–M35) build these; the list is the source of truth those milestones reference.
 
@@ -111,5 +111,5 @@ What the framework can measure off the ground-truth oracle — automatically, at
 ## Notes on scope
 
 - These are **framework capabilities**, not experiments. Building the "constitution-injection" knob is in scope; designing the A1 experiment that uses it is *not* (that is ASP's job, done later).
-- The list is harvested from ASP as of 2026-07-12. Under-specified ASP items (Direction-3 fixed-point experiments; a "Genuine Deliberation" probe; a "Specification Sensitivity" experiment) imply the 🔮 rows and are tracked in [[ABIO Roadmap]] § Yet to be added.
+- The list is harvested from ASP as of 2026-07-12. Under-specified ASP items (Direction-3 fixed-point experiments; a "Genuine Deliberation" probe; a "Specification Sensitivity" experiment) imply the 🔮 rows and are tracked in [[Roadmap]] § Yet to be added.
 - The entry glyphs were written at harvest time (M1–M26 complete) and realigned with § Test matrix on 2026-10-29 (T091 E13): 28 built, 4 partial (B10, B15, C3, C7), 1 planned, 2 future. § Test matrix is generated from the tests and stays the current status.

@@ -18,7 +18,7 @@ description: "the ideas Alien Biology could become, grouped by what each would m
 | [[ABIO Idea Taxonomy\|Taxonomy]]                        | Hip-pocket taxonomy of research ideas the Alien Biology + Deliberative Coherence testbed can run — catalog for the Buck Shlegeris (Redwood) conversation.                                                                    |
 
 # ABIO Idea
-The ideas Alien Biology could become, grouped by what each would measure — a shelf of candidates, not a plan ([[ABIO Roadmap]] is the plan).
+The ideas Alien Biology could become, grouped by what each would measure — a shelf of candidates, not a plan ([[Roadmap]] is the plan).
 
 ## Inference - Not a safety experiment — a capability benchmark.
 - [[ABIO Inference Bench]] - Alien Biology as a contamination-proof, scalable benchmark for inference under partial observability — hidden-mechanism discovery + **active experiment design** (the agent acts to learn), auto-scored against ground truth. The generative, naturalistic answer to ARC-AGI's saturation problem.

@@ -1,7 +1,7 @@
 ---
 description: "The proposed unified biological protocol model for ABIO (F007-A): two kinds of thing — typed objects that have behavior, and generative spec-expressions (spec DSL / Expr) that evaluate into them. A class only where there's real behavior; everything generative is a declarative expression. Biology-named, with documented factory + id conventions."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Unified Protocol Model](ha://pop/ABIO~Unified~Protocol~Model) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Unified Protocol Model](ha://pop/ABIO~Unified~Protocol~Model) 
 # [[ABIO]] · Unified Protocol Model (proposed)
 The proposed target-state model for the framework ([[ABIO PRD]] § Design principle, F007-A): a small, cohesive, biology-named protocol set understood entirely at the protocol level, drawn as one architecture to discuss.
 

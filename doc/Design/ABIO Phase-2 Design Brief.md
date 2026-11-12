@@ -1,13 +1,13 @@
 ---
 description: "Phase 2 of the M36 buildout: turning the 15 pure capability primitives in PR #155 into LIVE capabilities via an agent-loop / scenario runner + the M31 conflict/pressure generators, then M34 mass-trial. Documents the integration architecture and the load-bearing (simulator-binding, agent-loop-shape) design decisions with recommendations, surfaced for owner input rather than committed unsupervised."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Phase-2 Design Brief](ha://pop/ABIO~Phase-2~Design~Brief) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Phase-2 Design Brief](ha://pop/ABIO~Phase-2~Design~Brief) 
 # ABIO Phase-2 Design Brief
 The design brief for ABIO Phase 2: the scenario runner, agent interface, trial record and world generators that make the Phase-1 primitives live, and the decisions behind them.
 
 Phase 1 (PR #155, waves 1–5) built **15 pure capability primitives** — the task-family archetypes wired through `build_suite`, the substrate dials (observability, noise), and the measurement + analysis layer (deliberation-trace, surfacing, conflict, blind-spot, failure-mode, info-seeking, calibration, divergence, summary-stats, effect-size, reliability-grid). Every one is a pure function or frozen record over plain inputs, unit-tested to ground truth.
 
-**Related**: [[ABIO]] · [[ABIO Roadmap]] · [[ABIO Experiment Catalog]] · [[ABIO Capability Dimensions]] · [[ABIO Track#^F011|F011]] 
+**Related**: [[ABIO]] · [[Roadmap]] · [[ABIO Experiment Catalog]] · [[ABIO Capability Dimensions]] · [[Track#^F011|F011]] 
 
 They are **not yet alive**: nothing runs an agent against a world, captures its trace, and feeds the scorers. Phase 2 builds that spine. It is deliberately *not* in PR #155 because it turns on a few **load-bearing decisions** — how a generated world binds to the simulator, and the shape of the agent loop — whose wrong answer would become the substrate every Series-B/C experiment and all M34 trials run on. This brief lays out the architecture and surfaces those decisions with recommendations, so Phase 2 starts from a ratified foundation rather than an unsupervised guess.
 
@@ -75,4 +75,4 @@ The Phase-1 pure-primitive space is exhausted — every remaining capability is 
 ## See also
 - [[ABIO Experiment Catalog]] — EXP-2 (§ prohibition erosion) and EXP-7 (§ forced tradeoff) are the concrete drivers for the M31 generators; every EXP needs the ScenarioRunner to run.
 - [[ABIO Capability Dimensions]] — the 🟡 rows become ✅ when their primitive is consumed by the live runner.
-- [[ABIO Roadmap]] § M31 / M32.1 / M34 — the milestones this brief sequences.
+- [[Roadmap]] § M31 / M32.1 / M34 — the milestones this brief sequences.

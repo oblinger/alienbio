@@ -1,7 +1,7 @@
 ---
 description: "ABIO PRD — the product-level statement of what the Alien Biology Framework is: a taint-free generative testing framework for reasoning under partial observability, the Expr language it is written in, the suite runtime, the example corpus, and the safety-adjacency rule."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO PRD](ha://pop/ABIO~PRD) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO PRD](ha://pop/ABIO~PRD) 
 # ABIO PRD
 The product statement of the Alien Biology Framework: what it is, what it must do, and what is out of scope.
 
@@ -70,5 +70,5 @@ ABIO shows its safety relevance through the capability — continuous, independe
 | The substrate | [[ABIO biology]], [[ABIO Skeleton Arch]], [[ABIO Protocols]] |
 | Coverage | [[ABIO Capability Dimensions]] (35 dimensions, matrix generated from tests), [[ABIO Experiment Catalog]] (EXP-1 … EXP-10) |
 | Examples | `catalog/examples/` in the repo — one folder each, spec + helpers + README + test |
-| Tracking | [[ABIO Roadmap]] · [[ABIO Backlog]] |
+| Tracking | [[Roadmap]] · [[Backlog]] |
 | The benchmark idea this realizes | [[ABIO Inference Bench]] |
