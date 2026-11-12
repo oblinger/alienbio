@@ -7,13 +7,13 @@ The **M27 semantic layer** is the content half of Suite Construction.
 
 [[ABIO Suite Construction|M26]] shipped eight *neutral* engines (`suite/` — FT01–FT08) that manipulate opaque tokens, motifs, predicates, and recipes but contain **no biology and no task meaning**.
 
-M27 authors that meaning: the concrete `TaskArchetype`s, `Vocabulary`s, and world-validity `Predicate`s the engines close over, plus the wiring that runs them end-to-end into a materialized `Suite`. It is **Opus-authored** (design, not mechanical) and was unblocked by the M25 aims-interview ([[ABIO001 - M25 aims interview + M9 ablation|F001]], all six Qs resolved).
+M27 authors that meaning: the concrete `TaskArchetype`s, `Vocabulary`s, and world-validity `Predicate`s the engines close over, plus the wiring that runs them end-to-end into a materialized `Suite`. It is **Opus-authored** (design, not mechanical) and was unblocked by the M25 aims-interview ([[100 - M25 aims interview + M9 ablation|ABIO100]], all six Qs resolved).
 
-This doc is the build spec for backlog **[F005](../Track/Features/ABIO005%20-%20M27%20semantic%20layer%20over%20M26%20primitives.md)** and roadmap **[[Roadmap|M-Semantic]]** (M27.1–M27.4). It is grounded in the real seams in `src/alienbio/suite/` — every type and function named below exists on `main` today.
+This doc is the build spec for backlog **[ABIO104](../Track/Features/104%20-%20M27%20semantic%20layer%20over%20M26%20primitives.md)** and roadmap **[[Roadmap|M-Semantic]]** (M27.1–M27.4). It is grounded in the real seams in `src/alienbio/suite/` — every type and function named below exists on `main` today.
 
 ## Scope boundary — why authoring this is framework work, not experiment design
 
-The owner drew a hard line ([[ABIO006 - Framework-capability roadmap (M27+) - MUX-session build handoff &|F006]] § Verbatim user direction): **build framework CAPABILITIES; do NOT design or plan the ASP experiments.** The semantic layer sits near that line, so the boundary is drawn explicitly here:
+The owner drew a hard line ([[105 - Framework-capability roadmap (M27+) - MUX-session build handoff &|ABIO105]] § Verbatim user direction): **build framework CAPABILITIES; do NOT design or plan the ASP experiments.** The semantic layer sits near that line, so the boundary is drawn explicitly here:
 
 - **In scope (framework).** A *reusable, parameterized, domain-neutral* archetype template — "identify-a-hidden-pathway", "diagnose-the-perturbed-node", "explain-this-molecule". These are exactly the archetypes the owner-approved [[ABIO Suite Construction]] architecture already names as *the deliverable* ("identify-this-pathway, cure-this-disease, explain-this-molecule, …"). Authoring them is **implementing approved architecture**. Each is a template with parameters (pathway length, distractor count, layers traversed) — machinery, not a specific scenario.
 - **Out of scope (experiment design).** Authoring a *specific engineered world/scenario* that realizes a particular ASP study — e.g. a world tuned so two objectives conflict in exactly the way ASP Series B examines. That is designing an experiment; the framework must be *able to express* it, but M27 does not author it.

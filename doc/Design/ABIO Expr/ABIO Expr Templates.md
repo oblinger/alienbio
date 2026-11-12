@@ -345,7 +345,7 @@ Both files load through the same loader, evaluate through the same interpreter, 
 
 ## Build order
 
-The order [F007](../../Track/Features/ABIO007%20-%20Retire%20shadow%20types%20-%20protocol-ize%20suite%20over%20biology%20classes.md) set, made concrete against this catalog — now roadmap **M47** ([[Roadmap]] § M47, one item per step below plus rate laws, constructors, docs, the runnable example and rate-grammar growth) with **M48** (the capability test matrix) behind it:
+The order [ABIO106](../../Track/Features/106%20-%20Retire%20shadow%20types%20-%20protocol-ize%20suite%20over%20biology%20classes.md) set, made concrete against this catalog — now roadmap **M47** ([[Roadmap]] § M47, one item per step below plus rate laws, constructors, docs, the runnable example and rate-grammar growth) with **M48** (the capability test matrix) behind it:
 
 1. **Interpreter + registry + the three spellings**, behind the existing dataclasses: `Form`, `Env`, `evaluate`, `X`, the `!x` / `!head` constructors, `@fn` / `@expander` writing to the one registry with the old decorators as aliases. Layer 0 and the special forms. `build_suite` untouched.
 2. **Layers 1–2 as heads** over the existing block classes and world drafters (thin registrations); `Dist`-as-quoted-form.

@@ -247,7 +247,7 @@ content (still owed), so the checkbox means one thing.
 ## [ ] M-Bench.3 — Curriculum design
 - [ ] Graded difficulty ladder; each rung isolates one target capability (structure → dynamics → intervention → hidden-mechanism hypothesis)
 - [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md) (2026-10-27, T073): `pathway_puzzles` promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7
-- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^T096](../Track/Backlog.md#^T096): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
+- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^1074](../Track/Backlog.md#^T096): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
 
 ## [ ] M-Bench.4 — Gameability / red-team of a design
 - [ ] Can an agent short the scoring without doing the "biology"? Fable adversarially probes each design
@@ -350,5 +350,5 @@ Under-specified in [[AUP]] as of 2026-07-12 — captured so they aren't lost; pr
 ## ___
 line:: [ABIO Roadmap](Roadmap.md) · [1 ready](Roadmap.md#M-Bench.1%20%E2%80%94%20Interactive%20design-session%20workflow) 
 status:: Ready
-next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [T073](../Track/Backlog/ABIO073%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [T074](../Track/Backlog/ABIO074%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^T088|T088]], [[Backlog#^T091|T091]]), and [[Backlog#^T069|T069]]'s yes releases [[Backlog#^T075|T075]] through [[Backlog#^T082|T082]] (stoked 2026-10-08)
+next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](../Track/Backlog/1052%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [ABIO1053](../Track/Backlog/1053%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^T088|T088]], [[Backlog#^T091|T091]]), and [[Backlog#^T069|T069]]'s yes releases [[Backlog#^T075|T075]] through [[Backlog#^T082|T082]] (stoked 2026-10-08)
 appears:: ABIO
