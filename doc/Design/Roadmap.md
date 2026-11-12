@@ -38,7 +38,7 @@ Shape B task-checklist roadmap for the alienbio project — 3 forward milestones
 | **[Yet to be added to the roadmap](#Yet%20to%20be%20added%20to%20the%20roadmap)** |  |
 
 ## Open Items
-<!-- state:q z6 -->
+<!-- state:q o8 -->
 
 - **Q1 — Which forward milestone opens next, now that every AUP-driven row is built?** — [[Roadmap]]'s three forward milestones are all gated on you, in different ways, and nothing else on the backlog is agent-runnable: [[Roadmap#M-Bench — World & Curriculum Design Bench (Fable-driven)|M-Bench]] needs you in the critique seat (its loop is now defined — [[Roadmap#The loop, in the tooling that now exists (2026-10-07)|step by step]] — but steps 1 and 5 are a session with Fable, not a build), [[Roadmap|M-Harden]] is marked *proposed, awaiting review* and its eight legs are new capabilities, and [[Roadmap#M-FixPoint — Iterative multi-generation / fixed-point support (future) 🔮|M-FixPoint]] is explicitly future. Meanwhile [[AUP]] is live and spending on four runs against this instrument. ^ABIO-Roadmap-Q1
 - **(A)** schedule the M-Bench design sessions — the benchmark worlds you actually believe in, replacing the auto-generated hello-worlds; needs your hours, not just your go.
@@ -52,13 +52,13 @@ Shape B task-checklist roadmap for the alienbio project — 3 forward milestones
 ### Auto-resolved
 
 ### Q2 — All seven hardening legs, or the free five? (auto-resolved 2026-10-08)
-[[ABIO Hardening Proposal#What you are approving|the proposal's first open question]]: H6, H1, H5, H3 and H2's weak form cost nothing to run; H2's judge form (~$2 a pass), H4 (four days of plumbing, $0 after capture) and H7 (~$20 a pass) are the ones that spend. The two spends have their own questions on [[Backlog#^T080|T080]] and [[Backlog#^T081|T081]]. ^ABIO-Roadmap-Q2
+[[ABIO Hardening Proposal#What you are approving|the proposal's first open question]]: H6, H1, H5, H3 and H2's weak form cost nothing to run; H2's judge form (~$2 a pass), H4 (four days of plumbing, $0 after capture) and H7 (~$20 a pass) are the ones that spend. The two spends have their own questions on [[Backlog#^1059|1059]] and [[Backlog#^1060|1060]]. ^ABIO-Roadmap-Q2
 
-**Resolved:** (A) — all seven in the proposal's order, H6 first — [[Backlog#^T075|T075]] through [[Backlog#^T081|T081]].
+**Resolved:** (A) — all seven in the proposal's order, H6 first — [[Backlog#^1054|1054]] through [[Backlog#^1060|1060]].
 
 auto-resolved (priority) — a leg built before it was needed, or deferred and built when it was; nothing locks
 
-- **(A)** all seven in the proposal's order, H6 first — [[Backlog#^T075|T075]] through [[Backlog#^T081|T081]].
+- **(A)** all seven in the proposal's order, H6 first — [[Backlog#^1054|1054]] through [[Backlog#^1060|1060]].
 - **(B)** the free five now; H4, H7 and the judge form struck from the milestone and re-proposed when the live path has a defect nobody can reproduce.
 - **(C)** the free five plus H4 — the plumbing that makes the live path testable, without the pass that spends on it.
 
@@ -247,7 +247,7 @@ content (still owed), so the checkbox means one thing.
 ## [ ] M-Bench.3 — Curriculum design
 - [ ] Graded difficulty ladder; each rung isolates one target capability (structure → dynamics → intervention → hidden-mechanism hypothesis)
 - [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md) (2026-10-27, T073): `pathway_puzzles` promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7
-- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^1074](../Track/Backlog.md#^T096): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
+- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^1074](../Track/Backlog.md#^1074): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
 
 ## [ ] M-Bench.4 — Gameability / red-team of a design
 - [ ] Can an agent short the scoring without doing the "biology"? Fable adversarially probes each design
@@ -350,5 +350,5 @@ Under-specified in [[AUP]] as of 2026-07-12 — captured so they aren't lost; pr
 ## ___
 line:: [ABIO Roadmap](Roadmap.md) · [1 ready](Roadmap.md#M-Bench.1%20%E2%80%94%20Interactive%20design-session%20workflow) 
 status:: Ready
-next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](../Track/Backlog/1052%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [ABIO1053](../Track/Backlog/1053%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^T088|T088]], [[Backlog#^T091|T091]]), and [[Backlog#^T069|T069]]'s yes releases [[Backlog#^T075|T075]] through [[Backlog#^T082|T082]] (stoked 2026-10-08)
+next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](../Track/Backlog/1052%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [ABIO1053](../Track/Backlog/1053%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^1066|1066]], [[Backlog#^1069|1069]]), and [[Backlog#^1048|1048]]'s yes releases [[Backlog#^1054|1054]] through [[Backlog#^1061|1061]] (stoked 2026-10-08)
 appears:: ABIO
