@@ -1,7 +1,7 @@
 ---
 description: "Phase 2 of the M36 buildout: turning the 15 pure capability primitives in PR #155 into LIVE capabilities via an agent-loop / scenario runner + the M31 conflict/pressure generators, then M34 mass-trial. Documents the integration architecture and the load-bearing (simulator-binding, agent-loop-shape) design decisions with recommendations, surfaced for owner input rather than committed unsupervised."
 ---
-:>> [[ABIO]] → [[ABIO Design]] → [ABIO Phase-2 Design Brief](ha://pop/ABIO~Phase-2~Design~Brief) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Phase-2 Design Brief](ha://pop/ABIO~Phase-2~Design~Brief) 
 # ABIO Phase-2 Design Brief
 The design brief for ABIO Phase 2: the scenario runner, agent interface, trial record and world generators that make the Phase-1 primitives live, and the decisions behind them.
 

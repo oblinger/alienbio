@@ -1,7 +1,7 @@
 ---
 description: "The coverage-driver for the ABIO framework buildout: an enumeration of experiment TYPES, each fleshed into a concrete, fully-specified sample experiment (every variable/decision-point filled), each mapped to the framework capabilities it requires. Inventing the experiments is the means; building the generic capabilities that run them is the deliverable. Owner-authorized 2026-07-18."
 ---
-:>> [[ABIO]] → [[ABIO Design]] → [ABIO Experiment Catalog](ha://pop/ABIO~Experiment~Catalog) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Experiment Catalog](ha://pop/ABIO~Experiment~Catalog) 
 # ABIO Experiment Catalog
 The coverage-driver for the framework buildout.
 

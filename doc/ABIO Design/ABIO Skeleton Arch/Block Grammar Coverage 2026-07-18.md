@@ -1,7 +1,7 @@
 ---
 description: "Adversarial stress-test of the Skeleton block grammar against 20 concrete biological situations — what it encodes cleanly, what needs an idiom, and the ranked gaps that drive which blocks/engine-features to add before freezing the roster."
 ---
-:>> [[ABIO]] → [[ABIO Design]] → [[ABIO Skeleton Arch]] → [Block Grammar Coverage 2026-07-18](ha://pop/Block~Grammar~Coverage~2026-07-18) 
+:>> [ABIO](../../ABIO.md) → [ABIO Design](../ABIO%20Design.md) → [ABIO Skeleton Arch](ABIO%20Skeleton%20Arch.md) → [ABIO Block Grammar Coverage 2026-07-18](ha://pop/ABIO~Block~Grammar~Coverage~2026-07-18) 
 # Block Grammar Coverage — 20 biological situations (2026-07-18)
 A stress-test of the reduced grammar (reaction-primitive over pool-ports + recursive patterns + conservation/boundedness invariants) against 20 real biological situations, to find missing blocks **before** freezing the roster.
 

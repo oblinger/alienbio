@@ -1,7 +1,7 @@
 ---
 description: "what the F253 deep scan says alienbio should change, strongest belief first — proposals only, nothing executed"
 ---
-:>> [[ABIO]] → [[ABIO Design]] → [ABIO Refactor Proposals](ha://pop/ABIO~Refactor~Proposals) 
+:>> [ABIO](../ABIO.md) → [ABIO Design](ABIO%20Design.md) → [ABIO Refactor Proposals](ha://pop/ABIO~Refactor~Proposals) 
 # [[ABIO]] · Refactor Proposals
 What the deep scan of alienbio ([[ABIO051 - Deep Scan|T051]], boxes 1–4, 2026-09-10) says should change, strongest belief first; every one landed (§ Outcome).
 
