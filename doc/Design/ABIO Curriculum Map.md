@@ -58,7 +58,7 @@ Not applied; for the orchestrator.
 
 1. M-Bench.3, second checkbox, becomes: `- [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md): pathway_puzzles promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7` plus a new `- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung`.
 2. `# Later` § Quiescence Detection (all four boxes `[x]`) moves whole to [ABIO Shipped](Roadmap/ABIO%20Shipped.md).
-3. § Cloud Storage Integration — **strike**: run output is `records.jsonl` + [manifest.json](ha://~/ob/kmr/SYS/Bespoke/OBS/OBS~Toggle~Frontmatter/manifest.json) per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067.
+3. § Cloud Storage Integration — **strike**: run output is `records.jsonl` + `manifest.json` per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067.
 4. § Web Dashboard — **strike**: `bio report` writes a self-contained `reports/report.html` with every run's key figure, and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer.
 5. § Multi-agent Experiments — **restate** as `## [ ] Agents sharing one world` — two agents acting in the same world at once. Its three bullets as written are built: agent and model as grid axes over matched world seeds (M46.8), paired divergence (C10), the idle twin (M45.7). Tournament ranking is one aggregate over those axes, not a milestone.
 
