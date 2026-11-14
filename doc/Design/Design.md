@@ -61,6 +61,6 @@ The architecture corpus stays in `ABIO Docs/` (the mirror), referenced from here
 
 1. **Author** in the vault (`ABIO Docs/`).
 2. **Sync leg** — the `.anchor` mirror `ABIO Docs ↔ grove/alienbio/docs` writes the repo copy **read-only** (the derived snapshot). This is the "publish into the repo" step.
-3. **Publish leg** — `just docs` (`mkdocs build`, reading the repo `docs/`) → `just docs-deploy` copies `site/` into `oblinger.github.io/abio-docs` and pushes. Published at `https://oblinger.github.io/abio-docs/`.
+3. **Publish leg** — `just docs` (`mkdocs build`, reading the repo `docs/`) → `just docs-deploy` copies `site/` into `oblinger.github.io/abio-docs` and pushes. Published at [https://oblinger.github.io/abio-docs/](https://oblinger.github.io/abio-docs/).
 
 The publish step **sources from the repo copy, not the vault**, so what is pushed in the repo and what is served on the web are guaranteed consistent. The repo is "the source" for *publishing*; the vault is "the source" for *editing*. A direct vault→website mirror was rejected because the publish leg is a **build** (mkdocs), not a file copy.

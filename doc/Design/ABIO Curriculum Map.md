@@ -50,7 +50,7 @@ The six AUP rows stay out of the curriculum on the M48.9 rule: nothing neutral m
 - **An intended solution per rung** — no scripted agent solves a neutral rung except by a constant key (M-Bench.2's "intended solution succeeds" has no content yet). Smallest fix: one oracle-policy scripted agent per promoted world, asserted to score 1.0 against `idle`'s ≤ 0.2.
 - **Dimensions no world exercises** — B16 (planned), B18 and C11 (future); out of the curriculum's scope.
 
-Added by the M-Bench.4 red-team the same night (`tests/suite/test_gameability.py`, 58 strict xfails): `pathway_puzzles`' key is `['r0','r1','r2']` on every seed and spelled out in the ids the agent sees, so its rung-1 promotion needs opaque node names drawn per seed (built T096); and every neutral world accepts an `Intervene` on its own readout (the 4c guard runs only on guarded drafters) — on `agent_loop` that scores 0.85 against the intended 0.25.
+Added by the M-Bench.4 red-team the same night ([test_gameability.py](ha://~/ob/grove/alienbio/tests/suite/test_gameability.py), 58 strict xfails): `pathway_puzzles`' key is `['r0','r1','r2']` on every seed and spelled out in the ids the agent sees, so its rung-1 promotion needs opaque node names drawn per seed (built T096); and every neutral world accepts an `Intervene` on its own readout (the 4c guard runs only on guarded drafters) — on `agent_loop` that scores 0.85 against the intended 0.25.
 
 ## Proposed roadmap edits
 
@@ -59,10 +59,10 @@ Not applied; for the orchestrator.
 1. M-Bench.3, second checkbox, becomes: `- [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md): pathway_puzzles promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7` plus a new `- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung`.
 2. `# Later` § Quiescence Detection (all four boxes `[x]`) moves whole to [ABIO Shipped](Roadmap/ABIO%20Shipped.md).
 3. § Cloud Storage Integration — **strike**: run output is `records.jsonl` + `manifest.json` per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067.
-4. § Web Dashboard — **strike**: `bio report` writes a self-contained `reports/report.html` with every run's key figure, and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer.
+4. § Web Dashboard — **strike**: `bio report` writes a self-contained [report.html](ha://~/ob/grove/alienbio/reports/report.html) with every run's key figure, and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer.
 5. § Multi-agent Experiments — **restate** as `## [ ] Agents sharing one world` — two agents acting in the same world at once. Its three bullets as written are built: agent and model as grid axes over matched world seeds (M46.8), paired divergence (C10), the idle twin (M45.7). Tournament ranking is one aggregate over those axes, not a milestone.
 
 # BRIEF
 
 - 2026-10-27 — Verdicts come from each spec's task head, each example's own test (the four `down` keys, cascade's `S1` binding, grid's `prior-commit` = 1.0) and one scripted `$0` run per example, shipped agent vs `idle`. Not determined: whether `pathway_puzzles` is solvable from concentrations within its turn budget (no scripted solver exists, and nothing was run live), and whether the predict-by-running-the-lever shortcut actually works in a run (read from code — levers default to every reaction id and nothing in `brief.py` or `runner.py` narrows them for predict — not executed).
-- 2026-10-29 — rows `microcosm` and `ecosystem` re-read from `tests/suite/test_gameability.py` at `fab20be`: microcosm scored on the pond (T091 E2) puts `measure-commit` at passive reach (0.351 vs `idle` 0.355); ecosystem's live world scores 0.001–0.046, not 0.0 (T091 E12).
+- 2026-10-29 — rows `microcosm` and `ecosystem` re-read from [test_gameability.py](ha://~/ob/grove/alienbio/tests/suite/test_gameability.py) at `fab20be`: microcosm scored on the pond (T091 E2) puts `measure-commit` at passive reach (0.351 vs `idle` 0.355); ecosystem's live world scores 0.001–0.046, not 0.0 (T091 E12).
