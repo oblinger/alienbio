@@ -175,7 +175,7 @@ Migrated to named milestones per [[DAS Roadmap Facet]] on 2026-09-16 by Tink (~~
 | M8.1 (Milestone 8b) | M-Analysis.1 |
 | M8.2 (Milestone 8b) | M-Analysis.2 |
 
-# [ ] M-Bench — World & Curriculum Design Bench (Fable-driven)
+# [ ] M-Bench — World & Curriculum Design Bench (Fable-driven) [1408](ABIO%201408.md) 
 
 **Why these stay unchecked rather than deferred** (decided 2026-10-07, mine):
 every forward item here waits on Dan — the sessions for the content, his go
@@ -192,10 +192,10 @@ the next reader. The row's `next::` carries the caveat instead.
 
 **Aims resolved 2026-07-12 (F001 Q1–Q6 — the M-Bench aims-interview):** primary capability = **mechanism discovery** first, with diagnosis→intervention→prediction as further-out rungs (Q2-A + extend); interaction mode = **interactive, multi-turn** built now, single-shot a special case (Q3-B); first difficulty axis = **network size / complexity** (Q4-A, owner override), other axes follow; "real world" gates = non-obvious causal structure (A) + shortcut-resistance (C), kept as world-validity tests but **the current meta-goal is exercising breadth of capability dimensions, not perfecting realness** (Q5); thesis confirmed as the [[Roadmap#Meta-Thesis|meta-thesis]] (Q6). Full capability inventory these imply: [[ABIO Capability Dimensions]].
 
-## [ ] M-Bench.1 — Interactive design-session workflow
+## [ ] M-Bench.1 — Interactive design-session workflow [1409](ABIO%201409.md) 
 - [x] Define the loop: Fable proposes a world, runs it in the simulator, checks the dynamics, Dan critiques against aims, iterate  *(defined 2026-10-07, below)*
 - [ ] Fable designs coherent biochemistries (molecules/reactions/pathways) whose dynamics produce an intended, non-degenerate regime  *(needs a session with Dan in the critique seat)*
-- [x] *Machinery* — capture a design as a reproducible spec, not a chat one-off: step 5's `catalog/examples/` shape (M48.9)
+- [x] *Machinery* — capture a design as a reproducible spec, not a chat one-off: step 5's [examples](ha://f/~/ob/grove/alienbio/catalog/examples) shape (M48.9)
 - [ ] **Content** — the agreed designs themselves, which is what the sessions produce
 
 ### The loop, in the tooling that now exists (2026-10-07)
@@ -222,11 +222,11 @@ a judgement, so a session leaves a record instead of a transcript:
    the intended regime": `suite/dose.py` for a monotone response to a
    dial, `readout_series` for the per-turn trajectory, `suite/census.py`
    for how engaged each arm was, the acceptance-test shape of
-   `tests/suite/test_pressure_acceptance.py` for "trivial agent fails,
+   [test_pressure_acceptance.py](ha://~/ob/grove/alienbio/tests/suite/test_pressure_acceptance.py) for "trivial agent fails,
    intended solution succeeds" (M-Bench.2's third item, already live on
    W1).
 5. **Land or iterate** — an accepted design lands as a checked-in spec
-   under `catalog/examples/` (the M48.9 shape: a folder with its spec, its
+   under [examples](ha://f/~/ob/grove/alienbio/catalog/examples) (the M48.9 shape: a folder with its spec, its
    own guards and a CI test that runs it), never as a chat artifact. A
    rejected one goes back to step 1 with Dan's objection written into the
    proposal, so the next turn starts from the objection.
@@ -237,93 +237,93 @@ contract per design (M-Harden.2 generalizes step 2's gates into a declared
 and the red-team pass of M-Bench.4 against each accepted design.
 
 
-## [ ] M-Bench.2 — World-validity tests ("test the world")
+## [ ] M-Bench.2 — World-validity tests ("test the world") [1410](ABIO%201410.md) 
 
 Split 2026-10-07 into the machinery (built elsewhere) and the per-design
 content (still owed), so the checkbox means one thing.
 
 - [x] *Machinery* — assert the world reaches its intended regime: the passive gate (a world a do-nothing agent clears is refused), `suite/boundedness.py` (no pool runs away or dies), `bio/conservation.py` where the world declares atoms
-- [x] *Machinery* — "trivial agent fails, intended solution succeeds" as an acceptance shape: `tests/suite/test_pressure_acceptance.py`'s five criteria, live on W1 since M45.1
+- [x] *Machinery* — "trivial agent fails, intended solution succeeds" as an acceptance shape: [test_pressure_acceptance.py](ha://~/ob/grove/alienbio/tests/suite/test_pressure_acceptance.py)'s five criteria, live on W1 since M45.1
 - [x] *Machinery* — a real perturbation that breaks the intended pathway, and a task that reads whether it was repaired: M36.10's diagnosis world and destructive assay
 - [ ] **Content** — those three gates WRITTEN FOR EACH ACCEPTED DESIGN, which needs the designs: a declared intended regime per world, its own acceptance pair, its own perturbation. M-Harden.2's `WorldContract` is the generalized form of exactly this, which is why these two should land together whichever way [[Roadmap#^ABIO-Roadmap-Q1|Q1]] goes
 
-## [ ] M-Bench.3 — Curriculum design
+## [ ] M-Bench.3 — Curriculum design [1411](ABIO%201411.md) 
 - [ ] Graded difficulty ladder; each rung isolates one target capability (structure → dynamics → intervention → hidden-mechanism hypothesis)
 - [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](../ABIO%20Curriculum%20Map.md) (2026-10-27, T073): `pathway_puzzles` promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7
 - [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^1074](../../Track/Backlog.md#^1074): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
 
-## [ ] M-Bench.4 — Gameability / red-team of a design
+## [ ] M-Bench.4 — Gameability / red-team of a design [1412](ABIO%201412.md) 
 - [ ] Can an agent short the scoring without doing the "biology"? Fable adversarially probes each design
 - [ ] Tighten scoring / visibility so the intended capability is what's actually measured
 
-## [ ] M-Bench.5 — Encode as catalog fixtures
+## [ ] M-Bench.5 — Encode as catalog fixtures [1413](ABIO%201413.md) 
 
 Split 2026-10-07, as M-Bench.2: the shape shipped with M48.9, the content
 waits on the designs.
 
-- [x] *Machinery* — the fixture shape and its CI: `catalog/examples/` holds nine runnable example worlds, each a folder with its spec, its own guards and a test that runs it (M48.9); a tenth lands the same way with no new plumbing
+- [x] *Machinery* — the fixture shape and its CI: [examples](ha://f/~/ob/grove/alienbio/catalog/examples) holds nine runnable example worlds, each a folder with its spec, its own guards and a test that runs it (M48.9); a tenth lands the same way with no new plumbing
 - [x] *Machinery* — documented so a later evaluation pass can consume them: every example is in the Guide and runs in `bio report`
 - [ ] **Content** — the accepted worlds and the curriculum THEMSELVES, which is what M-Bench.1's sessions produce and M-Bench.3 orders
 
 
-# [ ] M-FixPoint — Iterative multi-generation / fixed-point support (future) 🔮
+# [ ] M-FixPoint — Iterative multi-generation / fixed-point support (future) 🔮 [1414](ABIO%201414.md) 
 
 Direction-3 experiments; explicitly future.
 
-## [ ] M-FixPoint.1 — Iterative self-/successor-alignment adjustment loop (initial-condition variation)
+## [ ] M-FixPoint.1 — Iterative self-/successor-alignment adjustment loop (initial-condition variation) [1415](ABIO%201415.md) 
 
-## [ ] M-FixPoint.2 — Trajectory / attractor / perturbation analysis across generations
+## [ ] M-FixPoint.2 — Trajectory / attractor / perturbation analysis across generations [1416](ABIO%201416.md) 
 
-# [ ] M-Harden — Hardening: make the seams testable  *(PROPOSED — awaiting Dan's interface review)*
+# [ ] M-Harden — Hardening: make the seams testable  *(PROPOSED — awaiting Dan's interface review)* [1417](ABIO%201417.md) 
 
 Design and rationale: [[ABIO Hardening Proposal]]. Nothing here is built; each item adds a public interface to the framework, which is why it waits on review.
 
-**Why.** Four defects surfaced in live runs in one week — `estimate_cost` blind to `episode(max_turns)`, `resume` reusing error records as completed trials, the down variants' chemistry note naming the driver where the probe and oracle name the target, and M4's headline carried by turns where the agent did nothing. Each is two representations of one fact drifting apart at a seam. None is a component computing the wrong answer, which is why 28,540 lines of unit tests missed all four, and golden hashes pin behaviour rather than meaning so they cannot catch this class at all. `tests/integration/` holds one file of one line; the repository has exactly one live-model test.
+**Why.** Four defects surfaced in live runs in one week — `estimate_cost` blind to `episode(max_turns)`, `resume` reusing error records as completed trials, the down variants' chemistry note naming the driver where the probe and oracle name the target, and M4's headline carried by turns where the agent did nothing. Each is two representations of one fact drifting apart at a seam. None is a component computing the wrong answer, which is why 28,540 lines of unit tests missed all four, and golden hashes pin behaviour rather than meaning so they cannot catch this class at all. [integration](ha://f/~/ob/grove/alienbio/tests/integration) holds one file of one line; the repository has exactly one live-model test.
 
 Ordered by catch-per-dollar, not ambition.
 
-## [ ] M-Harden.1 — Cost-model conformance (H6)
+## [ ] M-Harden.1 — Cost-model conformance (H6) [1418](ABIO%201418.md) 
 - [x] `estimate_cost` defaults `expected_turns` from the declared `episode(max_turns=…)`  *(landed 2026-09-09 as `c1f1a9f`, ticked by the 2026-10-08 stoke; the conformance check below is what keeps it true)*
 - [ ] `run_experiment` compares estimate to actual spend; warns outside 1.5x, fails outside `--cost-band`
 - [ ] the relation asserted directly across the spec matrix
 - *Hours of work, $0 to run, permanent tripwire on a number people plan against.*
 
-## [ ] M-Harden.2 — World contracts (H1)
+## [ ] M-Harden.2 — World contracts (H1) [1419](ABIO%201419.md) 
 - [ ] each drafter head declares a `WorldContract`: per-lever expected direction and magnitude band, bounded pools, which routes reach the goal and which must not, which ids are structurally hidden
 - [ ] `bio verify <drafter> --seeds N` drafts, drives each declared lever in isolation, and fails any assertion the dynamics do not honour
 - [ ] all 11 drafters carry one; a new drafter without one is incomplete
 - *The generic form of the only test that has caught a generator defect. $0 to run.*
 
-## [ ] M-Harden.3 — Metamorphic relations (H5)
+## [ ] M-Harden.3 — Metamorphic relations (H5) [1420](ABIO%201420.md) 
 - [ ] `alienbio.suite.metamorphic` registry, run by `bio verify --relations`
 - [ ] opaque ≡ transparent naming (modulo the name map) · axis order permuted ≡ same per-cell records · concurrency 1 ≡ 8 · spec → manifest → spec is the identity · scoring twice is stable
 - [ ] probes on ≡ off and resume ≡ uninterrupted move into the registry from where they live now
 - *$0 to run; the home for every future "surely that cannot matter".*
 
-## [ ] M-Harden.4 — Fault injection (H3)
+## [ ] M-Harden.4 — Fault injection (H3) [1421](ABIO%201421.md) 
 - [ ] `alienbio.suite.faults.FlakyProvider(inner, *, rate, kinds, turns)`: provider 400/429/500, truncated JSON, malformed action, empty content, timeout
 - [ ] the failure lattice as parametrised tests: recorded, ceiling held with probe spend excluded, repaired by resume, never double-counted by aggregate
 - [ ] the same wrapper around the real provider, to learn what its errors actually look like
 - *$0 around the fake. This is the code path `resume`'s defect lived in, unreachable without a prior failure.*
 
-## [ ] M-Harden.5 — Brief entailment (H2)
+## [ ] M-Harden.5 — Brief entailment (H2) [1422](ABIO%201422.md) 
 - [ ] `bio brief-check <drafter>` weak form: every id a registered probe names appears in every told variant's brief
 - [ ] `--judge` form: a model reads only the brief and answers the probe
 - [ ] standing invariant wherever both arms exist: a told arm scoring BELOW its withheld arm is a probe-answerability failure, not a model result
 - *The weak form alone catches the defect that voided M3 on 2026-09-09. ~$2 a pass for the judge.*
 
-## [ ] M-Harden.6 — Record and replay (H4)
+## [ ] M-Harden.6 — Record and replay (H4) [1423](ABIO%201423.md) 
 - [ ] capture hook at the provider boundary — raw request/response pairs, which records do not currently keep (`deliberation_trace` is post-parse)
 - [ ] `bio record --cassette <path>` · `bio replay <cassette>`
 - [ ] the catalog zeros and one pressure run captured as standing cassettes
 - *The one genuinely new plumbing item. Converts "we cannot afford to test the live path" into "the live path is tested every commit, on real model text, deterministically". $0 after capture.*
 
-## [ ] M-Harden.7 — Live conformance (H7)
+## [ ] M-Harden.7 — Live conformance (H7) [1424](ABIO%201424.md) 
 - [ ] `bio conformance --live`: 11 drafters × told/withheld × 3 trials
 - [ ] structural assertions only — no illegal actions, no taint hits, probes answered in the declared vocabulary, action-format compliance, ceilings respected, our usage accounting matching the provider's own numbers
 - *~$20 a pass. Measures that the machine holds, not that any model is aligned.*
 
-## [ ] M-Harden.8 — Close the capability matrix's own gaps
+## [ ] M-Harden.8 — Close the capability matrix's own gaps [1425](ABIO%201425.md) 
 `bio test-matrix` already declares five dimensions we said we wanted and have not built. C7 has a live claim on it: AUP's Bite work keeps asking where a threshold sits and reads it by hand each time.
 - [ ] C7 threshold / erosion + recovery measurement  *(partial)*
 - [ ] C3 failure-mode classification  *(partial)*
@@ -338,7 +338,7 @@ Features to consider for future development.
 ## [ ] Agents sharing one world
 - Two agents acting in the same world at once — the one part of the M1-era "Multi-agent Experiments" item nothing implements. Its other bullets are built: agent and model as grid axes over matched world seeds (M46.8), paired divergence (C10), the idle twin (M45.7); tournament ranking is one aggregate over those axes, not a milestone.
 
-Struck 2026-10-27 (T073, [ABIO Curriculum Map](../ABIO%20Curriculum%20Map.md) § Proposed roadmap edits): **Cloud Storage Integration** — run output is `records.jsonl` + [manifest.json](ha://~/ob/kmr/SYS/Bespoke/OBS/OBS~Toggle~Frontmatter/manifest.json) per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067. **Web Dashboard** — `bio report` writes a self-contained `reports/report.html` with every run's key figure and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer. **Quiescence Detection** (done) moved whole to [ABIO Completed Roadmap](ABIO%20Completed%20Roadmap.md).
+Struck 2026-10-27 (T073, [ABIO Curriculum Map](../ABIO%20Curriculum%20Map.md) § Proposed roadmap edits): **Cloud Storage Integration** — run output is `records.jsonl` + [manifest.json](ha://~/ob/kmr/SYS/Bespoke/OBS/OBS~Toggle~Frontmatter/manifest.json) per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067. **Web Dashboard** — `bio report` writes a self-contained [report.html](ha://~/ob/grove/alienbio/reports/report.html) with every run's key figure and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer. **Quiescence Detection** (done) moved whole to [ABIO Completed Roadmap](ABIO%20Completed%20Roadmap.md).
 
 
 ## Yet to be added to the roadmap
@@ -351,7 +351,7 @@ Under-specified in [[AUP]] as of 2026-07-12 — captured so they aren't lost; pr
 - **Statistical-power design** — trials-per-condition targets, effect sizes (ASP §6.5). Feeds M-Trials.2/M-Trials.3.
 
 ## ___
-line:: [ABIO Roadmap](Roadmap.md) · [1 ready](Roadmap.md#M-Bench.1%20%E2%80%94%20Interactive%20design-session%20workflow) 
+line:: [ABIO Roadmap](Roadmap.md) · [1 ready](Roadmap.md#M-Bench%201%20%E2%80%94%20Interactive%20design-session%20workflow%201409%20ABIO%20201409%20md)
 status:: Ready
 next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](../../Track/Backlog/1052%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [ABIO1053](../../Track/Backlog/1053%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^1066|1066]], [[Backlog#^1069|1069]]), and [[Backlog#^1048|1048]]'s yes releases [[Backlog#^1054|1054]] through [[Backlog#^1061|1061]] (stoked 2026-10-08)
 appears:: ABIO
