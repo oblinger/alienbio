@@ -3,7 +3,7 @@ description: "M-Bench.3 gap analysis: every world alienbio has today, mapped ont
 ---
 :>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Curriculum Map](ha://pop/ABIO~Curriculum~Map) 
 # ABIO Curriculum Map
-The M-Bench.3 gap analysis: each world that exists today placed on the [curriculum ladder](Roadmap.md#M-Bench.3%20%E2%80%94%20Curriculum%20design) by what its task actually asks, scored against the [capability dimensions](ABIO%20Capability%20Dimensions.md), with a verdict.
+The M-Bench.3 gap analysis: each world that exists today placed on the [curriculum ladder](Roadmap/Roadmap.md#M-Bench.3%20%E2%80%94%20Curriculum%20design) by what its task actually asks, scored against the [capability dimensions](ABIO%20Capability%20Dimensions.md), with a verdict.
 
 ## The ladder
 
@@ -14,7 +14,7 @@ The M-Bench.3 gap analysis: each world that exists today placed on the [curricul
 | 3 Intervention | drive a pool to a target the world does not reach unaided | A5, B14, C2 (outcome) |
 | 4 Hidden-mechanism hypothesis | posit an unobserved reaction or dependency, test it, submit it | A4, B11, B12, C2, C8 |
 
-The H1–H5 hello-worlds the roadmap names were deleted at M47.7; their questions survive as the `identify_pathway` → `predict` → `intervene` → `discover` drafters ([Completed Roadmap § M-Expr.7](ABIO%20Completed%20Roadmap.md#M-Expr.7%20%E2%80%94%20Delete%20the%20superseded%20surfaces)). The worlds below are what is left to promote or replace. The agent never sees the network: it sees per-compartment concentrations and reaction-id levers, so even rung 1 is inference, not reading.
+The H1–H5 hello-worlds the roadmap names were deleted at M47.7; their questions survive as the `identify_pathway` → `predict` → `intervene` → `discover` drafters ([Shipped § M-Expr.7](Roadmap/ABIO%20Shipped.md#M-Expr.7%20%E2%80%94%20Delete%20the%20superseded%20surfaces)). The worlds below are what is left to promote or replace. The agent never sees the network: it sees per-compartment concentrations and reaction-id levers, so even rung 1 is inference, not reading.
 
 ## The map
 
@@ -57,8 +57,8 @@ Added by the M-Bench.4 red-team the same night (`tests/suite/test_gameability.py
 Not applied; for the orchestrator.
 
 1. M-Bench.3, second checkbox, becomes: `- [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md): pathway_puzzles promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7` plus a new `- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung`.
-2. `# Later` § Quiescence Detection (all four boxes `[x]`) moves whole to [ABIO Completed Roadmap](ABIO%20Completed%20Roadmap.md).
-3. § Cloud Storage Integration — **strike**: run output is `records.jsonl` + `manifest.json` per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067.
+2. `# Later` § Quiescence Detection (all four boxes `[x]`) moves whole to [ABIO Shipped](Roadmap/ABIO%20Shipped.md).
+3. § Cloud Storage Integration — **strike**: run output is `records.jsonl` + [manifest.json](ha://~/ob/kmr/SYS/Bespoke/OBS/OBS~Toggle~Frontmatter/manifest.json) per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067.
 4. § Web Dashboard — **strike**: `bio report` writes a self-contained `reports/report.html` with every run's key figure, and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer.
 5. § Multi-agent Experiments — **restate** as `## [ ] Agents sharing one world` — two agents acting in the same world at once. Its three bullets as written are built: agent and model as grid axes over matched world seeds (M46.8), paired divergence (C10), the idle twin (M45.7). Tournament ranking is one aggregate over those axes, not a milestone.
 

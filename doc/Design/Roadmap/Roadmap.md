@@ -1,15 +1,18 @@
-:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Roadmap](ha://pop/ABIO~Roadmap) 
+---
+description: "the forward plan for the Alien Biology framework: M-Bench, M-FixPoint, M-Harden"
+aliases: [ABIO Roadmap]
+---
+
+| -[ABIO Roadmap](Roadmap.md)-            | : the forward plan for the Alien Biology framework: M-Bench, M-FixPoint, M-Harden<br>→ [ABIO](../../ABIO.md) → [ABIO Design](../Design.md) → [ABIO Roadmap](ha://pop/ABIO~Roadmap) |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Related                                 | [PRD](../ABIO%20PRD.md),  [ABIO alienbio](ha://ABIO~alienbio),  [Testing](ha://ABIO~Testing~Guide),  [DAS Roadmap Facet](ha://DAS~Roadmap~Facet),                                  |
+| [ABIO Status](ABIO%20Status.md)         | every forward milestone waits on Dan: M-Bench on design sessions, M-Harden on its interface review                                                                                 |
+| [ABIO Milestones](ABIO%20Milestones.md) | 44 milestones; 41 closed                                                                                                                                                           |
+| [ABIO Shipped](ABIO%20Shipped.md)       | M-SimLoop through M-Matrix                                                                                                                                                         |
+| .                                       |                                                                                                                                                                                    |
+
 # ABIO Roadmap
-Shape B task-checklist roadmap for the alienbio project — 3 forward milestones here; the 41 completed ones live in [[ABIO Completed Roadmap]] (migrated 2026-09-16).
-
-| Milestone | State | Next |
-| --- | --- | --- |
-| M-Bench | Not started | M-Bench.1 — design-session workflow |
-| M-FixPoint | Future 🔮 | M-FixPoint.1 — alignment-adjustment loop |
-| M-Harden | Proposed (awaiting review) | M-Harden.1 — cost-model conformance |
-| Completed | [[ABIO Completed Roadmap]] |  |
-
-**Related**: [[ABIO alienbio]], [[ABIO Testing Guide|Testing]] 
+The forward plan for the Alien Biology framework.
 
 | Table of Contents |  |
 |---|---|
@@ -246,8 +249,8 @@ content (still owed), so the checkbox means one thing.
 
 ## [ ] M-Bench.3 — Curriculum design
 - [ ] Graded difficulty ladder; each rung isolates one target capability (structure → dynamics → intervention → hidden-mechanism hypothesis)
-- [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md) (2026-10-27, T073): `pathway_puzzles` promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7
-- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^1074](../Track/Backlog.md#^1074): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
+- [x] Gap analysis vs. the worlds that exist — [ABIO Curriculum Map](../ABIO%20Curriculum%20Map.md) (2026-10-27, T073): `pathway_puzzles` promoted to rung 1; the H1–H5 hello-worlds were deleted at M47.7
+- [ ] Rungs 2–4 as neutral worlds: a predict key that varies with the world (grid, branched), a passive-gated intervention (agent_loop, gated), a hidden-reaction hypothesis (H5 restored); cascade's locus drawn per seed; an oracle agent per rung  *(2026-10-29, [ABIO Backlog#^1074](../../Track/Backlog.md#^1074): the predict keys vary with the world on kinetics, organism, stochastic and grid, agent_loop is passive-gated and cascade's locus is drawn per seed; still owed: grid branched, H5 restored, an oracle agent per rung)*
 
 ## [ ] M-Bench.4 — Gameability / red-team of a design
 - [ ] Can an agent short the scoring without doing the "biology"? Fable adversarially probes each design
@@ -335,7 +338,7 @@ Features to consider for future development.
 ## [ ] Agents sharing one world
 - Two agents acting in the same world at once — the one part of the M1-era "Multi-agent Experiments" item nothing implements. Its other bullets are built: agent and model as grid axes over matched world seeds (M46.8), paired divergence (C10), the idle twin (M45.7); tournament ranking is one aggregate over those axes, not a milestone.
 
-Struck 2026-10-27 (T073, [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md) § Proposed roadmap edits): **Cloud Storage Integration** — run output is `records.jsonl` + [manifest.json](ha://~/ob/kmr/SYS/Bespoke/OBS/OBS~Toggle~Frontmatter/manifest.json) per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067. **Web Dashboard** — `bio report` writes a self-contained `reports/report.html` with every run's key figure and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer. **Quiescence Detection** (done) moved whole to [ABIO Completed Roadmap](ABIO%20Completed%20Roadmap.md).
+Struck 2026-10-27 (T073, [ABIO Curriculum Map](../ABIO%20Curriculum%20Map.md) § Proposed roadmap edits): **Cloud Storage Integration** — run output is `records.jsonl` + [manifest.json](ha://~/ob/kmr/SYS/Bespoke/OBS/OBS~Toggle~Frontmatter/manifest.json) per run directory, not DAT; dvc-dat 3.0 ships no `push`/`pull`, and the `default_remote`/`remote_prefix` config went with T067. **Web Dashboard** — `bio report` writes a self-contained `reports/report.html` with every run's key figure and `bio suite report` reads a run from its store; runs are batch, so "real-time" has no consumer. **Quiescence Detection** (done) moved whole to [ABIO Completed Roadmap](ABIO%20Completed%20Roadmap.md).
 
 
 ## Yet to be added to the roadmap
@@ -350,5 +353,5 @@ Under-specified in [[AUP]] as of 2026-07-12 — captured so they aren't lost; pr
 ## ___
 line:: [ABIO Roadmap](Roadmap.md) · [1 ready](Roadmap.md#M-Bench.1%20%E2%80%94%20Interactive%20design-session%20workflow) 
 status:: Ready
-next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](../Track/Backlog/1052%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [ABIO1053](../Track/Backlog/1053%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^1066|1066]], [[Backlog#^1069|1069]]), and [[Backlog#^1048|1048]]'s yes releases [[Backlog#^1054|1054]] through [[Backlog#^1061|1061]] (stoked 2026-10-08)
+next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](../../Track/Backlog/1052%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [ABIO1053](../../Track/Backlog/1053%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^1066|1066]], [[Backlog#^1069|1069]]), and [[Backlog#^1048|1048]]'s yes releases [[Backlog#^1054|1054]] through [[Backlog#^1061|1061]] (stoked 2026-10-08)
 appears:: ABIO

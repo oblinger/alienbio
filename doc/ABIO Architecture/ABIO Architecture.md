@@ -78,4 +78,4 @@ Anchor-wide rulings — the safety-adjacency rule, the no-peeking rule's origin,
 - [[ABIO Suite Runtime]] — the published description of the turn loop, agents and experiment artifacts.
 - [[ABIO Protocols]] — the class index the substrate implements.
 - [[ABIO Expr Spec]] — the language by example.
-- [ABIO Roadmap](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Design/ABIO%20Roadmap.md) — the forward milestones (M-Bench, M-FixPoint, M-Harden); the 41 done ones in [ABIO Completed Roadmap](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Design/ABIO%20Completed%20Roadmap.md).
+- [ABIO Roadmap](https://github.com/oblinger/alienbio/blob/main/doc/Design/Roadmap/Roadmap.md) — the forward milestones (M-Bench, M-FixPoint, M-Harden); the 41 done ones in [ABIO Shipped](https://github.com/oblinger/alienbio/blob/main/doc/Design/Roadmap/ABIO%20Shipped.md).
