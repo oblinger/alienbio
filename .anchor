@@ -20,4 +20,3 @@ stones:
     start: 100
     counter: own
 namespace: true
-bare_facets: true
