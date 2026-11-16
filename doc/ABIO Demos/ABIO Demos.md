@@ -2,10 +2,10 @@
 description: "the demonstration suite: eight sequential tutorial demos and three combination experiments"
 ---
 
-| -[ABIO Demos](ABIO%20Demos.md)- | : the demonstration suite: eight sequential tutorial demos and three combination experiments<br>→ [ABIO](../ABIO.md) → [ABIO Demos](ha://pop/ABIO~Demos) |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Demos                           | [Gallery](ABIO%20Demo%20Gallery.md),                                                                                                                     |
-| ...                             |                                                                                                                                                          |
+| -[ABIO Demos](ABIO%20Demos.md)- | : the demonstration suite: eight sequential tutorial demos and three combination experiments<br>→ [ABIO](../ABIO.md) → [ABIO Demos](ABIO%20Demos.md) |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Demos                           | [Gallery](ABIO%20Demo%20Gallery.md),                                                                                                                 |
+| ...                             |                                                                                                                                                      |
 
 # ABIO Demos
 The M1-era demonstration suite (Milestone 20), kept as history: its runtime, its scripts and the `bio.sim()` pipeline below were deleted in M47.7 and T056 (2026-09-10). What remains is in the [Demo Gallery](ABIO%20Demo%20Gallery.md); the runnable examples today are under `catalog/examples/`.
