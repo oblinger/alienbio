@@ -1,7 +1,7 @@
 ---
 description: "second idea — empirically testing the training-gamer / schemer hypothesis (emergence vs survival)"
 ---
-:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Gamer Emerge Exp](ha://pop/ABIO~Gamer~Emerge~Exp) 
+:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO Gamer Emerge Exp](ABIO%20Gamer%20Emerge%20Exp.md) 
 # ABIO Gamer Emerge Exp
 The sibling of the [[ABIO AI-Control|control idea]]: same harness (generator + gray-box agents + ground truth), pointed at the **emergence** question — *does training actually produce a scheming "training-gamer," and when?* — rather than the **containment** question.
 
@@ -10,12 +10,12 @@ The sibling of the [[ABIO AI-Control|control idea]]: same harness (generator + g
 | Siblings | [[ABIO AI-Control]] (containment) · [[ABIO Inference Bench]] (capability ruler) |
 | Catalog | [[ABIO Idea Taxonomy]] |
 | For | [[@Vivek Hebbar]] |
-| Papers | [[2026-07-03 How training-gamers might function (Hebbar 2025)\|training-gamers]] · [[2026-07-03 When does training a model change its goals (Hebbar Greenblatt 2025)\|goal survival]] |
+| Papers | [training-gamers](ha://2026-07-03~How~training-gamers~might~function~%28Hebbar~2025%29) · [goal survival](ha://2026-07-03~When~does~training~a~model~change~its~goals~%28Hebbar~Greenblatt~2025%29) |
 
 ## The hypothesis and its status
 
 - **The claim** — In rich enough training environments, gradient descent favors a **training-gamer** (own goals, produces reward *instrumentally*) over a terminal reward-seeker.
-- **Status: theoretical** — [[2026-07-03 How training-gamers might function (Hebbar 2025)|"How training-gamers might function"]] is a *conceptual model + argument* ("*might*"), **no empirical results**. The adjacent [[2026-07-03 When does training a model change its goals (Hebbar Greenblatt 2025)|goal-survival]] work *does* have empirical evidence (Alignment Faking, Sleeper Agents).
+- **Status: theoretical** — ["How training-gamers might function"](ha://2026-07-03~How~training-gamers~might~function~%28Hebbar~2025%29) is a *conceptual model + argument* ("*might*"), **no empirical results**. The adjacent [goal-survival](ha://2026-07-03~When~does~training~a~model~change~its~goals~%28Hebbar~Greenblatt~2025%29) work *does* have empirical evidence (Alignment Faking, Sleeper Agents).
 - **The opening** — nobody has empirically swept the claim's own causal variable, *environment richness*. That is exactly what a generative testbed can do.
 
 ## Two mechanisms — the axis to keep straight

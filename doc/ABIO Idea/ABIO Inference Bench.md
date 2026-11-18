@@ -1,16 +1,16 @@
 ---
 description: "Alien Biology as a contamination-proof, scalable benchmark for inference — measuring how well a model reasons about a novel world. A capability/eval contribution, not a safety experiment."
 ---
-:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Inference Bench](ha://pop/ABIO~Inference~Bench) 
+:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO Inference Bench](ABIO%20Inference%20Bench.md) 
 # ABIO Inference Bench
 A contamination-proof benchmark that scores how well a model **infers the hidden rules of a freshly-generated world** — letting it run experiments to gather evidence, then grading its conclusions against ground truth only we hold.
 
 | Related | |
 | --- | --- |
 | Detail | [[ABIO Inference Bench Detail]] (generation architecture + examples) |
-| Built | ~~[[ABIO Suite Construction]]~~ (the subsystem design — suite over verified worlds) |
-| Testbed | [[AUP 4 Alien Biology Testbed]] · [[ABIO]] |
-| Legacy | [[Measuring Intelligence]] |
+| Built | [[ABIO Suite Construction]] (the subsystem design — suite over verified worlds) |
+| Testbed | [AUP 4 Alien Biology Testbed](ha://AUP~4~Alien~Biology~Testbed) · [[ABIO]] |
+| Legacy | [Measuring Intelligence](ha://Measuring~Intelligence) |
 | Siblings | [[ABIO AI-Control]] (its capability ruler) · [[ABIO Gamer Emerge Exp]] |
 | Prior art | [ARC-AGI](https://arcprize.org) · GAIA · Levels-of-AGI |
 
@@ -69,5 +69,5 @@ Control needs to measure the **capability gap** between trusted and untrusted mo
 
 # LOG
 
-- 2026-07-07 — Created as the Inference pillar of the taxonomy — Alien Biology as a capability benchmark, distinct from the safety framings. Grounded in the legacy [[Measuring Intelligence]] thread (ARC-AGI / GAIA / unseen-problems evals).
+- 2026-07-07 — Created as the Inference pillar of the taxonomy — Alien Biology as a capability benchmark, distinct from the safety framings. Grounded in the legacy [Measuring Intelligence](ha://Measuring~Intelligence) thread (ARC-AGI / GAIA / unseen-problems evals).
 - 2026-07-07 — Restructured for progressive disclosure: breadcrumb + related table at top, the test itself first, framing moved down. Dropped the `#note` type tag.

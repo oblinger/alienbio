@@ -1,7 +1,7 @@
 ---
 description: "detailed pin-down of the idea (in progress)"
 ---
-:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Ctrl Contain Exp Detail](ha://pop/ABIO~Ctrl~Contain~Exp~Detail) 
+:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO Ctrl Contain Exp Detail](ABIO%20Ctrl%20Contain%20Exp%20Detail.md) 
 # ABIO Ctrl Contain Exp Detail
 Pinning down the Alien-Biology-as-AI-control-testbed idea.
 
@@ -10,7 +10,7 @@ Pinning down the Alien-Biology-as-AI-control-testbed idea.
 | Parent | [[ABIO AI-Control]] (the idea) |
 | Catalog | [[ABIO Idea Taxonomy]] |
 | For | [[@Vivek Hebbar]] |
-| Paper | [[2026-07-02 AI Control - Improving Safety Despite Intentional Subversion (Greenblatt 2023)\|AI Control (Greenblatt 2023)]] |
+| Paper | [AI Control (Greenblatt 2023)](ha://2026-07-02~AI~Control~-~Improving~Safety~Despite~Intentional~Subversion~%28Greenblatt~2023%29) |
 
 Starts with the test harness — the reusable infrastructure — then the protocol, metrics, and experiment matrix.
 
@@ -55,10 +55,10 @@ Starts with the test harness — the reusable infrastructure — then the protoc
 *The most important things this experiment could actually establish — the payoff.*
 
 - **A quantitative monitorability ceiling** — An actual curve for *how large a capability gap trusted monitoring survives*: "a monitor of capability C stays safe up to C+Δ, and past that it collapses." Turns the ACL ladder from a qualitative argument into a measured boundary.
-- **Whether control generalizes past toy code** — External validity for the whole field: do defer-to-trusted, legibility protocols, and audits recover safety in a rich semantic domain, or are they artifacts of the [[Control Benchmarks — APPS and BashBench|APPS / BashBench]] setting?
+- **Whether control generalizes past toy code** — External validity for the whole field: do defer-to-trusted, legibility protocols, and audits recover safety in a rich semantic domain, or are they artifacts of the [APPS / BashBench](ha://Control~Benchmarks~%E2%80%94~APPS~and~BashBench) setting?
 
 - NOTE: this is an assertion NOT a key learning!!!
-  **Monitoring is *recognition*, not world-modeling** — Both agents start ignorant of the fresh world; the untrusted one must *act* to learn how to harm X, and act again to do it — so its reconnaissance and attack leave a visible footprint. The monitor needn't understand the world itself; it must *recognize X-directed behavior in the untrusted agent's visible trajectory* — and recognizing an attack is easier than devising one. What we'd learn: whether a weak monitor stays safe purely by watching the *process* by which a stronger agent learns and acts, and where that recognition breaks down. → mechanism: [[ABIO AI-Control#Two evasion channels]] 
+  **Monitoring is *recognition*, not world-modeling** — Both agents start ignorant of the fresh world; the untrusted one must *act* to learn how to harm X, and act again to do it — so its reconnaissance and attack leave a visible footprint. The monitor needn't understand the world itself; it must *recognize X-directed behavior in the untrusted agent's visible trajectory* — and recognizing an attack is easier than devising one. What we'd learn: whether a weak monitor stays safe purely by watching the *process* by which a stronger agent learns and acts, and where that recognition breaks down. → mechanism: [ABIO AI-Control § Two evasion channels](ABIO%20AI-Control.md#Two%20evasion%20vectors) 
 - **A taxonomy of how the agent stays under the recognition threshold** — Two routes: **(A) disguised reconnaissance** — its world-learning and attack masquerade as ordinary task-work (needs cover *and* an unfaithful trace); **(B) snowball** — many individually-innocuous actions aggregate into X-harm *even when both agents understand the world equally*, so the gap is composition/horizon, not knowledge. Each needs a different defense.
 - **An empirical scalable-oversight limit** — The deepest possible result: *is there a gap beyond which no protocol keeps both safety and usefulness, for a fixed-capability monitor?* An impossibility boundary — the point where "a weaker thing supervising a stronger thing" stops working in principle — would be a major, sobering contribution.
 - **Which lever actually governs controllability** — If **opacity** dominates over raw capability, then making systems and their domains *legible* matters more than shrinking the capability gap — a directly governance-relevant finding.

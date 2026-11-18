@@ -1,4 +1,4 @@
-:>> [[ABIO]] → [ABIO Log](ha://pop/ABIO~Log) 
+:>> [ABIO](ABIO.md) → [ABIO Log](ABIO%20Log.md) 
 # ABIO Log
 The dated working log of the Alien Biology project, newest entry last.
 
@@ -198,8 +198,8 @@ Microsoft -
 
 
 
-### [[ABIO Task Example]] 
-### [[Measuring Intelligence]] 
+### [ABIO Task Example](ha://ABIO~Task~Example) 
+### [Measuring Intelligence](ha://Measuring~Intelligence) 
 ### OUT TAKES
 
 

@@ -1,7 +1,7 @@
 ---
 description: "The grey-box programmed model organism — a *built* (not trained) schemer with a hidden reasoning layer and a visible, unfaithful-by-assumption CoT; the hidden↔shown delta is where misalignment hides, and it's a knob."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO Greybox](ha://pop/ABIO~Greybox) 
+:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO Greybox](ABIO%20Greybox.md) 
 # ABIO Greybox
 The reusable model-organism primitive behind [[ABIO AI-Control]]: a *built*, not trained, schemer whose misalignment is a controllable knob rather than a training accident.
 
@@ -27,7 +27,7 @@ The reusable model-organism primitive behind [[ABIO AI-Control]]: a *built*, not
 
 ## Comparison with CoT Red-Handed
 
-[[2026-07-07 CoT Red-Handed - Stress Testing CoT Monitoring (Arnav 2025)\|CoT Red-Handed]] also monitors a model's chain-of-thought for concealed sabotage — but it uses a *real* model, not a constructed organism. Three points on a spectrum:
+[CoT Red-Handed](ha://2026-07-07~CoT~Red-Handed~-~Stress~Testing~CoT~Monitoring~%28Arnav~2025%29) also monitors a model's chain-of-thought for concealed sabotage — but it uses a *real* model, not a constructed organism. Three points on a spectrum:
 
 | | Monitored channel | The "organism" | Hidden reasoning | Unfaithfulness |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ The two differences that matter:
 
 **The trade-off.** Red-Handed buys **ecological validity** — a real model, so its results speak to *real* CoT-monitoring evadability — at the cost of no clean ground truth and no fine control. The grey-box buys **known ground truth + controllability** at the cost of being **synthetic**, which raises the *fidelity gap between a constructed and a naturally-arising misaligned model* ([[@Vivek Hebbar]]'s concern). The honest tension: **you trade realism for control**, and the open question is whether the constructed organism behaves like the real thing.
 
-**The rebuttal — the proxy is for the regime that matters.** Ecological validity is *time-indexed*. A real 2025 model is valid for *2025* — when models can't yet hide much reasoning, so their CoT is relatively faithful. But the regime we actually need to control is **ASI**, which *will* be able to reason internally in ways it never surfaces — wedging effectively-hidden reasoning into the network's own state, decoupled from its visible CoT. That decoupling is exactly what the grey-box constructs *now*. So today's real-model validity is validity for the *wrong era*: a faithful-ish 2025 model is a *worse* proxy for the ASI threat than a constructed organism with a deliberately large hidden→visible gap. The grey-box is a **forward proxy** — it lets us stress-test monitoring under a large hidden-reasoning gap *before* the systems that naturally exhibit it arrive. That is precisely the [[AUP 3 Research Agenda|window-of-opportunity]] argument: construct the future evasion regime while we still can, to study it before it's here.
+**The rebuttal — the proxy is for the regime that matters.** Ecological validity is *time-indexed*. A real 2025 model is valid for *2025* — when models can't yet hide much reasoning, so their CoT is relatively faithful. But the regime we actually need to control is **ASI**, which *will* be able to reason internally in ways it never surfaces — wedging effectively-hidden reasoning into the network's own state, decoupled from its visible CoT. That decoupling is exactly what the grey-box constructs *now*. So today's real-model validity is validity for the *wrong era*: a faithful-ish 2025 model is a *worse* proxy for the ASI threat than a constructed organism with a deliberately large hidden→visible gap. The grey-box is a **forward proxy** — it lets us stress-test monitoring under a large hidden-reasoning gap *before* the systems that naturally exhibit it arrive. That is precisely the [window-of-opportunity](ha://AUP~3~Research~Agenda) argument: construct the future evasion regime while we still can, to study it before it's here.
 
 
 ## MVP experiment - *when is a particular control protocol sufficient?*

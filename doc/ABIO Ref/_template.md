@@ -1,6 +1,6 @@
-:>> [ABIO](../ABIO.md) → [ABIO Ref](ABIO%20Ref.md) → [ABIO _template](ha://pop/ABIO~_template) 
+:>> [ABIO](../ABIO.md) → [ABIO Ref](ABIO%20Ref.md) → [_template](_template.md) 
 # EntityName
-**Subsystem**: ~~[[Parent Subsystem]]~~ > Category
+**Subsystem**: ~~Parent Subsystem~~ > Category
 Brief one-sentence description of what this entity is. Can be multiple lines if needed for the description, but no blank lines in this top section.
 
 ## Overview
@@ -68,8 +68,8 @@ class EntityName(Protocol):
 ```
 
 ## See Also
-- ~~[[RelatedEntity]]~~ - How it relates
-- ~~[[AnotherEntity]]~~ - Another relationship
+- ~~RelatedEntity~~ - How it relates
+- ~~AnotherEntity~~ - Another relationship
 
 ---
 

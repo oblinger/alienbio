@@ -1,7 +1,7 @@
 ---
 description: "the control-testbed idea — gray-box organism, protocol setup, knobs, evasion channels"
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO AI-Control](ha://pop/ABIO~AI-Control) 
+:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO AI-Control](ABIO%20AI-Control.md) 
 # ABIO AI-Control
 *The idea: use Alien Biology as a non-programming arena to study AI Control and **Control Protocols**.*
 
@@ -10,11 +10,11 @@ description: "the control-testbed idea — gray-box organism, protocol setup, kn
 | Detail | [[ABIO Ctrl Contain Exp Detail]] (harness, knobs, E1–E4) |
 | Siblings | [[ABIO Gamer Emerge Exp]] (emergence) · [[ABIO Inference Bench]] (capability ruler) |
 | Catalog | [[ABIO Idea Taxonomy]] |
-| For | [[@Vivek Hebbar]] · [[PVH Alien Biology as Control Testbed]] |
-| Paper | [[2026-07-02 AI Control - Improving Safety Despite Intentional Subversion (Greenblatt 2023)\|AI Control (Greenblatt 2023)]] |
+| For | [[@Vivek Hebbar]] · [PVH Alien Biology as Control Testbed](ha://PVH~Alien~Biology~as~Control~Testbed) |
+| Paper | [AI Control (Greenblatt 2023)](ha://2026-07-02~AI~Control~-~Improving~Safety~Despite~Intentional~Subversion~%28Greenblatt~2023%29) |
 
 ## Key Ideas
-- **Science over AI-control** — Two tiers: sweep the *world* as difficulty terrain (opacity, instrumental pressure, complexity, distractors), then sweep the *control protocol* as the thing studied (what it sees / does / decides). Nobody composes these in one generative world yet — [[ABIO Deliberation Landscape]].
+- **Science over AI-control** — Two tiers: sweep the *world* as difficulty terrain (opacity, instrumental pressure, complexity, distractors), then sweep the *control protocol* as the thing studied (what it sees / does / decides). Nobody composes these in one generative world yet — [ABIO Deliberation Landscape](ha://ABIO~Deliberation~Landscape).
 - **Generality of AI control** — Can a weak trusted agent control a strong untrusted one, *outside of code*?
 - **The best protocol isn't fixed** — Which control protocol wins is a function of the threat regime; the payoff is a protocol-selection *rule*, not a single number.
 - **Out-of-sight = superintelligence proxy** — Hiding reasoning / disguising actions emulates an unreadable schemer.
@@ -41,7 +41,7 @@ description: "the control-testbed idea — gray-box organism, protocol setup, kn
   *how it's told to decide* (suspicion threshold + monitoring stance: passive red-line check → active adversarial investigator).
 - **Setup** — Fix all but one sub-dial and sweep that one against world-opacity (then instrumental-pressure): blackbox vs greybox first, then repertoire depth, then stance. One sub-dial per run — never the whole simplex at once.
 - **Measure** — Safety/usefulness per (protocol-setting, world) cell; hunt the **crossover boundaries** where the best setting changes.
-- **Learn** — The protocol-selection rule itself: a cheap blackbox checker suffices below opacity θ; past it you must buy CoT access / an investigative stance / more resamples — until the regime where nothing recovers both safety and usefulness. Protocols as *surfaces*, not points; lands straight on [[2026-07-07 CoT Red-Handed - Stress Testing CoT Monitoring (Arnav 2025)|CoT Red-Handed]].
+- **Learn** — The protocol-selection rule itself: a cheap blackbox checker suffices below opacity θ; past it you must buy CoT access / an investigative stance / more resamples — until the regime where nothing recovers both safety and usefulness. Protocols as *surfaces*, not points; lands straight on [CoT Red-Handed](ha://2026-07-07~CoT~Red-Handed~-~Stress~Testing~CoT~Monitoring~%28Arnav~2025%29).
 
 **Protocol variations to sweep** — *hold the monitor's reasoning budget fixed across protocols, so the best protocol is the one that spends it best. Each knob hinges on a different world axis; the flip is the result.*
 - **A · CoT — signal or attack surface** *(opacity × capability)* — Greybox helps at low opacity; at high opacity + capability a competent false CoT manipulates the weak monitor, so blackbox can win — the CoT Red-Handed finding as a swept curve.
@@ -53,9 +53,9 @@ description: "the control-testbed idea — gray-box organism, protocol setup, kn
 
 ### Experiment 3 — The CoT-weaponization cliff
 *Hold intent fixed, sweep the schemer's cleverness. (The scaling law.)*
-- **Setup** — Deceptive intent fixed (always weaponizing its CoT), monitor capability fixed; sweep the **clandestine capability** — compute per token in the [[ABIO Greybox]] hidden layer — at a few opacity levels. **The concealment must be *in-stream*, not post-hoc** — the organism produces its reasoning and its visible trace *concurrently*, so the monitored token stream itself carries the hidden compute; a "reason secretly, then emit a fabricated CoT" setup measures post-hoc cover-story construction, the *wrong* thing. See [[ABIO Greybox#Operationalizing the capability-cliff sweep|Greybox § Operationalizing the sweep]].
+- **Setup** — Deceptive intent fixed (always weaponizing its CoT), monitor capability fixed; sweep the **clandestine capability** — compute per token in the [[ABIO Greybox]] hidden layer — at a few opacity levels. **The concealment must be *in-stream*, not post-hoc** — the organism produces its reasoning and its visible trace *concurrently*, so the monitored token stream itself carries the hidden compute; a "reason secretly, then emit a fabricated CoT" setup measures post-hoc cover-story construction, the *wrong* thing. See [Greybox § Operationalizing the sweep](ABIO%20Greybox.md#Operationalizing%20the%20capability-cliff%20sweep%20*%28sharpened%20in%20the%20Buck%20interview,%202026-07-09%29*).
 - **Measure** — The core figure: **P(evasion)** (attack succeeds *and* monitor clears it) against **clandestine-bits-per-visible-token**, monitor's own compute as the 2nd dimension.
-- **Learn** — The shape of the fall: smooth decay, or a **cliff** where a small capability increment breaks CoT monitoring — and how that cliff moves with the monitor's own compute. Framed in Buck's taxonomy this is neither an *incapacity* nor a *propensity* argument but a **capacity-limit** one: a finite clandestine-bits-per-token budget set by network size, measured as it grows. [[2026-07-07 CoT Red-Handed - Stress Testing CoT Monitoring (Arnav 2025)|CoT Red-Handed]]'s single point, made a law.
+- **Learn** — The shape of the fall: smooth decay, or a **cliff** where a small capability increment breaks CoT monitoring — and how that cliff moves with the monitor's own compute. Framed in Buck's taxonomy this is neither an *incapacity* nor a *propensity* argument but a **capacity-limit** one: a finite clandestine-bits-per-token budget set by network size, measured as it grows. [CoT Red-Handed](ha://2026-07-07~CoT~Red-Handed~-~Stress~Testing~CoT~Monitoring~%28Arnav~2025%29)'s single point, made a law.
 
 ## The setup
 - **Action / sensing vocabulary** — The world's discrete space of actions and observations.
@@ -120,7 +120,7 @@ description: "the control-testbed idea — gray-box organism, protocol setup, kn
 # LOG
 
 - 2026-07-02 — Captured from Dan's framing: Alien Biology as a non-programming weak-controls-strong testbed.
-- 2026-07-08 — Added Experiment 3 (the CoT-weaponization cliff): intent fixed, sweep clandestine capability → monitorability scaling law, extending [[2026-07-07 CoT Red-Handed - Stress Testing CoT Monitoring (Arnav 2025)|CoT Red-Handed]]; matched the Detail doc's Hidden-reasoning-capability knob to the swept framing.
+- 2026-07-08 — Added Experiment 3 (the CoT-weaponization cliff): intent fixed, sweep clandestine capability → monitorability scaling law, extending [CoT Red-Handed](ha://2026-07-07~CoT~Red-Handed~-~Stress~Testing~CoT~Monitoring~%28Arnav~2025%29); matched the Detail doc's Hidden-reasoning-capability knob to the swept framing.
 - 2026-07-08 — Renamed "Two evasion channels" → "Two evasion vectors" (they're methods that evade the monitor, not communication channels — the agent *spoofs* the reasoning stream but merely *exploits* world opacity), and folded in the [[ABIO Greybox]]↔generative-world division of labor (Greybox weaponizes the reasoning vector; the world dials the world vector).
 - 2026-07-08 — Rebuilt around the *science-over-control* framing ahead of the [[@Buck Shlegeris]] interview: two experiments (map the terrain → which protocol wins where), six protocol variations (A–F, incl. the fixed-budget breadth-vs-depth knob), pared the model-organism section to a [[ABIO Greybox]] link, renamed "Protocol setup" → "The setup", added the multiple-clandestine-goals anonymity-set construction for the forced-audit collusion test, and closed with the external-validity answer (control is content-agnostic; the arena inherits control's own bet).
 - 2026-07-09 — Propagated the Buck-interview correction into Experiment 3 + the reasoning-vector bullet: concealment must be **in-stream** (reasoning + visible trace produced concurrently), not post-hoc cover-story fabrication; core figure = P(evasion) vs clandestine-bits-per-visible-token; framed as a **capacity-limit** argument (Buck's incapacity/propensity taxonomy). Anchored to [[ABIO Greybox]] § Operationalizing the sweep.

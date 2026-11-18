@@ -1,7 +1,7 @@
 ---
 description: "The response to 'coherence ≠ alignment' — it is exceedingly hard to be *consistently inconsistent*: a misalignment can't survive repeated, context-lifted self-analysis. Stronger than external CoT monitoring."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO DCP Consistently Inconsistent](ha://pop/ABIO~DCP~Consistently~Inconsistent) 
+:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [DCP Consistently Inconsistent](DCP%20Consistently%20Inconsistent.md) 
 # DCP Consistently Inconsistent
 **The conjecture:** it is exceedingly difficult to be *consistently inconsistent* — to hold a systematic inconsistency (a misalignment) and yet, no matter how you re-analyze your own reasoning, always explain it away so consistently that you're never alerted to it.
 
@@ -21,7 +21,7 @@ Under repeated, controlled self-analysis, systematic inconsistency surfaces.
 
 ## Why this is stronger than CoT Red-Handed
 
-- **Self-audit, not external monitor** — [[2026-07-07 CoT Red-Handed - Stress Testing CoT Monitoring (Arnav 2025)\|CoT Red-Handed]] is a model planting rationalizations to fool an *external* monitor — it only has to beat what that one monitor sees. Here the system audits *itself*: it sets up the world and explores its own inconsistencies.
+- **Self-audit, not external monitor** — [CoT Red-Handed](ha://2026-07-07~CoT~Red-Handed~-~Stress~Testing~CoT~Monitoring~%28Arnav~2025%29) is a model planting rationalizations to fool an *external* monitor — it only has to beat what that one monitor sees. Here the system audits *itself*: it sets up the world and explores its own inconsistencies.
 - **An unlimited adversary of itself** — to stay hidden, the misaligned system must explain away its inconsistency under *every* self-chosen reframing — out of context, variables swapped, judged fresh — not just one monitor's view. Being the investigator *and* the suspect, with unlimited fresh angles, is exactly why "consistently inconsistent" gives out.
 
 ## The bedrocks

@@ -1,7 +1,7 @@
 ---
 description: "How the inference benchmark is generated — skeleton-first: compose a causal skeleton from known primitives, flesh it out, then project templated questions off the skeleton. Plus design risks."
 ---
-:>> [[ABIO]] → [[ABIO Idea]] → [ABIO Inference Bench Detail](ha://pop/ABIO~Inference~Bench~Detail) 
+:>> [ABIO](../ABIO.md) → [ABIO Idea](ABIO%20Idea.md) → [ABIO Inference Bench Detail](ABIO%20Inference%20Bench%20Detail.md) 
 # ABIO Inference Bench Detail
 How the benchmark is actually generated — the part [[ABIO Inference Bench]] keeps high-level.
 
@@ -9,7 +9,7 @@ How the benchmark is actually generated — the part [[ABIO Inference Bench]] ke
 | --- | --- |
 | Parent | [[ABIO Inference Bench]] (the idea) |
 | Catalog | [[ABIO Idea Taxonomy]] |
-| Testbed | [[AUP 4 Alien Biology Testbed]] · [[ABIO]] |
+| Testbed | [AUP 4 Alien Biology Testbed](ha://AUP~4~Alien~Biology~Testbed) · [[ABIO]] |
 
 The simpler case (this doc's focus): **build a causal skeleton from known primitives, flesh it out, then project questions off the skeleton** — so every answer is known by construction.
 

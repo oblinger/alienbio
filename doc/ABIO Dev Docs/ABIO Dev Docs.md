@@ -20,7 +20,7 @@ A folder row above lists the module docs written so far; a module with no link h
 
 # BRIEF
 
-- 2026-10-18 — opened on Tink's burn-night ask (deep-scan box 3, [[Backlog#^T084|T084]]): module docs per [[DAS Module Doc Facet]] with a figure per [[DAS SVG Diagram Facet]], one doc per step, the burn guard (`~/.cache/burn-guard/state`) read before each.
+- 2026-10-18 — opened on Tink's burn-night ask (deep-scan box 3, [T084](../Track/Backlog/1063%20-%20Module%20docs%20one%20doc%20per%20source%20module%20with%20a%20hand-drawn%20figure.md)): module docs per [DAS Module Doc Facet](ha://DAS~Module~Doc~Facet) with a figure per [DAS SVG Diagram Facet](ha://DAS~SVG~Diagram~Facet), one doc per step, the burn guard (`~/.cache/burn-guard/state`) read before each.
 - **Names carry the class as the source spells it** (`WorldSimulatorImpl`, not `WorldSimulator`) because the published class pages under `ABIO Docs/Architecture/Classes/` already hold the bare names, and a second file of the same basename makes every wiki-link ambiguous.
 - **Rows are links only** (R-dispatch-table-06); a module's one-line description is its doc's `description:` frontmatter.
 - **The Files page is not linked back here.** It is a mirrored repo page, published by mkdocs; a wiki-link to a vault-only doc would publish broken. This page is the index.
