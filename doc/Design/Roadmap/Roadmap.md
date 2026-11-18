@@ -41,7 +41,7 @@ The forward plan for the Alien Biology framework.
 | **[Yet to be added to the roadmap](#Yet%20to%20be%20added%20to%20the%20roadmap)** |  |
 
 ## Open Items
-<!-- state:q o8 -->
+<!-- state:q ib -->
 
 - **Q1 — Which forward milestone opens next, now that every AUP-driven row is built?** — [[Roadmap]]'s three forward milestones are all gated on you, in different ways, and nothing else on the backlog is agent-runnable: [M-Bench](Roadmap.md#%5B%20%5D%20M-Bench%20%E2%80%94%20World%20&%20Curriculum%20Design%20Bench%20%28Fable-driven%29%20%5B1408%5D%28ABIO%25201408.md%29) needs you in the critique seat (its loop is now defined — [[Roadmap#The loop, in the tooling that now exists (2026-10-07)|step by step]] — but steps 1 and 5 are a session with Fable, not a build), [[Roadmap|M-Harden]] is marked *proposed, awaiting review* and its eight legs are new capabilities, and [M-FixPoint](Roadmap.md#%5B%20%5D%20M-FixPoint%20%E2%80%94%20Iterative%20multi-generation%20/%20fixed-point%20support%20%28future%29%20%F0%9F%94%AE%20%5B1414%5D%28ABIO%25201414.md%29) is explicitly future. Meanwhile [AUP](ha://AUP) is live and spending on four runs against this instrument. ^ABIO-Roadmap-Q1
 - **(A)** schedule the M-Bench design sessions — the benchmark worlds you actually believe in, replacing the auto-generated hello-worlds; needs your hours, not just your go.
