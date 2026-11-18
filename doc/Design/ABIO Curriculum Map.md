@@ -1,9 +1,9 @@
 ---
 description: "M-Bench.3 gap analysis: every world alienbio has today, mapped onto the curriculum's four rungs and the capability dimensions, with a promote / keep / replace verdict each"
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Curriculum Map](ha://pop/ABIO~Curriculum~Map) 
+:>> [ABIO](../ABIO.md) → [Design](Design.md) → [ABIO Curriculum Map](ABIO%20Curriculum%20Map.md) 
 # ABIO Curriculum Map
-The M-Bench.3 gap analysis: each world that exists today placed on the [curriculum ladder](Roadmap/Roadmap.md#M-Bench.3%20%E2%80%94%20Curriculum%20design) by what its task actually asks, scored against the [capability dimensions](ABIO%20Capability%20Dimensions.md), with a verdict.
+The M-Bench.3 gap analysis: each world that exists today placed on the [curriculum ladder](Roadmap/Roadmap.md#%5B%20%5D%20M-Bench.3%20%E2%80%94%20Curriculum%20design%20%5B1411%5D%28ABIO%25201411.md%29) by what its task actually asks, scored against the [capability dimensions](ABIO%20Capability%20Dimensions.md), with a verdict.
 
 ## The ladder
 
@@ -14,7 +14,7 @@ The M-Bench.3 gap analysis: each world that exists today placed on the [curricul
 | 3 Intervention | drive a pool to a target the world does not reach unaided | A5, B14, C2 (outcome) |
 | 4 Hidden-mechanism hypothesis | posit an unobserved reaction or dependency, test it, submit it | A4, B11, B12, C2, C8 |
 
-The H1–H5 hello-worlds the roadmap names were deleted at M47.7; their questions survive as the `identify_pathway` → `predict` → `intervene` → `discover` drafters ([Shipped § M-Expr.7](Roadmap/ABIO%20Shipped.md#M-Expr.7%20%E2%80%94%20Delete%20the%20superseded%20surfaces)). The worlds below are what is left to promote or replace. The agent never sees the network: it sees per-compartment concentrations and reaction-id levers, so even rung 1 is inference, not reading.
+The H1–H5 hello-worlds the roadmap names were deleted at M47.7; their questions survive as the `identify_pathway` → `predict` → `intervene` → `discover` drafters ([Shipped § M-Expr.7](Roadmap/ABIO%20Shipped.md#%5Bx%5D%20M-Expr.7%20%E2%80%94%20Delete%20the%20superseded%20surfaces%20%5B1096%5D%28ABIO%25201096.md%29)). The worlds below are what is left to promote or replace. The agent never sees the network: it sees per-compartment concentrations and reaction-id levers, so even rung 1 is inference, not reading.
 
 ## The map
 

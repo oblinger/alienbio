@@ -1,7 +1,7 @@
 ---
 description: "The Python side of Expr — every way a spec reaches Python, from an inline formula to a registered expander to a trusted !py reference — with an example of each, the injection convention, and the trust model that keeps untrusted specs inside the registry."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Design](../Design.md) → [ABIO Expr](ABIO%20Expr.md) → [ABIO Expr Python Escapes](ha://pop/ABIO~Expr~Python~Escapes) 
+:>> [ABIO](../../ABIO.md) → [Design](../Design.md) → [ABIO Expr](ABIO%20Expr.md) → [ABIO Expr Python Escapes](ABIO%20Expr%20Python%20Escapes.md) 
 # ABIO Expr Python Escapes
 How a spec written in [[ABIO Expr]] reaches Python — the escapes, ordered from the smallest (a formula on one line) to the largest (a module the spec loads), with an example of each.
 
@@ -91,7 +91,7 @@ k_fast: !x loguniform(0.1, 10.0)
 gate:   !x hill(signal, 0.5, n=3)
 ```
 
-`kind` is the flavor tag (`dist`, `rate`, `scoring`, `action`, `measurement`, `math`, or none) that the existing decorator family expresses as separate decorators — `@rate`, `@scoring`, `@action`, `@measurement` remain as one-line aliases of `@fn(kind=…)` and write to the same registry. `summary` / `range` / the other metadata are the `FnMeta` fields the docs and plots already read (~~[[Decorators]]~~).
+`kind` is the flavor tag (`dist`, `rate`, `scoring`, `action`, `measurement`, `math`, or none) that the existing decorator family expresses as separate decorators — `@rate`, `@scoring`, `@action`, `@measurement` remain as one-line aliases of `@fn(kind=…)` and write to the same registry. `summary` / `range` / the other metadata are the `FnMeta` fields the docs and plots already read (~~Decorators~~).
 
 **Injection.** A function that declares a keyword-only parameter named `ctx` receives the evaluation context (seed-derived `rng`, node path, trust flag, limits); one that declares `env` receives the environment (bindings + heads) — the convention `spec_lang/eval.py` already implements as `_wrap_function`. Neither appears in the spec's call.
 
@@ -177,7 +177,7 @@ route: !chain
 
 ## 7. Constructor — an `Entity` subclass
 
-Every `Entity` subclass is a head under its class name, automatically, as `@biotype` registers types today (~~[[Decorators]]~~ § Type Registration). The mapping under the tag is the constructor's keyword arguments, so a spec can write a concrete typed object directly where a form is expected — the terminal case of "structure as structure".
+Every `Entity` subclass is a head under its class name, automatically, as `@biotype` registers types today (~~Decorators~~ § Type Registration). The mapping under the tag is the constructor's keyword arguments, so a spec can write a concrete typed object directly where a form is expected — the terminal case of "structure as structure".
 
 ```yaml
 extra: !Reaction {name: leak, reactants: [prodA], products: [],

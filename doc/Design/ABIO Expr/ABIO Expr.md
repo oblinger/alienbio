@@ -52,7 +52,7 @@ From this follows the shape of the language: **Expr is a language of calls.** Ev
 
 ## Where Expr sits
 
-Expr is not a second language beside the spec DSL — it is the spec DSL's expression layer, promoted to carry generation. The existing pipeline (~~[[Spec Language Reference]]~~ § Execution Pipeline) stays:
+Expr is not a second language beside the spec DSL — it is the spec DSL's expression layer, promoted to carry generation. The existing pipeline (~~Spec Language Reference~~ § Execution Pipeline) stays:
 
 `fetch` (specifier → YAML) → `hydrate` (`!include`, `!py`; trust-gated) → **`evaluate` (Expr)** → typed objects
 
@@ -61,7 +61,7 @@ Three generative surfaces exist in the code today and Expr replaces all three wi
 | Surface today | Where | Becomes |
 |---|---|---|
 | `!ev` inline expressions + the builtin distribution functions | `spec_lang/eval.py`, `builtins.py` | the **inline form** of Expr — same syntax, same AST sandbox, heads now resolved through the one registry |
-| the M1 generator DSL — `template.name:`, `_params_`, `_ports_`, `_instantiate_`, `_as_ x{i in 1..n}`, `_guards_` | `build/` (~~[[Generator Spec]]~~) | **YAML-defined templates** (`!template`) + the `each` special form; the underscore directives retire |
+| the M1 generator DSL — `template.name:`, `_params_`, `_ports_`, `_instantiate_`, `_as_ x{i in 1..n}`, `_guards_` | `build/` (~~Generator Spec~~) | **YAML-defined templates** (`!template`) + the `each` special form; the underscore directives retire |
 | the five suite template dataclasses `Motif` / `WorldEnvelope` / `ObjectiveRecipe` / `TaskArchetype` / `SuiteSpec`, the `DRAFTERS` registry keyed by name in `suite/experiment.py`, and `experiment.load_spec` — a second YAML loader (plain `safe_load` + a key allowlist) that shares nothing with the spec DSL's | `suite/` | **registered expanders** — a drafter *is already* a registered Python callable invoked by name with keyword dials; Expr makes that the language instead of a private registry |
 
 The last row is the observation that makes G4 cheap (ten drafters are registered today, not the eight F007 counted): an experiment file such as `catalog/experiments/exp04.yaml` already says `drafter: diagnose` and `fixed_dials: {max_turns: 6}` — that is the call `diagnose(max_turns=6)` spelled as two YAML keys. Expr is that call, written as a call.

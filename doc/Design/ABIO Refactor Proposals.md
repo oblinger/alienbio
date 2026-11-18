@@ -1,7 +1,7 @@
 ---
 description: "what the F253 deep scan says alienbio should change, strongest belief first — proposals only, nothing executed"
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO Refactor Proposals](ha://pop/ABIO~Refactor~Proposals) 
+:>> [ABIO](../ABIO.md) → [Design](Design.md) → [ABIO Refactor Proposals](ABIO%20Refactor%20Proposals.md) 
 # [[ABIO]] · Refactor Proposals
 What the deep scan of alienbio ([[1030 - Deep Scan|ABIO1030]], boxes 1–4, 2026-09-10) says should change, strongest belief first; every one landed (§ Outcome).
 
@@ -54,7 +54,7 @@ The same day, `state` auto-resolved every proposal's Q (A) under F270 — code-o
 
 **What changes.** 3259 LOC in one file, in five bands: the spec dataclass, validators, `load_spec`, `estimate_cost` (105–736); the ten drafter heads with their oracles, `DRAFTERS`, `GUARDED_DRAFTERS`/`GUARDED_DIALS`, `runtime_dials` (737–1888); the agent factories and `AGENTS` (1889–2287); the store — `record_to_json`, `_canonical_json`, the manifest, resume/retry — and `run_experiment` (2288–2878); `aggregate` and `render_report` (2879–3259). Into `suite/spec.py`, `suite/drafters.py`, `suite/agents.py`, `suite/store.py`, `suite/report_text.py`; `experiment.py` keeps `run_experiment` and `aggregate` and re-exports the rest.
 
-**Why.** The `expr_experiment ↔ experiment` import cycle is load-bearing — `_Drafters.__missing__` exists only to survive it ([[ABIO-Experiment]]); `GUARDED_DRAFTERS`/`GUARDED_DIALS` are frozen at import (T054 #6, [[ABIO051 box4 expr]] H7) because the heads and the guards share one module's load order; four of box 4's six commits touched this file; `alienbio/bio/experiment.py` exports a second, unrelated `run_experiment` (goes with #1). [[DAS Refactor Proposals]] declined to split for size alone, rightly; here the reasons are the cycle and the frozen sets, not the line count — but the split fixes no bug on its own, so Lean.
+**Why.** The `expr_experiment ↔ experiment` import cycle is load-bearing — `_Drafters.__missing__` exists only to survive it ([[ABIO-Experiment]]); `GUARDED_DRAFTERS`/`GUARDED_DIALS` are frozen at import (T054 #6, [[ABIO051 box4 expr]] H7) because the heads and the guards share one module's load order; four of box 4's six commits touched this file; `alienbio/bio/experiment.py` exports a second, unrelated `run_experiment` (goes with #1). [DAS Refactor Proposals](ha://DAS~Refactor~Proposals) declined to split for size alone, rightly; here the reasons are the cycle and the frozen sets, not the line count — but the split fixes no bug on its own, so Lean.
 
 **Blast radius.** 48 test files import from `suite.experiment` (23 `run_experiment`, 19 `DRAFTERS`, 15 `load_spec`, 11 `render_report`, 9 `AGENTS`); the re-exports hold them. Goldens untouched.
 

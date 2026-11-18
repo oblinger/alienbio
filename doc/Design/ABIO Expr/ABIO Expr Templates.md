@@ -1,7 +1,7 @@
 ---
 description: "The Expr template catalog — every generative form the framework will expose, layer by layer (distributions, pools and blocks, worlds, objectives, tasks and the ten drafters, experiments, briefs and agents), each with a worked example; the mapping from today's dataclasses and the M1 generator DSL; and two end-to-end generators written in Expr."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Design](../Design.md) → [ABIO Expr](ABIO%20Expr.md) → [ABIO Expr Templates](ha://pop/ABIO~Expr~Templates) 
+:>> [ABIO](../../ABIO.md) → [Design](../Design.md) → [ABIO Expr](ABIO%20Expr.md) → [ABIO Expr Templates](ABIO%20Expr%20Templates.md) 
 # ABIO Expr Templates
 The catalog of generative forms in [[ABIO Expr]] — what a template author can write, layer by layer, with an example of each, and what each replaces in the code today.
 
@@ -236,7 +236,7 @@ Agents are the one place the `-` in today's names (`survey-commit`) becomes `_` 
 
 ## Mapping from the M1 generator DSL
 
-~~[[Generator Spec]]~~ documents the older template language in `build/` (templates with `_params_` / `_ports_` / `_instantiate_` / `_as_` / loops-in-keys / `_guards_` / `_modify_`). Its ideas survive; its spellings do not:
+~~Generator Spec~~ documents the older template language in `build/` (templates with `_params_` / `_ports_` / `_instantiate_` / `_as_` / loops-in-keys / `_guards_` / `_modify_`). Its ideas survive; its spellings do not:
 
 | M1 DSL | Expr |
 |---|---|
@@ -350,7 +350,7 @@ The order [ABIO106](../../Track/Features/106%20-%20Retire%20shadow%20types%20-%2
 1. **Interpreter + registry + the three spellings**, behind the existing dataclasses: `Form`, `Env`, `evaluate`, `X`, the `!x` / `!head` constructors, `@fn` / `@expander` writing to the one registry with the old decorators as aliases. Layer 0 and the special forms. `build_suite` untouched.
 2. **Layers 1–2 as heads** over the existing block classes and world drafters (thin registrations); `Dist`-as-quoted-form.
 3. **Layers 3–6 as heads**; `experiment` loads through the Expr loader; `WORLD_INVARIANT_DIALS` and the no-peeking guard read head metadata. The ten catalog experiments rewritten (they are the regression suite for this step — each must produce byte-identical `records.jsonl` from the same seeds).
-4. **Delete**: the five dataclasses, `generative.py`'s wrappers, the M1 `build/` package, the second loader, the second builtin set. Docs: ~~[[Spec Language Reference]]~~ and ~~[[Generator Spec]]~~ fold into this folder's pages.
+4. **Delete**: the five dataclasses, `generative.py`'s wrappers, the M1 `build/` package, the second loader, the second builtin set. Docs: ~~Spec Language Reference~~ and ~~Generator Spec~~ fold into this folder's pages.
 
 ## History
 

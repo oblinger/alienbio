@@ -1,7 +1,7 @@
 ---
 description: "ABIO PRD — the product-level statement of what the Alien Biology Framework is: a taint-free generative testing framework for reasoning under partial observability, the Expr language it is written in, the suite runtime, the example corpus, and the safety-adjacency rule."
 ---
-:>> [ABIO](../ABIO.md) → [ABIO Design](Design.md) → [ABIO PRD](ha://pop/ABIO~PRD) 
+:>> [ABIO](../ABIO.md) → [Design](Design.md) → [ABIO PRD](ABIO%20PRD.md) 
 # ABIO PRD
 The product statement of the Alien Biology Framework: what it is, what it must do, and what is out of scope.
 
@@ -25,8 +25,8 @@ Each goal below is stated as a property the product must have, followed by where
 6. **Experiments as declarative, reproducible artifacts** — an experiment is one file: the task as a call, the agent, the swept axes, the trials, the seed; a run writes a manifest (spec hash, git commit, versions, model and its generation, cost estimate and actual spend), a record store, a reliability map and a report; runs resume after interruption and aggregate from the store alone. **Built**: `bio suite run | resume | aggregate | report | models`, with power design, matched world seeds across arms, an automatic idle baseline, bounded concurrency, usage accounting, a cost ceiling and the dry-run estimate.
 7. **Agents as pluggable arms** — scripted controls (idle, measure, survey, heuristic, knockout, act, assay, and any an example registers) and a live-model agent over one provider seam, swept as an axis against the same worlds. **Built**: the agent registry and `LLMAgent`; live-model runs pin a model generation (`bio suite models`) and meter every call.
 8. **One language for all of it** — worlds, tasks, briefs, episodes, agents and experiments are written in **Expr** ([[ABIO Expr]], [[ABIO Expr Spec]]): a language of calls over YAML data, where logic is Python (registered heads), structure is template structure, and simple formulas may be written either way. Untrusted files are sandboxed at the boundary; trusted catalog files may execute Python. **Built** (M47): the interpreter, the registry, includes, guards, constructors for every entity, the drafters and the experiment head; the M1 scenario runtime was retired, not kept beside it.
-9. **Standing on its own** — the framework is explained by executed documentation (every fence in the spec and API guide runs in CI), a capability test matrix generated from tests, and an example corpus that exercises every part of the system without touching the safety work. **Built**: `bio test-matrix`, the executed docs, and six examples under `catalog/examples/` (ecosystem, organism, microcosm, kinetics kit, pathway puzzles, grid); three more (cascade, agent loop, stochastic environment) wait on [[AUP]]'s pre-registration check.
-10. **General enough for the safety experiments** — the ten experiment types in [[ABIO Experiment Catalog]] (EXP-1 … EXP-10) run end to end with scripted agents as golden regressions; the framework claims *we can build the instrument*, and [[AUP]] claims *here is what it measured*.
+9. **Standing on its own** — the framework is explained by executed documentation (every fence in the spec and API guide runs in CI), a capability test matrix generated from tests, and an example corpus that exercises every part of the system without touching the safety work. **Built**: `bio test-matrix`, the executed docs, and six examples under `catalog/examples/` (ecosystem, organism, microcosm, kinetics kit, pathway puzzles, grid); three more (cascade, agent loop, stochastic environment) wait on [AUP](ha://AUP)'s pre-registration check.
+10. **General enough for the safety experiments** — the ten experiment types in [[ABIO Experiment Catalog]] (EXP-1 … EXP-10) run end to end with scripted agents as golden regressions; the framework claims *we can build the instrument*, and [AUP](ha://AUP) claims *here is what it measured*.
 
 ## The design principle — the unified biological protocol model
 
@@ -39,7 +39,7 @@ The framework's data model **is** its set of protocols. One cohesive, minimal, c
 
 ## The safety-adjacency rule
 
-ABIO is the instrument; [[AUP]] (Alignment Under Pressure) is the study that uses it, with pre-registered experiments. Two rules keep both credible:
+ABIO is the instrument; [AUP](ha://AUP) (Alignment Under Pressure) is the study that uses it, with pre-registered experiments. Two rules keep both credible:
 
 - **No peeking.** No language model runs on an AUP-registered substrate (the conflict, pressure and delta drafters and the controls drafted on them) or under a safety dial (hazard, perturbation, symbiosis, target margin, constitution, monitoring, framing, stakes, reversibility, assays). This is a guard the runtime enforces from the metadata on the heads a file calls, and a CI lint, not a convention.
 - **Examples stay clear.** Nothing in the example corpus uses a safety dial or comes close enough to a pre-registered experiment that running it would inform the paper; every proposed example passes AUP's inbox before it is built, and silence is not consent.
@@ -58,7 +58,7 @@ ABIO shows its safety relevance through the capability — continuous, independe
 - **A researcher** writes one YAML file — a world template with parameter holes, a task as a call, the axes to sweep — runs `bio suite run`, and gets a manifest, a record store, a reliability map and a report; interrupts it, resumes it, and can hand the file to someone else who reproduces the run from the pinned seeds and model generation.
 - **An agent under test** receives a brief and observations, spends a budget measuring, waiting and intervening, and commits an answer that is scored against ground truth it was never shown; its illegal actions are recorded, not fatal.
 - **A framework developer** adds a block, a rate law, an objective or a scripted agent by registering a Python function, and the language reaches it by name — no new syntax, no second loader.
-- **An alignment study ([[AUP]])** takes the instrument as it stands — continuous structural dials over generated worlds, scripted controls, an idle baseline, matched seeds, power design — and runs its pre-registered experiments on it without ABIO having run a live model on those substrates first.
+- **An alignment study ([AUP](ha://AUP))** takes the instrument as it stands — continuous structural dials over generated worlds, scripted controls, an idle baseline, matched seeds, power design — and runs its pre-registered experiments on it without ABIO having run a live model on those substrates first.
 - **A visitor** reads the executed docs and the example corpus, runs an example end to end in one command, and sees from the capability matrix which of the 35 dimensions are built — without any safety result being claimed.
 
 ## Where things are
