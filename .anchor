@@ -6,11 +6,9 @@ backlog: doc/Track/Backlog.md
 inbox: doc/Track/Inbox/Inbox.md
 stones:
   pebbles:
-    member: titled
-    prefix: ""
-    start: 1000
-    counter: shared
+    control: doc/Track/Pebbles/Pebbles.md
   inbox:
+    control: doc/Track/Inbox/Inbox.md
   backlog:
     prefix: ""
     start: 1000
