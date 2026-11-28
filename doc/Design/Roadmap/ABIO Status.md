@@ -1,14 +1,14 @@
 ---
 description: "every forward milestone waits on Dan: M-Bench on design sessions, M-Harden on its interface review; 41 shipped"
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Design](../Design.md) → [ABIO Roadmap](Roadmap.md) → [ABIO Status](ha://pop/ABIO~Status) 
+:>> [ABIO](../../ABIO.md) → [Design](../Design.md) → [Roadmap](Roadmap.md) → [ABIO Status](ABIO%20Status.md) 
 # ABIO Status
 Every forward milestone waits on Dan — M-Bench on design sessions, M-Harden on its interface review, M-FixPoint on experiments AUP has not designed; 41 milestones shipped.
 
 | Milestone | State | Where it stands, 2026-11-13 | ST |
 | --- | --- | --- | --- |
 | [M-Bench](Roadmap.md) | open, on Dan | machinery of .1, .2 and .5 built; .3's gap analysis ([ABIO Curriculum Map](../ABIO%20Curriculum%20Map.md)) and .4's red-team landed 2026-10-27; every point's content waits on design sessions, the roadmap's Q1 | [ST](#M-Bench) |
-| [M-Harden](Roadmap.md) | proposed | awaiting Dan's interface review; .1's `estimate_cost` default landed 2026-09-09 as `c1f1a9f`; rows 1054–1061 wait on [1048](../../Track/Backlog.md#^1048) | [ST](#M-Harden) |
+| [M-Harden](Roadmap.md) | proposed | awaiting Dan's interface review; .1's `estimate_cost` default landed 2026-09-09 as `c1f1a9f`; rows 1054–1061 wait on [1048](../../Track/Backlog/Backlog.md#^1048) | [ST](#M-Harden) |
 | [M-FixPoint](Roadmap.md) | future | nothing started; its Direction-3 experiments are unwritten in [AUP](ha://AUP) | [ST](#M-FixPoint) |
 |  |  |  |  |
 | **Done** |  |  |  |
