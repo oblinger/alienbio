@@ -351,7 +351,7 @@ Under-specified in [AUP](ha://AUP) as of 2026-07-12 — captured so they aren't 
 - **Statistical-power design** — trials-per-condition targets, effect sizes (ASP §6.5). Feeds M-Trials.2/M-Trials.3.
 
 ## ___
-line:: [ABIO Roadmap](Roadmap.md) · 0 ready · [1 on Dan](Roadmap.md#M-Bench%201%20%E2%80%94%20Interactive%20design-session%20workflow%201409%20ABIO%20201409%20md) 
+line:: ABIO Roadmap · 0 ready · [1 on Dan](Roadmap.md#M-Bench%201%20%E2%80%94%20Interactive%20design-session%20workflow%201409%20ABIO%20201409%20md) 
 status:: Questions
 next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](../../Track/Backlog/1052%20-%20M-Bench.3%20curriculum%20gap%20analysis%20over%20the%20worlds%20that%20exist.md) and [ABIO1053](../../Track/Backlog/1053%20-%20M-Bench.4%20red-team%20the%20live%20instrument%20worlds.md) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^1066|1066]], [[Backlog#^1069|1069]]), and [[Backlog#^1048|1048]]'s yes releases [[Backlog#^1054|1054]] through [[Backlog#^1061|1061]] (stoked 2026-10-08)
 appears:: ABIO
