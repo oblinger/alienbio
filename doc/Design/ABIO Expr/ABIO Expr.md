@@ -32,7 +32,7 @@ The generative expression language of the Alien Biology Framework — the G4 des
 | **[[#Open questions]]** |  |
 | **[[#History]]** |  |
 
-**Expr** is the generative expression language of the Alien Biology Framework — the one declarative form in which everything that *describes how to build* a world, a task, an objective or a suite is written. [[ABIO Unified Protocol Model]] § Group 4 locked the decision that those descriptions are **not classes**: they are spec-expressions an `Interpreter` evaluates into their concrete counterparts. This folder is the design note that decision asked for ([ABIO106](../../Track/Features/106%20-%20Retire%20shadow%20types%20-%20protocol-ize%20suite%20over%20biology%20classes.md) G4): it fixes the language before any code, because the language is the surface every generator, template and experiment is authored against.
+**Expr** is the generative expression language of the Alien Biology Framework — the one declarative form in which everything that *describes how to build* a world, a task, an objective or a suite is written. [[ABIO Unified Protocol Model]] § Group 4 locked the decision that those descriptions are **not classes**: they are spec-expressions an `Interpreter` evaluates into their concrete counterparts. This folder is the design note that decision asked for ([ABIO106](ha://Features~archive~0000-0999#ARCHIVED~106~-~Retire~shadow~types~-~protocol-ize~suite~over~biology~classes) G4): it fixes the language before any code, because the language is the surface every generator, template and experiment is authored against.
 
 | Page | What it holds |
 |---|---|
