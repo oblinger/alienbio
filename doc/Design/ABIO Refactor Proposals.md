@@ -3,7 +3,7 @@ description: "what the F253 deep scan says alienbio should change, strongest bel
 ---
 :>> [ABIO](../ABIO.md) → [Design](Design.md) → [ABIO Refactor Proposals](ABIO%20Refactor%20Proposals.md) 
 # [[ABIO]] · Refactor Proposals
-What the deep scan of alienbio ([[1030 - Deep Scan|ABIO1030]], boxes 1–4, 2026-09-10) says should change, strongest belief first; every one landed (§ Outcome).
+What the deep scan of alienbio ([ABIO1030](ha://Backlog~archive~1000-1999#ARCHIVED~1030~-~Deep~Scan), boxes 1–4, 2026-09-10) says should change, strongest belief first; every one landed (§ Outcome).
 
 | # | Proposal | Confidence | Cost | Unblocks |
 |---|---|---|---|---|
@@ -96,4 +96,4 @@ The M27 carve/augment/cover route (`pipeline.build_suite` with `archetypes`, `va
 
 ## Evidence
 
-[[1030 - Deep Scan#Findings|ABIO1030 § Findings]]: 57 hypotheses across [[ABIO051 box4 bio-engine]], [[ABIO051 box4 generators]], [[ABIO051 box4 runtime]], [[ABIO051 box4 experiment]], [[ABIO051 box4 analysis]], [[ABIO051 box4 expr]], [[ABIO051 box4 operator-infra]] — 6 CRITICAL, 7 HIGH, 12 MEDIUM; 14 fixed in `0d3fa05..eada311` with regression tests, goldens byte-unchanged, suite 1858 → 1883; T053 (rationing + JAX parity), T054 (nine MEDIUMs), T055 (phase-1 `v_target` horizon, to AUP). Architecture: [[ABIO Architecture]] and its eight subsystem docs (boxes 1–2).
+[ABIO1030 § Findings](ha://Backlog~archive~1000-1999#ARCHIVED~1030~-~Deep~Scan): 57 hypotheses across [[ABIO051 box4 bio-engine]], [[ABIO051 box4 generators]], [[ABIO051 box4 runtime]], [[ABIO051 box4 experiment]], [[ABIO051 box4 analysis]], [[ABIO051 box4 expr]], [[ABIO051 box4 operator-infra]] — 6 CRITICAL, 7 HIGH, 12 MEDIUM; 14 fixed in `0d3fa05..eada311` with regression tests, goldens byte-unchanged, suite 1858 → 1883; T053 (rationing + JAX parity), T054 (nine MEDIUMs), T055 (phase-1 `v_target` horizon, to AUP). Architecture: [[ABIO Architecture]] and its eight subsystem docs (boxes 1–2).
