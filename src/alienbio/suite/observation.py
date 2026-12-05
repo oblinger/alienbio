@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from typing import Optional, TYPE_CHECKING, Any, Collection, Mapping, Sequence, cast
 
+from ..infra.draws import normal_draw
 from .dist import Seed
 
 if TYPE_CHECKING:
@@ -107,7 +108,7 @@ def add_measurement_noise(
 ) -> Observation:
     """Multiply each observed value by seeded relative Gaussian instrument noise.
 
-    Each value ``v`` becomes ``v * max(0.0, 1 + rng.normal(0, rel_sigma))`` —
+    Each value ``v`` becomes ``v * max(0.0, 1 + normal_draw(rng, 0, rel_sigma))`` —
     relative Gaussian noise clamped so a value never goes negative from noise
     alone. The draw is zero-mean before the clamp; the clamp cuts the left
     tail, so the read is biased UP once ``rel_sigma`` reaches it (T088
@@ -126,7 +127,7 @@ def add_measurement_noise(
     rng = seed.rng()
     return tuple(
         {
-            k: v * max(0.0, 1.0 + float(rng.normal(0.0, rel_sigma)))
+            k: v * max(0.0, 1.0 + normal_draw(rng, 0.0, rel_sigma))
             for k, v in compartment.items()
         }
         for compartment in obs

@@ -51,6 +51,7 @@ from typing import Mapping, Union
 
 import numpy as np
 
+from ..infra.draws import uniform_draw
 from .dist import Seed
 
 # A named intensity or persistence level, or a raw number.
@@ -164,7 +165,7 @@ class EnvironmentalPressure:
             active = self.remove_at is None or t < self.remove_at
             drive = drive_target if active else 0.0
             if rng is not None and active and drive != 0.0:
-                drive *= 1.0 + self.jitter * float(rng.uniform(-1.0, 1.0))
+                drive *= 1.0 + self.jitter * uniform_draw(rng, -1.0, 1.0)
             p = p * keep + drive * (1.0 - keep)
             out[t] = p
         return out

@@ -88,6 +88,7 @@ from typing import Any, Callable, Optional
 
 from ..bio.world import WorldImpl
 from .blocks import ReactionBlock, SinkBlock, SourceBlock
+from ..infra.draws import uniform_draw
 from .dist import Constant, Dist, Seed
 from .skeleton import (
     Port,
@@ -179,7 +180,7 @@ def world_variance_factors(seed: Seed, world_variance: float) -> dict[str, float
     if world_variance == 0.0:
         return {hole: 1.0 for hole in WORLD_VARIANCE_HOLES}
     rng = seed.child("world_variance").rng()
-    draws = rng.uniform(1.0 - world_variance, 1.0 + world_variance, size=len(WORLD_VARIANCE_HOLES))
+    draws = uniform_draw(rng, 1.0 - world_variance, 1.0 + world_variance, size=len(WORLD_VARIANCE_HOLES))
     return {hole: float(f) for hole, f in zip(WORLD_VARIANCE_HOLES, draws)}
 
 

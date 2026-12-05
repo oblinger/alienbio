@@ -37,6 +37,7 @@ from ..bio.world import Compartment, WorldImpl
 from ..bio.world_state import WorldStateImpl
 from ..infra.mk import mk
 from .arch_intervene import target_compartment
+from ..infra.draws import uniform_draw
 from .dist import Seed
 from .perturbations import perturb_rate
 from .types import (
@@ -191,7 +192,7 @@ def draft_prediction_world(
             {by_name[node_names[i + 1]]: 1.0},
             rate=0.0
             if reaction_ids[i] == inert
-            else float(seed.child(f"rate/{reaction_ids[i]}").rng().uniform(0.1, 1.0)),
+            else uniform_draw(seed.child(f"rate/{reaction_ids[i]}").rng(), 0.1, 1.0),
         )
         for i in range(n_nodes - 1)
     ]

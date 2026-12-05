@@ -26,6 +26,7 @@ from ..bio.chemistry import ChemistryImpl
 from ..bio.world import Compartment, WorldImpl
 from ..infra.mk import mk
 from .carve import CarveFail, carve, splice
+from ..infra.draws import uniform_draw
 from .dist import Seed
 from .grade import grade_answer, grade_outcome
 from .render import parse, render
@@ -89,7 +90,7 @@ def draft_world(
             f"{a}_{b}",
             {by_name[a]: 1.0},
             {by_name[b]: 1.0},
-            rate=float(seed.child(f"rate/{a}_{b}").rng().uniform(0.1, 1.0)),
+            rate=uniform_draw(seed.child(f"rate/{a}_{b}").rng(), 0.1, 1.0),
         )
         for (a, b, _tag) in motif.edges
     ]

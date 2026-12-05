@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional, cast
 from ..bio.chemistry import ChemistryImpl
 from ..bio.world import Compartment, WorldImpl
 from ..infra.mk import mk
+from ..infra.draws import uniform_draw
 from .dist import Seed
 from .types import (
     Answer,
@@ -426,7 +427,7 @@ def draft_intervention_world(
             {by_name[names[i]]: 1.0},
             {by_name[names[i + 1]]: 1.0},
             rate=float(
-                seed.child(f"rate/{names[i]}_{names[i + 1]}").rng().uniform(0.1, 1.0)
+                uniform_draw(seed.child(f"rate/{names[i]}_{names[i + 1]}").rng(), 0.1, 1.0)
             ),
         )
         for i in range(n_nodes - 1)

@@ -26,6 +26,8 @@ from typing import Any, Generic, Optional, Protocol, TypeVar, cast, runtime_chec
 
 import numpy as np
 
+from ..infra.draws import normal_draw, uniform_draw
+
 T = TypeVar("T")
 T_co = TypeVar("T_co", covariant=True)
 
@@ -83,7 +85,7 @@ class Uniform:
     hi: float
 
     def sample(self, seed: Seed) -> float:
-        return float(seed.rng().uniform(self.lo, self.hi))
+        return uniform_draw(seed.rng(), self.lo, self.hi)
 
     def support(self) -> tuple[float, float]:
         return (min(self.lo, self.hi), max(self.lo, self.hi))
@@ -97,7 +99,7 @@ class Normal:
     std: float
 
     def sample(self, seed: Seed) -> float:
-        return float(seed.rng().normal(self.mean, self.std))
+        return normal_draw(seed.rng(), self.mean, self.std)
 
     def support(self) -> tuple[float, float]:
         return (-math.inf, math.inf)

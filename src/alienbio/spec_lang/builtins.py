@@ -10,6 +10,8 @@ from typing import Any, Callable, TYPE_CHECKING
 
 import numpy as np
 
+from ..infra.draws import normal_draw, uniform_draw
+
 if TYPE_CHECKING:
     from typing import Any as Context  # the M1 eval Context is gone; ctx is duck-typed
 
@@ -21,12 +23,12 @@ if TYPE_CHECKING:
 
 def normal(mean: float, std: float, *, ctx: "Context") -> float:
     """Sample from normal distribution."""
-    return float(ctx.rng.normal(mean, std))
+    return normal_draw(ctx.rng, mean, std)
 
 
 def uniform(low: float, high: float, *, ctx: "Context") -> float:
     """Sample from uniform distribution."""
-    return float(ctx.rng.uniform(low, high))
+    return uniform_draw(ctx.rng, low, high)
 
 
 def lognormal(mean: float, sigma: float, *, ctx: "Context") -> float:

@@ -10,6 +10,7 @@ from typing import Any
 from alienbio.bio.chemistry import ChemistryImpl
 from alienbio.bio.world import Compartment, WorldImpl
 from alienbio.expr import Env, X, evaluate, fn
+from alienbio.infra.draws import uniform_draw
 from alienbio.infra.mk import mk
 from alienbio.suite.experiment import Draft
 from alienbio.suite.archetypes import MIN_PATHWAY_LENGTH, _is_molecule
@@ -91,7 +92,7 @@ def opaque_host(pathway_length: int, distractors: int, *, env: Any) -> WorldImpl
     chain, filler = names[:n], names[n:]
     molecules = {name: mk.M(name) for name in names}
     rxn_names = [f"x{i:0{len(str(n - 1))}d}" for i in rng.permutation(n - 1) + 1]
-    rates = rng.uniform(0.1, 1.0, size=n - 1)
+    rates = uniform_draw(rng, 0.1, 1.0, size=n - 1)
     reactions = [
         mk.R(rxn_names[i], {molecules[chain[i]]: 1.0}, {molecules[chain[i + 1]]: 1.0}, rate=float(rates[i]))
         for i in range(n - 1)
