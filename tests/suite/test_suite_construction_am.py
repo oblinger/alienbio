@@ -18,6 +18,8 @@ from alienbio.suite.carve import _edge_holds, CarveFail, carve, splice
 from alienbio.suite.dist import Seed
 from alienbio.suite.types import CarveResult, Motif, RoleSlot
 
+from tests.cpu import cpu_budget
+
 MOL = (_is_molecule,)
 RXN = (lambda node: not _is_molecule(node),)
 
@@ -52,7 +54,7 @@ def test_the_cap_counts_the_best_reuse_only(monkeypatch):
     monkeypatch.setattr(carve_mod, "MAX_EMBEDDINGS", 220)
     t = time.process_time()
     result = carve(host, identify_pathway(5).motif, Seed(0), allow_add=True)
-    assert time.process_time() - t < 10.0
+    assert time.process_time() - t < cpu_budget(10.0)
     assert isinstance(result, CarveResult), result
     assert result.binding == {"r0": "A000", "r1": "r1#new", "r2": "Z0", "r3": "Z1", "r4": "Z2"}
     assert result.added == ("r1#new",)
@@ -100,7 +102,7 @@ def test_the_route_search_is_fast_on_a_dense_side_cluster():
     chem = _chain_host(edges)
     t = time.process_time()  # CPU, not wall: a loaded suite must not fail a linear search
     check_pathway_key(["S", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "E"], _world(chem))
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
 
 
 def test_the_route_search_refuses_past_its_cap(monkeypatch):

@@ -32,6 +32,12 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
+def pytest_report_header(config: pytest.Config) -> str:
+    from tests.cpu import cpu_scale
+
+    return f"cpu budget scale: {cpu_scale():.2f}x the dev Mac (tests/cpu.py)"
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     if os.environ.get("ABIO_LLM_E2E"):
         return

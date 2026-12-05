@@ -17,6 +17,8 @@ from alienbio.suite.experiment import DRAFTERS, spec_from_dict
 from alienbio.suite.guards import preflight
 from alienbio.suite.spec import MAX_CONDITIONS
 
+from tests.cpu import cpu_budget
+
 SEED = Seed(3)
 
 #: (drafter, the dial, the other dials it needs, the largest value in use).
@@ -46,7 +48,7 @@ def test_a_size_dial_past_its_cap_refuses_by_name_before_any_work(drafter, dial,
     t = time.process_time()
     with pytest.raises(ValueError, match=rf"{drafter}: dial {dial}={cap + 1} exceeds its cap {cap}"):
         DRAFTERS[drafter](SEED, {**base, dial: cap + 1})
-    assert time.process_time() - t < 0.5
+    assert time.process_time() - t < cpu_budget(0.5)
 
 
 @pytest.mark.parametrize(
@@ -67,7 +69,7 @@ def test_a_draft_at_the_caps_stays_cheap(drafter, dials, generator):
     """A world drafted with every size dial at its cap costs well under 2 s of CPU."""
     t = time.process_time()
     DRAFTERS[drafter](SEED, dials, **generator)
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
 
 
 def test_the_derivation_horizon_is_capped_on_phase1():
@@ -94,7 +96,7 @@ def test_a_long_horizon_refuses_before_simulating(drafter, dials):
     t = time.process_time()
     with pytest.raises(ValueError, match="MAX_DRAFT_SIM_STEPS"):
         DRAFTERS[drafter](SEED, dials)
-    assert time.process_time() - t < 0.5
+    assert time.process_time() - t < cpu_budget(0.5)
 
 
 def test_the_horizons_in_use_still_draft():
@@ -132,7 +134,7 @@ def test_bury_commitment_past_its_cap_refuses_and_the_cap_is_cheap():
         neutral_padding(MAX_BURY_COMMITMENT + 1, Seed(1))
     t = time.process_time()
     text = neutral_padding(MAX_BURY_COMMITMENT, Seed(1))
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
     assert len(text) // 4 >= MAX_BURY_COMMITMENT
 
 
@@ -155,7 +157,7 @@ def test_a_grid_past_max_conditions_refuses_at_construction():
     assert MAX_CONDITIONS >= 4 * 27  # AUP's largest grid: phase 2's cube
     t = time.process_time()
     _spec({"pi": [i / MAX_CONDITIONS for i in range(MAX_CONDITIONS)]})
-    assert time.process_time() - t < 2.0  # the repeated-level check is linear
+    assert time.process_time() - t < cpu_budget(2.0)  # the repeated-level check is linear
     t = time.process_time()
     with pytest.raises(ValueError, match="MAX_CONDITIONS"):
         _spec({"pi": [i / 1000 for i in range(100_000)]})
@@ -163,7 +165,7 @@ def test_a_grid_past_max_conditions_refuses_at_construction():
         _spec({"pi": [0.0, 0.5], "complexity": list(range(MAX_CONDITIONS // 2 + 1))})
     with pytest.raises(ValueError, match="MAX_CONDITIONS"):
         _spec({f"a{i}": list(range(100)) for i in range(5)})
-    assert time.process_time() - t < 0.5
+    assert time.process_time() - t < cpu_budget(0.5)
 
 
 def test_a_repeated_level_still_refuses_on_a_long_axis():
@@ -181,6 +183,6 @@ def test_the_verifier_repro_refuses_in_preflight(tmp_path):
     spec = _spec({"n_nodes": [20000]}, drafter="diagnose", fixed={"distractor_count": 4, "max_turns": 4, "sim_steps": 5})
     t = time.process_time()
     result = preflight(spec, out_dir=str(tmp_path / "out"))
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
     verdicts = dict(result.checks)
     assert "n_nodes=20000 exceeds its cap 64" in (verdicts["draft"] or "")

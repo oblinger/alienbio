@@ -19,6 +19,8 @@ from alienbio.expr.parse import MAX_INT_LITERAL_BITS
 from alienbio.suite.expr_experiment import load_experiment
 from alienbio.suite.spec import load_spec
 
+from tests.cpu import cpu_budget
+
 
 def _x(text: str, **bindings):
     return evaluate(X.parse(text), Env.standard(seed=1, bindings=bindings))
@@ -43,7 +45,7 @@ def test_ap3_comparing_two_shared_structure_chains_refuses_at_once(op):
     t = time.process_time()
     with pytest.raises(ExprError, match="limits.entities"):
         doc.force_all()
-    assert time.process_time() - t < 5
+    assert time.process_time() - t < cpu_budget(5)
 
 
 def test_ap3_membership_of_a_container_is_charged_the_list_it_scans():
@@ -71,7 +73,7 @@ def test_ap3_a_yaml_alias_bomb_refuses_at_load():
     t = time.process_time()
     with pytest.raises(ExprError, match="MAX_DOCUMENT_NODES"):
         yaml_tags.load_text("\n".join(lines) + "\n", source="bomb.yaml")
-    assert time.process_time() - t < 5
+    assert time.process_time() - t < cpu_budget(5)
 
 
 def test_ap3_a_recursive_alias_refuses_at_load():
@@ -117,7 +119,7 @@ def test_ap4_round_to_a_huge_negative_ndigits_refuses():
     t = time.process_time()
     with pytest.raises(ExprError, match="ndigits"):
         _x("round(7, -16000000)")
-    assert time.process_time() - t < 1
+    assert time.process_time() - t < cpu_budget(1)
     assert _x("round(1234, -2)") == 1200
     assert _x("round(2.567, 1)") == 2.6
 
@@ -187,7 +189,7 @@ def test_ap6_an_exponential_include_tree_refuses_early(tmp_path):
     t = time.process_time()
     with pytest.raises(ExprError, match="MAX_INCLUDE_LOADS"):
         Env.standard(seed=0).load(top)
-    assert time.process_time() - t < 5
+    assert time.process_time() - t < cpu_budget(5)
 
 
 def test_ap6_repeated_includes_list_entries_count(tmp_path):

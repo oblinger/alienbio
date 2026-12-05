@@ -28,6 +28,8 @@ from alienbio.suite.drafters import DRAFTERS, check_generator_sim_cfg
 from alienbio.suite.expr_experiment import load_experiment
 from alienbio.suite.spec import ExperimentSpec, spec_from_dict
 
+from tests.cpu import cpu_budget
+
 V = importlib.import_module("alienbio.suite.verify")
 
 REPO = Path(__file__).resolve().parents[2]
@@ -111,7 +113,7 @@ def test_az1_az3_the_population_and_flow_repros_refuse_in_under_a_second(text):
     t = time.process_time()
     with pytest.raises(ExprError, match=f"MAX_EXPR_SIM_WORK={V.MAX_EXPR_SIM_WORK}"):
         _load(text)
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 def _terms(world) -> dict[str, int]:
@@ -133,7 +135,10 @@ def test_az1_a_population_law_walks_every_molecule_once_any_law_moves_content():
 
 def test_az1_the_near_miss_rate_law_world_loads():
     """A 50-molecule, 5-compartment world of 50 rate-law reactions at 1 000 steps through ``predict_q`` (1.5 s of CPU) loads."""
-    out = _load(_NEAR_MISS)
+    # The claim is the work bound, not the clock: the default 10 s wall clock
+    # holds ~6x the Mac's 1.5 s, and a loaded laptop or a CI runner under
+    # coverage spent it (row 1427), so the clock here is scaled like a budget.
+    out = _load(_NEAR_MISS, limits=Limits(seconds=cpu_budget(10.0) * 3))
     w = out["w"]
     assert 2 * V.sim_work(w, V.SimConfig(dt=0.01, steps=1000)) <= V.MAX_EXPR_SIM_WORK
     assert "q" in out
@@ -181,7 +186,7 @@ def test_az2_verify_ticks_the_evaluation_clock_between_attempts(_redraw_heads):
     t = time.process_time()
     with pytest.raises(ExprError, match="evaluation exceeded limits.seconds=1"):
         _load(text, limits=Limits(seconds=1.0))
-    assert time.process_time() - t < 5.0
+    assert time.process_time() - t < cpu_budget(5.0)
 
 
 def test_az2_pathway_puzzles_drafts_as_before_on_seeds_0_to_49():
@@ -214,7 +219,7 @@ def test_a_shared_reference_rate_law_refuses_in_under_a_second():
     t = time.process_time()
     with pytest.raises(ExprError, match=rf"reaction 'r': rate law has more than MAX_RATE_LAW_NODES={MAX_RATE_LAW_NODES}"):
         _load(_DAG)
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 def test_a_shared_tuple_rate_law_refuses_as_it_is_checked():
@@ -225,7 +230,7 @@ def test_a_shared_tuple_rate_law_refuses_as_it_is_checked():
     t = time.process_time()
     with pytest.raises(ValueError, match="MAX_RATE_LAW_NODES"):
         from_json(node)
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 def _spec(**kw) -> ExperimentSpec:

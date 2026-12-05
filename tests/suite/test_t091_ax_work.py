@@ -21,6 +21,8 @@ from alienbio.suite.dist import Seed
 from alienbio.suite.drafters import DRAFTERS, MAX_N_NODES
 from alienbio.suite.expr_experiment import load_experiment
 
+from tests.cpu import cpu_budget
+
 V = importlib.import_module("alienbio.suite.verify")
 
 _RC = """
@@ -68,7 +70,7 @@ def test_ax1_the_verifiers_repros_refuse_in_under_a_second(text):
     t = time.process_time()
     with pytest.raises(ExprError, match=f"MAX_EXPR_SIM_WORK={V.MAX_EXPR_SIM_WORK}"):
         _load(text)
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 def test_ax1_step_work_counts_fan_in_modulators_rate_law_nodes_and_compartments():
@@ -98,7 +100,7 @@ def test_ax1_predict_q_charges_both_simulations():
     t = time.process_time()
     with pytest.raises(ExprError, match="2 simulation"):
         _load(_RC.format(R=2, C=100) + _predict(steps))
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 _PERTURBED: list[object] = []
@@ -127,7 +129,7 @@ def test_ax1_verify_charges_both_simulations_before_the_first_runs():
     t = time.process_time()
     with pytest.raises(ExprError, match="verify: 2 simulation"):
         _load(text)
-    assert time.process_time() - t < 1.0 and not _PERTURBED
+    assert time.process_time() - t < cpu_budget(1.0) and not _PERTURBED
 
 
 def test_ax3_a_zero_d_numpy_size_dial_is_capped():
@@ -135,7 +137,7 @@ def test_ax3_a_zero_d_numpy_size_dial_is_capped():
     t = time.process_time()
     with pytest.raises(ValueError, match=f"exceeds its cap {MAX_N_NODES}"):
         DRAFTERS["predict"](Seed(3), {"n_nodes": np.array(20000)})
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 def test_ax6_a_mapping_sim_cfg_in_a_spec_refuses_at_construction():

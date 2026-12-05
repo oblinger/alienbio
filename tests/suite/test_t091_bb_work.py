@@ -20,6 +20,8 @@ from alienbio.expr import Env, ExprError
 from alienbio.suite.expr_experiment import load_experiment
 from alienbio.suite.spec import ExperimentSpec, spec_from_dict
 
+from tests.cpu import cpu_budget
+
 V = importlib.import_module("alienbio.suite.verify")
 
 _ZERO_VERIFY = """
@@ -124,7 +126,7 @@ def test_bb1_twenty_thousand_empty_compartments_refuse_in_under_a_second():
     start = time.process_time()
     with pytest.raises(ExprError, match=r"would cost 1600000000 units.*20000 compartments x 2"):
         _load(_ZERO_VERIFY)
-    assert time.process_time() - start < 1.0
+    assert time.process_time() - start < cpu_budget(1.0)
 
 
 def test_bb1_every_compartment_costs_a_step_whatever_the_chemistry_holds():
@@ -141,7 +143,7 @@ def test_bb2_count_flows_into_forty_destinations_refuse_in_under_a_second():
     start = time.process_time()
     with pytest.raises(ExprError, match=r"200000 count-flow destination keys \(destinations x molecules\) x 30"):
         _load(_CF_FANOUT.replace("DEST", "f'b{i}'"))
-    assert time.process_time() - start < 1.0
+    assert time.process_time() - start < cpu_budget(1.0)
 
 
 def test_bb2_destination_keys_are_charged_once_per_distinct_destination():

@@ -20,6 +20,8 @@ from alienbio.suite.spec import _validate_axes
 from alienbio.suite.verify import MAX_EXPR_SIM_WORK, SimConfig
 from alienbio.suite.skeleton import SkeletonError
 
+from tests.cpu import cpu_budget
+
 SEED = Seed(3)
 HUGE = SimConfig(dt=0.05, steps=2_000_000, sample_every=1_000_000)
 
@@ -48,7 +50,7 @@ def test_the_sim_head_refuses_steps_past_the_cap_naming_value_and_cap(tmp_path):
     t = time.process_time()
     with pytest.raises(ExprError, match=rf"steps=2000000 exceeds the cap MAX_DRAFT_SIM_STEPS={dr.MAX_DRAFT_SIM_STEPS}"):
         _load(tmp_path, "s: !sim {dt: 0.05, steps: 2000000, sample_every: 1000000}\n")
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
     assert _load(tmp_path, f"s: !sim {{steps: {dr.MAX_DRAFT_SIM_STEPS}}}\n")["s"].steps == dr.MAX_DRAFT_SIM_STEPS
 
 
@@ -58,7 +60,7 @@ def test_a_python_callers_sim_cfg_is_held_to_the_draft_horizon(drafter, dials):
     t = time.process_time()
     with pytest.raises(ValueError, match=f"MAX_DRAFT_SIM_STEPS={dr.MAX_DRAFT_SIM_STEPS}"):
         DRAFTERS[drafter](SEED, dials, sim_cfg=HUGE)
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
 
 
 def test_a_sim_cfg_that_is_not_a_simconfig_refuses_by_type():
@@ -77,7 +79,7 @@ def test_av2_the_expr_drafter_kwargs_sim_cfg_refuses_at_load():
     t = time.process_time()
     with pytest.raises(ExprError, match="MAX_DRAFT_SIM_STEPS"):
         load_experiment("<b>", text=text)
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
 
 
 def test_the_world_heads_hold_the_drafter_caps(tmp_path):
@@ -105,7 +107,7 @@ def test_predict_q_refuses_a_simulation_past_the_work_cap(tmp_path):
     t = time.process_time()
     with pytest.raises(ExprError, match=f"MAX_EXPR_SIM_WORK={MAX_EXPR_SIM_WORK}"):
         _load(tmp_path, _BIG_CHEM.format(n=3000))
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
 
 
 def test_lattice_and_poisson_counts_are_capped():
@@ -124,7 +126,7 @@ def test_cover_refuses_past_its_item_cap(tmp_path):
     t = time.process_time()
     with pytest.raises(ExprError, match=f"MAX_COVER_ITEMS={MAX_COVER_ITEMS}"):
         _load(tmp_path, text)
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
 
 
 def test_carve_refuses_a_dead_branch_search_past_its_visit_cap(tmp_path):
@@ -137,7 +139,7 @@ def test_carve_refuses_a_dead_branch_search_past_its_visit_cap(tmp_path):
     t = time.process_time()
     with pytest.raises(ExprError, match=f"MAX_CARVE_VISITS={MAX_CARVE_VISITS}"):
         _load(tmp_path, text)
-    assert time.process_time() - t < 10.0
+    assert time.process_time() - t < cpu_budget(10.0)
 
 
 @pytest.mark.parametrize("value", [np.int64(20000), np.int32(20000), np.float64(2e4), np.uint16(20000)])

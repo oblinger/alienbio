@@ -19,6 +19,8 @@ from alienbio.expr.access import MAX_CALL_DEPTH, callable_code_allowed, domain_t
 from alienbio.expr.form import FrozenKwargs
 from alienbio.suite.spec import load_spec
 
+from tests.cpu import cpu_budget
+
 
 def _x(text: str, **bindings):
     return evaluate(X.parse(text), Env.standard(seed=1, bindings=bindings))
@@ -44,7 +46,7 @@ def test_at2_the_verifiers_hash_chain_refuses_well_under_a_second(tmp_path):
     t = time.process_time()
     with pytest.raises(ExprError, match="limits.entities"):
         Env.standard(seed=0).load(str(path)).force_all()
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 @pytest.mark.parametrize(
@@ -68,7 +70,7 @@ def test_at2_every_hashing_route_charges_a_deep_key(text):
     t = time.process_time()
     with pytest.raises(ExprError, match="limits.entities"):
         _x(text, p=p, m={}, s=frozenset(), fk=FrozenKwargs({"a": 1}))
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 def test_at2_equal_sets_of_deep_tuples_are_charged_by_the_comparison():
@@ -192,7 +194,7 @@ def test_at4_element_bound_stops_on_a_self_similar_sequence():
     """A sequence whose items are fresh copies of itself is bounded by entries walked, not by identity."""
     t = time.process_time()
     assert heads.element_bound(_SelfSimilar(), 10_000) == 10_001
-    assert time.process_time() - t < 2.0
+    assert time.process_time() - t < cpu_budget(2.0)
 
 
 def test_at4_a_userstring_is_text():
@@ -200,7 +202,7 @@ def test_at4_a_userstring_is_text():
     t = time.process_time()
     assert heads.element_bound(collections.UserString("ab"), 10**6) == 1
     assert _x("u == u", u=collections.UserString("ab")) is True
-    assert time.process_time() - t < 1.0
+    assert time.process_time() - t < cpu_budget(1.0)
 
 
 # ---- AT5: a long int key is an ExprError naming the file ----

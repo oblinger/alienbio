@@ -19,6 +19,8 @@ from alienbio.expr.form import Call
 from alienbio.suite.expr_experiment import load_experiment
 from alienbio.suite.yaml_keys import refuse_duplicate_keys
 
+from tests.cpu import cpu_budget
+
 
 def _bomb(n: int, call: bool) -> str:
     defs = ["a0: &a0 [1,1,1,1,1,1,1,1,1,1]"] + [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 10)}]" for i in range(1, n + 1)]
@@ -48,7 +50,7 @@ def test_ar1_an_alias_bomb_inside_an_experiment_call_refuses_fast(tmp_path):
     t = time.process_time()
     with pytest.raises(ExprError, match="MAX_DOCUMENT_NODES"):
         load_experiment(path, trusted=False)
-    assert time.process_time() - t < 5
+    assert time.process_time() - t < cpu_budget(5)
 
 
 def test_ar1_a_bomb_under_a_tagged_mapping_refuses_at_load():
@@ -70,7 +72,7 @@ def test_ar2_a_doubling_merge_chain_refuses_before_construction():
     t = time.process_time()
     with pytest.raises(ExprError, match="merge keys"):
         yaml_tags.load_text(_merge(26))
-    assert time.process_time() - t < 5
+    assert time.process_time() - t < cpu_budget(5)
 
 
 def test_ar2_ordinary_merge_keys_still_load():
@@ -155,7 +157,7 @@ def test_ar5_a_sexagesimal_int_refuses_before_conversion():
     t = time.process_time()
     with pytest.raises(ExprError, match="base-60"):
         yaml_tags.load_text("a: 1" + ":59" * 116_000 + "\n")
-    assert time.process_time() - t < 2
+    assert time.process_time() - t < cpu_budget(2)
 
 
 # ---- AR6: long int keys are compared by value ----

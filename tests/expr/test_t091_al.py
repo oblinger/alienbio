@@ -16,6 +16,8 @@ from alienbio.expr import Env, ExprError, X, evaluate
 from alienbio.expr.env import Limits
 from alienbio.suite.spec import REPO_ROOT, load_spec
 
+from tests.cpu import cpu_budget
+
 ECOSYSTEM = REPO_ROOT / "catalog" / "examples" / "ecosystem" / "ecosystem.yaml"
 
 
@@ -38,7 +40,7 @@ def test_al4_to_bytes_is_charged_by_its_length():
     t = time.process_time()
     with pytest.raises(ExprError, match="limits.entities"):
         _x("len((1).to_bytes(300000000, 'big'))")
-    assert time.process_time() - t < 2
+    assert time.process_time() - t < cpu_budget(2)
 
 
 @pytest.mark.parametrize("text", ["len(str(c))", 'len(f"{c}")', "len('%s' % (c,))", "len(f'{c!r}')"])
@@ -46,7 +48,7 @@ def test_al5_rendering_a_shared_nested_list_is_charged_before_it_is_built(text):
     t = time.process_time()
     with pytest.raises(ExprError, match="limits.entities"):
         _doc(f"a: !x '[0] * 1000'\nb: !x '[a] * 1000'\nc: !x '[b] * 100'\ns: !x {text!r}\n").lookup("s")
-    assert time.process_time() - t < 2
+    assert time.process_time() - t < cpu_budget(2)
 
 
 def test_al5_small_renderings_are_unchanged():
@@ -63,7 +65,7 @@ def test_al6_big_int_work_refuses_quickly(text, match):
     t = time.process_time()
     with pytest.raises(ExprError, match=match):
         _x(text)
-    assert time.process_time() - t < 2
+    assert time.process_time() - t < cpu_budget(2)
 
 
 def test_al6_a_squaring_chain_refuses_at_the_result_bit_cap():
@@ -72,7 +74,7 @@ def test_al6_a_squaring_chain_refuses_at_the_result_bit_cap():
     assert env.lookup("y") > 0
     with pytest.raises(ExprError, match="mul: result of"):
         env.lookup("z")
-    assert time.process_time() - t < 5
+    assert time.process_time() - t < cpu_budget(5)
 
 
 def test_al6_modest_int_arithmetic_still_works():
