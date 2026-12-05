@@ -6,7 +6,7 @@ name: ci
 
 on:
   push:
-    branches: [main, ci-green]  # TEMP row 1427
+    branches: [main]
   pull_request:
 
 jobs:
