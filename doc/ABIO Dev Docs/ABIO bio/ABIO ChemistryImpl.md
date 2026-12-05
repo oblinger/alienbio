@@ -1,7 +1,7 @@
 ---
 description: "`ChemistryImpl`: the container of atoms, molecules and reactions every world is built on, with its one-namespace id rule and bipartite graph queries. Source: `src/alienbio/bio/chemistry.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO ChemistryImpl](ha://pop/ABIO~ChemistryImpl) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO bio](ABIO%20bio.md) → [ABIO ChemistryImpl](ABIO%20ChemistryImpl.md) 
 # ABIO ChemistryImpl
 The chemistry of a world: three dicts of atoms, molecules and reactions, one id namespace across the last two, and the reaction network as a bipartite graph.
 

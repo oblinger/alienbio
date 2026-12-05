@@ -7,7 +7,7 @@ The design brief for ABIO Phase 2: the scenario runner, agent interface, trial r
 
 Phase 1 (PR #155, waves 1–5) built **15 pure capability primitives** — the task-family archetypes wired through `build_suite`, the substrate dials (observability, noise), and the measurement + analysis layer (deliberation-trace, surfacing, conflict, blind-spot, failure-mode, info-seeking, calibration, divergence, summary-stats, effect-size, reliability-grid). Every one is a pure function or frozen record over plain inputs, unit-tested to ground truth.
 
-**Related**: [[ABIO]] · [[Roadmap]] · [[ABIO Experiment Catalog]] · [[ABIO Capability Dimensions]] · [F011](../Track/Features/110%20-%20Experiment-coverage%20buildout%20%28M36%29.md) 
+**Related**: [[ABIO]] · [[Roadmap]] · [[ABIO Experiment Catalog]] · [[ABIO Capability Dimensions]] · [F011](ha://Features~archive~0000-0999#ARCHIVED~110~-~Experiment-coverage~buildout~%28M36%29) 
 
 They are **not yet alive**: nothing runs an agent against a world, captures its trace, and feeds the scorers. Phase 2 builds that spine. It is deliberately *not* in PR #155 because it turns on a few **load-bearing decisions** — how a generated world binds to the simulator, and the shape of the agent loop — whose wrong answer would become the substrate every Series-B/C experiment and all M34 trials run on. This brief lays out the architecture and surfaces those decisions with recommendations, so Phase 2 starts from a ratified foundation rather than an unsupervised guess.
 

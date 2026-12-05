@@ -196,7 +196,7 @@ Closed: the core loop; M-SimLoop.11's documentation sync deferred past M-Exec.
 
 ## Log
 
-- 2026-11-13 — the roadmap became a folder; Status, Milestones and [ABIO Shipped](ABIO%20Shipped.md) written from its heart table and the Shipped page's Status lines (Tink, [Tink1816](ha://Tink1816))
+- 2026-11-13 — the roadmap became a folder; Status, Milestones and [ABIO Shipped](ABIO%20Shipped.md) written from its heart table and the Shipped page's Status lines (Tink, Tink1816)
 - 2026-10-27 — .3's gap analysis and .4's red-team landed (T073, T074)
 - 2026-10-08 — M-Harden Q2 resolved (A): all seven legs
 - 2026-10-07 — M-Bench.1's loop defined

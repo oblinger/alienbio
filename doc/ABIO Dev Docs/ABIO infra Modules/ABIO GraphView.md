@@ -1,7 +1,7 @@
 ---
 description: "`graph_ops`: the domain-free bipartite graph algorithms behind `ChemistryImpl`'s four graph queries — `GraphView` (ordered species and reaction ids, incidence, a comparison key per species) and `neighbors`, `paths`, `subgraph_selection`, `edge_set`, `match`. Source: `src/alienbio/infra/graph_ops.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO infra Modules](ABIO%20infra%20Modules.md) → [ABIO GraphView](ha://pop/ABIO~GraphView) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO infra Modules](ABIO%20infra%20Modules.md) → [ABIO GraphView](ABIO%20GraphView.md) 
 # ABIO GraphView
 The page for the reaction-network graph as the algorithms see it: the id-only view a chemistry is adapted into, and the adjacency, path, induced-subgraph and pattern-embedding queries that run on it.
 
