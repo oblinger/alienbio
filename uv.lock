@@ -55,7 +55,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", marker = "extra == 'llm'", specifier = ">=0.40" },
-    { name = "dvc-dat", git = "https://github.com/oblinger/dvc-dat.git?rev=c3dce2d5d717db6a09134133204fe36cda39a692" },
+    { name = "dvc-dat", git = "https://github.com/oblinger/dvc-dat.git?rev=b786a8b828bec6ed01216f001667f4999c637cf3" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4" },
     { name = "matplotlib", specifier = ">=3.8" },
     { name = "numpy", specifier = ">=1.26" },
@@ -656,7 +656,7 @@ wheels = [
 [[package]]
 name = "dvc-dat"
 version = "2.40.1"
-source = { git = "https://github.com/oblinger/dvc-dat.git?rev=c3dce2d5d717db6a09134133204fe36cda39a692#c3dce2d5d717db6a09134133204fe36cda39a692" }
+source = { git = "https://github.com/oblinger/dvc-dat.git?rev=b786a8b828bec6ed01216f001667f4999c637cf3#b786a8b828bec6ed01216f001667f4999c637cf3" }
 dependencies = [
     { name = "pandas" },
     { name = "pyyaml" },

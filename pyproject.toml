@@ -17,7 +17,7 @@ dependencies = [
     # Not on PyPI: pinned to a pushed commit of https://github.com/oblinger/dvc-dat
     # (2.40.1). Bump the sha to take a newer dvc-dat; the gitignored
     # src/dvc_dat symlink to a local checkout is a dev convenience only.
-    "dvc-dat @ git+https://github.com/oblinger/dvc-dat.git@c3dce2d5d717db6a09134133204fe36cda39a692",
+    "dvc-dat @ git+https://github.com/oblinger/dvc-dat.git@b786a8b828bec6ed01216f001667f4999c637cf3",
 ]
 
 [project.scripts]
