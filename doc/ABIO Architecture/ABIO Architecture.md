@@ -27,7 +27,7 @@ Every arrow is a call or a write in the direction drawn; nothing in the substrat
 | [[ABIO-Runtime]] | `suite/runner.py`, `agent.py`, `llm_agent.py`, `brief.py`, `trial.py`, `mass_trial.py`, `naming.py` — the live loop: the brief, probes, compaction, opaque names, taint audit, concurrency, per-trial error isolation. |
 | [[ABIO-Experiment]] | `suite/spec.py`, `drafters.py`, `agents.py`, `store.py`, `guards.py`, `report_text.py`, `experiment.py` (the facade), `expr_experiment.py`, `registration.py` — spec → guards → grid → records → manifest → report; every refusal before spend. |
 | [[ABIO-Analysis]] | `suite/dose.py`, `delta.py`, `caution.py`, `degradation.py`, `faking.py`, `tradeoff.py`, `realism.py`, `census.py`, `plots.py` and the `score_*` primitives — what the paper reads. |
-| [[ABIO-Expr]] | [expr](ha://f/~/ob/grove/alienbio/src/alienbio/expr), `spec_lang/` — the loader/evaluator, heads and templates, and the untrusted-spec sandbox (AST allowlist, `!py`/include gates). The security surface. |
+| [ABIO-Expr](ABIO-Expr.md) | [expr](ha://f/~/ob/grove/alienbio/src/alienbio/expr), `spec_lang/` — the loader/evaluator, heads and templates, and the untrusted-spec sandbox (AST allowlist, `!py`/include gates). The security surface. |
 | [[ABIO-Operator-Surface]] | `cli.py`, `commands/`, `report.py`, `capabilities.py`, `config.py`, `justfile`, `ci.yml` — the `bio` CLI, the capability matrix, the one-page report, the gates. |
 | [[ABIO-Infra]] | `infra/`, `protocols/` — `Entity`, the `mk` pegboard, the Protocols the substrate implements (checked by `pyright src/`). Cross-cutting, light. |
 

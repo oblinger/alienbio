@@ -1,4 +1,4 @@
-:>> [ABIO](../ABIO.md) → [ABIO Guides](ABIO%20Guides.md) → [ABIO Expr Spec](ha://pop/ABIO~Expr~Spec) 
+:>> [ABIO](../ABIO.md) → [ABIO Guides](ABIO%20Guides.md) → [ABIO Expr Spec](ABIO%20Expr%20Spec.md) 
 # ABIO Expr Spec
 The specification of **Expr**, the language every alienbio spec file is written in — by example: each section opens with the smallest file that shows the feature, then states the rules.
 
@@ -31,7 +31,7 @@ The specification of **Expr**, the language every alienbio spec file is written 
 | **[[#Head catalog]]** |  |
 | **[[#What replaced the old tags]]** |  |
 
-> **Status.** Documents Expr **as shipped** in `alienbio.expr` (roadmap M47.1–M47.7, 2026-08-30; designed in [[ABIO Expr]], ratified 2026-08-29). Every YAML example on this page is loaded — and, unless its first line says `# fragment`, evaluated — by `tests/expr/test_spec_examples.py`, and the [[#Head catalog]] is checked against the registry; a drift between this page and the code fails CI.
+> **Status.** Documents Expr **as shipped** in `alienbio.expr` (roadmap M47.1–M47.7, 2026-08-30; designed in [ABIO Expr](../ABIO%20Architecture/ABIO-Expr.md), ratified 2026-08-29). Every YAML example on this page is loaded — and, unless its first line says `# fragment`, evaluated — by `tests/expr/test_spec_examples.py`, and the [[#Head catalog]] is checked against the registry; a drift between this page and the code fails CI.
 
 
 ## A whole file, first
