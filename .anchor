@@ -10,3 +10,8 @@ shelves:
   - doc/Track/Backlog/Backlog.md
   - doc/Track/Features/Features.md
 namespace: true
+hooks:
+  ABIO Completed Roadmap:
+    target: ABIO Shipped
+    action: alias
+    flags: U
