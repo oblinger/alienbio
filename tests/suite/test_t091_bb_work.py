@@ -121,12 +121,17 @@ def _terms(world) -> dict[str, int]:
     return {what: count * weight for what, count, weight in V.work_terms(world)}
 
 
-def test_bb1_twenty_thousand_empty_compartments_refuse_in_under_a_second():
-    """BB's ``zero_verify`` (20 000 empty compartments x 20 000 steps, 27.8 s of CPU before) refuses on work in under 1 s of CPU."""
+def test_bb1_twenty_thousand_empty_compartments_refuse_in_under_two_seconds():
+    """BB's ``zero_verify`` (20 000 empty compartments x 20 000 steps, 27.8 s of CPU before) refuses on work in under 2 s of CPU.
+
+    Building the 20 000 compartments before the refusal costs ~0.85 s on the
+    Mac and is allocation-bound, which the CPU calibration under-reads on a
+    CI runner (2.0 s there at a 1.5x scale; row 1427) — so 2 s, still a
+    tenth of the cost the cap removed."""
     start = time.process_time()
     with pytest.raises(ExprError, match=r"would cost 1600000000 units.*20000 compartments x 2"):
         _load(_ZERO_VERIFY)
-    assert time.process_time() - start < cpu_budget(1.0)
+    assert time.process_time() - start < cpu_budget(2.0)
 
 
 def test_bb1_every_compartment_costs_a_step_whatever_the_chemistry_holds():
