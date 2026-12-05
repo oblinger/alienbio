@@ -11,7 +11,7 @@ exclude_docs: |
   *Notebooks/
   .obsidian/
   website/
-  ABIO Design/
+  Design/
   ABIO Idea/
   ABIO Dev Docs/
   ABIO.md

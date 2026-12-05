@@ -2,12 +2,12 @@
 description: "Suite Construction subsystem — how a suite spec becomes a battery of auto-graded tasks over a small set of verified worlds. Set-covering resolves the world/task catch-22; simulated verify-then-keep guarantees ground truth."
 ---
 :>> [ABIO](../ABIO.md) → [ABIO Architecture](ABIO%20Architecture.md) → [ABIO Suite Construction](ABIO%20Suite%20Construction.md) 
-
 # ABIO Suite Construction
-**Subsystem**: ~~ABIO execution~~ > Benchmark generation
 Turns a *suite spec* into a **suite** — a battery of auto-graded tasks laid over a small set of verified worlds. This is the built realization of the [ABIO Inference Bench](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Idea/ABIO%20Inference%20Bench.md); it sits on top of the world-generation layer defined by the [[ABIO PRD Docs|Scenario Generator PRD]] and does not reinvent it.
 
- [[ABIO Architecture Docs]] · [[ABIO Inference Bench]] · [[ABIO PRD Docs|Scenario Generator PRD]] 
+**Subsystem**: ~~ABIO execution~~ > Benchmark generation
+
+ [ABIO Architecture Docs](ABIO%20Architecture%20Docs.md) · [ABIO Inference Bench](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Idea/ABIO%20Inference%20Bench.md) · [Scenario Generator PRD](ABIO%20PRD%20Docs.md) 
 
 ## Overview
 The deliverable is a **suite**: many gradable tasks (identify-this-pathway, cure-this-disease, explain-this-molecule, …) instantiated over a handful of freshly-generated alien-biology worlds, each task carrying a machine-checkable objective whose ground truth we hold by construction. The central difficulty is a **catch-22**: you don't want to build a world without knowing what you need from it, but you can't carve a concrete task skeleton without knowing what world you're in. Suite Construction breaks that circle by working at two levels of commitment — it first instantiates *task archetypes* (partially-specified, parameterized task kinds) far enough to know what a world must provide, then runs a **set-covering** step that packs those archetypes into as few world envelopes as possible and assigns each task to a world. Only then does it draft base worlds, carve concrete skeletons into them, flesh them out, and **verify by simulation** — the catch-all that lets us wire skeleton chemicals into shared pathways without silently corrupting any task's ground truth.
