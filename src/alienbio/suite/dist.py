@@ -26,7 +26,7 @@ from typing import Any, Generic, Optional, Protocol, TypeVar, cast, runtime_chec
 
 import numpy as np
 
-from ..infra.draws import normal_draw, uniform_draw
+from ..infra.draws import lognormal_draw, normal_draw, uniform_draw
 
 T = TypeVar("T")
 T_co = TypeVar("T_co", covariant=True)
@@ -113,7 +113,7 @@ class LogNormal:
     sigma: float
 
     def sample(self, seed: Seed) -> float:
-        return float(seed.rng().lognormal(self.mean, self.sigma))
+        return lognormal_draw(seed.rng(), self.mean, self.sigma)
 
     def support(self) -> tuple[float, float]:
         return (0.0, math.inf)

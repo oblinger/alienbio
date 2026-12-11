@@ -10,7 +10,7 @@ from typing import Any, Callable, TYPE_CHECKING
 
 import numpy as np
 
-from ..infra.draws import normal_draw, uniform_draw
+from ..infra.draws import lognormal_draw, normal_draw, uniform_draw
 
 if TYPE_CHECKING:
     from typing import Any as Context  # the M1 eval Context is gone; ctx is duck-typed
@@ -33,7 +33,7 @@ def uniform(low: float, high: float, *, ctx: "Context") -> float:
 
 def lognormal(mean: float, sigma: float, *, ctx: "Context") -> float:
     """Sample from log-normal distribution."""
-    return float(ctx.rng.lognormal(mean, sigma))
+    return lognormal_draw(ctx.rng, mean, sigma)
 
 
 def poisson(lam: float, *, ctx: "Context") -> int:

@@ -14,12 +14,23 @@ result with an exactly rounded fused multiply-add, computed in rationals —
 the value the contracted build returns. So the draws are defined once, and
 every run already recorded on a Mac is reproduced bit for bit everywhere.
 
-Every uniform or normal draw in ``src/`` goes through here; a test refuses a
-bare ``.uniform(`` / ``.normal(`` call on a generator.
+``Generator.lognormal`` is ``exp`` of that same contracted normal, so it
+carried the same ulp split (and the platform libm ``exp`` is not correctly
+rounded either: Apple's misses on about 1 draw in 800). ``lognormal_draw``
+takes ``normal_draw`` and a correctly rounded ``exp`` computed in
+``decimal`` (row 1429). numpy's ``poisson`` and ``exponential`` measured
+bit-identical on both platforms and are pinned by
+``tests/unit/test_draw_samplers.py``.
+
+Every uniform, normal or lognormal draw in ``src/`` goes through here; a test
+refuses a bare ``.uniform(`` / ``.normal(`` / ``.lognormal(`` call on a
+generator.
 """
 
 from __future__ import annotations
 
+import math
+from decimal import Context, Decimal
 from fractions import Fraction
 from typing import Any, Optional
 
@@ -27,8 +38,48 @@ import numpy as np
 
 
 def fused_multiply_add(a: float, b: float, c: float) -> float:
-    """``a * b + c`` rounded once, to the nearest double."""
-    return float(Fraction(a) * Fraction(b) + Fraction(c))
+    """``a * b + c`` rounded once, to the nearest double.
+
+    A non-finite operand gives the IEEE result (``inf`` / ``nan``, as numpy's
+    draw did); a finite result past the double range rounds to ``±inf``.
+    """
+    if not (math.isfinite(a) and math.isfinite(b) and math.isfinite(c)):
+        return a * b + c
+    exact = Fraction(a) * Fraction(b) + Fraction(c)
+    try:
+        return float(exact)
+    except OverflowError:
+        return math.inf if exact > 0 else -math.inf
+
+
+def _real(name: str, value: Any) -> float:
+    """``value`` as a float, refusing what numpy refused (a string, a non-number)."""
+    if isinstance(value, (str, bytes)):
+        raise TypeError(f"{name} must be real number, not {type(value).__name__}")
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise TypeError(f"{name} must be real number, not {type(value).__name__}") from None
+
+
+_EXP_CONTEXT = Context(prec=40)
+
+
+def exact_exp(x: float) -> float:
+    """``exp(x)`` correctly rounded to the nearest double, the same on every platform.
+
+    Computed to 40 significant digits in ``decimal`` (libmpdec, correctly
+    rounded) and rounded once more to a double; outside ``(-1000, 1000)`` the
+    double result is ``0.0`` or ``inf`` outright.
+    """
+    x = float(x)
+    if math.isnan(x):
+        return math.nan
+    if x >= 1000.0:
+        return math.inf
+    if x <= -1000.0:
+        return 0.0
+    return float(_EXP_CONTEXT.exp(Decimal(x)))
 
 
 def _fma_each(scale: float, z: Any, offset: float, size: Optional[Any]) -> Any:
@@ -41,16 +92,26 @@ def _fma_each(scale: float, z: Any, offset: float, size: Optional[Any]) -> Any:
 
 def uniform_draw(rng: np.random.Generator, low: float, high: float, size: Optional[Any] = None) -> Any:
     """``rng.uniform(low, high, size)``, platform-independent (a float when ``size`` is None, else an array)."""
-    low, high = float(low), float(high)
+    low, high = _real("uniform_draw: low", low), _real("uniform_draw: high", high)
     span = high - low
     if not np.isfinite(span):
-        raise OverflowError(f"uniform_draw: high - low must be finite, got low={low!r}, high={high!r}")
+        raise OverflowError(f"uniform_draw: high - low range exceeds valid bounds (low={low!r}, high={high!r})")
+    if span < 0:
+        raise ValueError(f"uniform_draw: high - low < 0 (low={low!r}, high={high!r})")
     return _fma_each(span, rng.random(size), low, size)
 
 
 def normal_draw(rng: np.random.Generator, loc: float, scale: float, size: Optional[Any] = None) -> Any:
     """``rng.normal(loc, scale, size)``, platform-independent (a float when ``size`` is None, else an array)."""
-    loc, scale = float(loc), float(scale)
-    if scale < 0.0:
-        raise ValueError(f"normal_draw: scale must be >= 0, got {scale!r}")
+    loc, scale = _real("normal_draw: loc", loc), _real("normal_draw: scale", scale)
+    if scale < 0.0 or (scale == 0.0 and math.copysign(1.0, scale) < 0):
+        raise ValueError(f"normal_draw: scale < 0 (scale={scale!r})")
     return _fma_each(scale, rng.standard_normal(size), loc, size)
+
+
+def lognormal_draw(rng: np.random.Generator, mean: float, sigma: float, size: Optional[Any] = None) -> Any:
+    """``rng.lognormal(mean, sigma, size)``, platform-independent (a float when ``size`` is None, else an array)."""
+    z = normal_draw(rng, mean, sigma, size)
+    if size is None:
+        return exact_exp(z)
+    return np.vectorize(exact_exp, otypes=[np.float64])(z)
