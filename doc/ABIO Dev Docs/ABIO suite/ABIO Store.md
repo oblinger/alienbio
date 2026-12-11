@@ -28,6 +28,8 @@ Module-level functions only. The codecs are pure; `run_experiment` decides when 
 | [_encode_nonfinite](#^encode-nonfinite) | Floats spelled, colliding strings escaped |
 | [_decode_nonfinite](#^decode-nonfinite) | Its inverse, over a whole tree |
 | [read_manifest](#^read-manifest) | `manifest.json` parsed and decoded once |
+| [manifest_ceiling_history](#^manifest-ceiling-history) | The manifest's ceiling history, validated |
+| [resume_ceiling](#^resume-ceiling) | The ceiling a resume runs under, or a refusal |
 | [read_records](#^read-records) | Every `records.jsonl` line, parsed and rebuilt |
 | [StoreError](#^storeerror) | A store line that does not parse |
 | [records_spend_usd](#^records-spend-usd) | What one record file's lines spent |
@@ -79,6 +81,12 @@ Module-level functions only. The codecs are pure; `run_experiment` decides when 
 
 **read_manifest**`(path: Path) -> dict[str, Any]`
     `manifest.json` parsed and decoded once through `_decode_nonfinite`, over the whole manifest: a spec carrying `inf` round-trips equal, and a string dial `"inf"` stays a string (T091 B7). The one reader every resume, drift check, `aggregate`, `bio suite resume|report` and `bio report` goes through. Raises what the read or `json.loads` raises. ^read-manifest
+
+**manifest_ceiling_history**`(manifest: Mapping[str, Any]) -> list[Optional[float]]`
+    The manifest's `cost_ceiling_history`, validated: a list whose entries are each `null` or a positive finite number. An absent key or an empty list is no history and reads as `[spec.cost_ceiling_usd]`. Anything else (`{"a": 1}`, `7.0`, `"abc"`, `[5, "x"]`, `[true]`, `[0]`, `[inf]`) raises `ValueError` starting `manifest.json: cost_ceiling_history …`, so a hand-edited or torn history refuses with a message and no traceback (row 1430 verifier L1). `run_experiment` reads the prior history through it on a resume. ^manifest-ceiling-history
+
+**resume_ceiling**`(manifest, spec, flag: Optional[float] = None) -> tuple[Optional[float], Optional[float]]`
+    `(the ceiling a resume runs under, the directory's last ceiling)`. `bio suite resume` and `bio suite run --dry` over a directory holding records both use it, so they give one verdict. With `flag` (`--cost-ceiling`) the flag wins; the resume guard still refuses one below the spend. Without it the directory's last ceiling (`manifest_ceiling_history(manifest)[-1]`) and `spec.cost_ceiling_usd` must be equal, else `ValueError` naming both and telling the operator to pass `--cost-ceiling USD` (row 1430 verifier M2: carrying either value silently is a spend decision nobody made). ^resume-ceiling
 
 **read_records**`(path: Path) -> Iterator[tuple[str, dict[str, Any], TrialRecord]]`
     Every non-blank `records.jsonl` line as `(line, decoded dict, record)`; the line is kept verbatim so a resume can rewrite the store from it. The one reader the resume and `aggregate` share. A line that is not JSON raises [StoreError](#^storeerror) naming the file and its 1-based line number, and calls it a crash artifact (an append torn by a crash or a full disk) when it is the last line with no trailing newline; nothing is dropped silently (T091 B4). ^read-records
@@ -191,7 +199,7 @@ The run's own proof, written by `_build_manifest` before any trial and updated i
 | `directive_sha256` | sha256 of `DEFAULT_DIRECTIVE`, the system-prompt preamble — not the directive in force, equal today because `agents.py` passes no other | start |
 | `design` | the power design, stated before the spend (M46.9), or null | start |
 | `cost_estimate`, `cost_ceiling_usd` | the dry-run projection, pinned so actual spend can be compared (M45.5) | start |
-| `cost_ceiling_history` | every ceiling the run has run under, in order; a resume that changes the ceiling appends the new one (T091 B3) | start, resume |
+| `cost_ceiling_history` | every ceiling the run has run under, in order; a resume that changes the ceiling appends the new one (T091 B3); read through [manifest_ceiling_history](#^manifest-ceiling-history), which refuses a malformed one | start, resume |
 | `world_scheme` | the seed scheme the worlds were drawn under ([world_scheme](#^world-scheme)); a resume refuses another, and a store that has none gains it once its re-draft check passes (`1e08068`, `0ae30d6`) | start, resume |
 | `world_fingerprints` | `{label: guards.world_fingerprint}` of each condition's first-trial world (chemistry with each reaction's rate, law and scope; compartments; flows; population laws), sorted by label, from the preflight `draft` check; `_build_manifest(..., world_fingerprints=)` writes it only when given. A resume refuses a condition whose world now fingerprints otherwise; a manifest without it (every store before T091 BF) gains it with a note. Record lines are untouched ([ABIO Guards](ABIO%20Guards.md) § Resume and the seed scheme; T091 BD1) | start, resume |
 | `draft_fingerprints` | `{label: {index: guards.draft_fingerprint}}` at each condition's first and last planned trial; world, chemistry order and task (row 1430; below the table) | start, resume |
@@ -252,3 +260,4 @@ When anything was retried, the error lines are appended to `records.retried.json
 - 2026-10-29 — refreshed for `7fcdf33` (T091 Y2, Y3): `spec_path`/`helper_modules` are absent for a replaced spec as for a Python-built one; a read runs the recorded helpers directly in recorded validation (the yaml need not exist; a missing or out-of-catalog helper refuses); `aggregate` takes `spec=`. Figure still true.
 - 2026-11-06 — T091 BF (BD1): `world_fingerprints` on the manifest (`_build_manifest` takes it from `run_experiment`, which reads `Preflight.world_fingerprints`); the resume paragraph names the fingerprint refusal. Figure still true.
 - 2026-12-11 — refreshed for `d2da4ae` and `f1c42b1` (row 1430 B1–B5, C1): `draft_fingerprints` on the manifest (`_build_manifest` takes it from `run_experiment`, which reads `Preflight.draft_fingerprints`); the resume paragraph names the draft-fingerprint and missing-helper refusals, the highest-record re-draft, the UNVERIFIED stamping notes, and the flagless resume carrying `cost_ceiling_history[-1]`. Figure still true.
+- 2026-12-11 — row 1430 verifier round (M1, M2, L1): new `manifest_ceiling_history` (a malformed history refuses naming `manifest.json`) and `resume_ceiling` (a flagless resume refuses when the experiment file's ceiling differs from the run's last one; shared with `run --dry`). Figure still true.

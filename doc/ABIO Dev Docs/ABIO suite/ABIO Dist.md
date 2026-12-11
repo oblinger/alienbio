@@ -48,13 +48,13 @@ A `runtime_checkable` protocol, `sample(seed) -> T`, and five frozen implementat
     Ignores the seed. Generators read `Constant` holes back as plain numbers (W2's lag bound, pressure's `world_variance` leave explicit `Dist`s alone). ^constant
 
 **Uniform**`(lo: float, hi: float)`
-    `infra.draws.uniform_draw(rng, lo, hi)`, numpy's `rng.uniform` computed the same on every platform; `lo > hi` raises `ValueError`, a non-finite span `OverflowError`, a string or non-number `TypeError`, as numpy did (row 1429). ^uniform
+    `infra.draws.uniform_draw(rng, lo, hi)`, numpy's `rng.uniform` computed the same on every platform; `lo > hi` raises `ValueError`, as does a span of `-0.0` (`uniform(0, -0.0)`: numpy reads the sign bit, row 1430 verifier L6), a non-finite span `OverflowError`, a string or non-number `TypeError`, as numpy did (row 1429); a `bytearray` or an array with a dimension raises `TypeError` where numpy would broadcast it. Bit-for-bit equal to the Mac's `rng.uniform`. ^uniform
 
 **Normal**`(mean: float, std: float)`
-    `infra.draws.normal_draw(rng, mean, std)`, platform-independent; a negative `std` (`-0.0` included) raises `ValueError`, a string or non-number `TypeError`, as numpy did (row 1429). ^normal
+    `infra.draws.normal_draw(rng, mean, std)`, platform-independent; a negative `std` (`-0.0` included) raises `ValueError`, a string or non-number `TypeError`, as numpy did (row 1429); a `bytearray` or an array with a dimension `TypeError`. Bit-for-bit equal to the Mac's `rng.normal`. ^normal
 
 **LogNormal**`(mean: float, sigma: float)`
-    `infra.draws.lognormal_draw(rng, mean, sigma)`: `normal_draw` then `exact_exp`, a correctly rounded `exp` computed in `decimal`, so the draw is bit-identical on every platform (row 1429: numpy's `lognormal` carried the contracted-normal ulp split, and Apple's libm `exp` misses about 1 draw in 800). ^lognormal
+    `infra.draws.lognormal_draw(rng, mean, sigma)`: `normal_draw` then `exact_exp`, a correctly rounded `exp` computed in `decimal`, so the draw is bit-identical on every platform (row 1429: numpy's `lognormal` carried the contracted-normal ulp split, and Apple's libm `exp` is not correctly rounded). Platform-exact is not Mac-equal: it differs from the Mac's own `rng.lognormal` by 1 ulp on about 0.15 % of draws, where Apple's `exp` rounds wrong (row 1430 verifier L7). ^lognormal
 
 **Choice**`(options: tuple[T, ...], weights: Optional[tuple[float, ...]] = None)`
     Draws an index, so options of any type come back as given; weights are normalized by their sum. ^choice
@@ -91,3 +91,4 @@ Reproducibility rests on every caller spelling its child labels the same way acr
 - 2026-10-29 — refreshed against `aa0e59a`: `support()` on all five distributions and `support_of`, which the rate grammar reads to refuse a constant that can go negative.
 - 2026-10-29 — T093: `ParamSchema` (and its private `_sample_tree`/`_key_segment`) retired — no caller in `src/`, `catalog/`, `demos/` or AUP; § Path seeds and its figure nodes went with it.
 - 2026-12-11 — refreshed for `c9ab6f0` (row 1429): `LogNormal` draws through `infra.draws.lognormal_draw` (platform-exact); `Uniform` and `Normal` blocks name `uniform_draw`/`normal_draw` and the refusals they now share with numpy (`lo > hi`, a negative `std`, a non-number). Figure still true.
+- 2026-12-11 — row 1430 verifier round (L6, L7): `uniform_draw(0, -0.0)` refuses as numpy does; array and `bytearray` parameters refuse; `LogNormal` stated as platform-exact but 1 ulp off the Mac's `rng.lognormal` on about 0.15 % of draws, `Uniform`/`Normal` bit-for-bit. Figure still true.
