@@ -661,6 +661,23 @@ def _entity_fields(entity: Entity) -> dict[str, Any]:
     return {k: v for k, v in entity.attributes().items() if k != "name"}
 
 
+def _compartment_parent(parent: Any, env: Env) -> Optional[str]:
+    """``parent:`` as the parent's id: a name (``str``), a numeric id
+    (``int``, coerced like ``id:``), or the parent ``Compartment`` itself
+    (its ``.id``). Anything else refuses, naming the type — ``[pond]`` or
+    ``true`` used to become the id ``"['pond']"`` / ``"True"`` (row 1430
+    verifier L8)."""
+    if parent is None:
+        return None
+    if isinstance(parent, Compartment):
+        return parent.id
+    if isinstance(parent, str) or (isinstance(parent, int) and not isinstance(parent, bool)):
+        return str(parent)
+    raise env.error(
+        f"Compartment: parent must be a compartment id (str or int) or a Compartment, got {type(parent).__name__} {parent!r}"
+    )
+
+
 @fn(kind="constructor", name="Compartment", summary="a world compartment record: id, kind, volume, parent, concentrations")
 def Compartment_(
     id: Optional[str] = None,
@@ -673,7 +690,7 @@ def Compartment_(
     env: Env,
 ) -> Compartment:
     return Compartment(
-        id=_entity_name(id, env), parent=None if parent is None else str(parent), kind=str(kind), volume=float(volume),
+        id=_entity_name(id, env), parent=_compartment_parent(parent, env), kind=str(kind), volume=float(volume),
         concentrations={str(k): float(v) for k, v in (concentrations or {}).items()}, multiplicity=float(multiplicity),
     )
 

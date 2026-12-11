@@ -376,3 +376,15 @@ w: !World
 """
     w = Env.standard(seed=1).load("<s>", text=doc).force_all()["w"]
     assert [(c.id, c.parent) for c in w.compartments] == [("1", None), ("2", "1")]
+
+
+def test_compartment_parent_takes_an_id_or_a_compartment_and_refuses_anything_else() -> None:
+    """``parent:`` is a str or int id, or the parent ``Compartment`` (its
+    ``.id``); a list or a bool refuses naming the type (row 1430 verifier L8)."""
+    from alienbio.expr import Env
+
+    doc = "a: !Compartment {id: pond}\nb: !Compartment {id: fish, parent: !x a}\n"
+    assert Env.standard(seed=1).load("<s>", text=doc).force_all()["b"].parent == "pond"
+    for bad, kind in (("[pond]", "list"), ("true", "bool"), ("{id: pond}", "dict"), ("1.5", "float")):
+        with pytest.raises(Exception, match=rf"parent must be a compartment id \(str or int\) or a Compartment, got {kind}"):
+            Env.standard(seed=1).load("<s>", text=f"b: !Compartment {{id: fish, parent: {bad}}}\n").force_all()
