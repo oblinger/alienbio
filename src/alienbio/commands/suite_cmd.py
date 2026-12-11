@@ -281,11 +281,23 @@ def _resume(out_dir: str, verbose: bool, cost_ceiling: Optional[float] = None) -
     # refuses one below the directory's spend (the rule lives there only),
     # and the run appends it to ``cost_ceiling_history``. ``replace`` drops
     # ``source`` (T091 Y3), so the spec_path is carried back on.
+    history = manifest.get("cost_ceiling_history") or [(manifest.get("spec") or {}).get("cost_ceiling_usd")]
+    was = history[-1]
     if cost_ceiling is None:
-        print(f"cost ceiling: {_usd(spec.cost_ceiling_usd)}")
+        # Row 1430 B1 — the ceiling in force is the directory's last one,
+        # not the experiment file's: a ``--cost-ceiling`` holds "for this and
+        # later presses", and rebuilding the spec from the yaml used to
+        # restore the file's value on the next flagless press (raised 5 →
+        # 8.5, the plain resume refused citing 5; lowered 100 → 7, the plain
+        # resume ran on to 100).
+        file_says = spec.cost_ceiling_usd
+        spec = with_source(dataclasses.replace(spec, cost_ceiling_usd=was), spec.source)
+        also = "" if file_says == was else f"; the experiment file says {_usd(file_says)}"
+        print(
+            f"cost ceiling: {_usd(was)} (carried from the run's last press{also}; "
+            "--cost-ceiling USD sets another)"
+        )
     else:
-        history = manifest.get("cost_ceiling_history") or [(manifest.get("spec") or {}).get("cost_ceiling_usd")]
-        was = history[-1]
         spec = with_source(dataclasses.replace(spec, cost_ceiling_usd=cost_ceiling), spec.source)
         spent_usd: Optional[float]
         try:
