@@ -1896,6 +1896,28 @@ class _Drafters(dict):
         self._heads.pop(name, None)
         return dict.pop(self, name, *default)
 
+    # Row 1430 verifier L10 — ``dict``'s C ``update``/``setdefault``/``|=``
+    # write the slot directly, bypassing :meth:`__setitem__`, so an adapter
+    # set that way stayed pinned (or a spy kept a stale head). Each routes
+    # through it.
+    def update(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
+        for name, fn in dict(*args, **kwargs).items():
+            self[name] = fn
+
+    def __ior__(self, other: Any) -> "_Drafters":  # type: ignore[override]
+        self.update(other)
+        return self
+
+    def setdefault(self, name: str, default: Any = None) -> Any:  # type: ignore[override]
+        if name in self:
+            return self[name]
+        self[name] = default
+        return default
+
+    def clear(self) -> None:
+        self._heads.clear()
+        dict.clear(self)
+
 
 #: Registered world/task drafters, by name — the ``drafter`` an :class:`ExperimentSpec` names.
 DRAFTERS: dict[str, DrafterFn] = _Drafters(drafter_heads())

@@ -390,3 +390,55 @@ def test_setting_an_adapter_back_does_not_pin_it(tmp_path):
     _load(yb)
     assert registry.get("microcosm").kind == "drafter"
     assert _drain_rate() == 0.08
+
+
+@pytest.mark.parametrize("how", ["update", "update_pairs", "ior", "setdefault"])
+def test_update_and_setdefault_route_through_setitem(tmp_path, how):
+    """Row 1430 verifier L10 — ``dict``'s C ``update``/``setdefault``/``|=``
+    bypassed ``__setitem__``, so an adapter set back that way stayed pinned."""
+    ya = _copy_example(tmp_path / "a", "microcosm", "microcosm.yaml")
+    yb = _copy_example(tmp_path / "b", "microcosm", "microcosm.yaml", ("drain_rate: 0.02 ", "drain_rate: 0.08 "))
+    _load(ya)
+    assert _drain_rate() == 0.02
+    fn = DRAFTERS["microcosm"]
+    if how == "update":
+        DRAFTERS.update({"microcosm": fn})
+    elif how == "update_pairs":
+        DRAFTERS.update([("microcosm", fn)])
+    elif how == "ior":
+        drafters = DRAFTERS
+        drafters |= {"microcosm": fn}
+    else:
+        # The name resolves through the registry (``in`` says so), so the
+        # default is not written and the lookup's adapter comes back.
+        DRAFTERS.pop("microcosm")
+        assert DRAFTERS.setdefault("microcosm", None) is not None
+    _load(yb)
+    assert _drain_rate() == 0.08
+
+
+def test_a_spy_set_by_update_is_never_replaced(tmp_path):
+    """Through ``dict.update`` the spy kept the old entry's head, so the next
+    re-registration replaced the spy with a fresh adapter."""
+    from alienbio.suite.drafters import _Drafters
+
+    ya = _copy_example(tmp_path / "a", "microcosm", "microcosm.yaml")
+    yb = _copy_example(tmp_path / "b", "microcosm", "microcosm.yaml", ("drain_rate: 0.02 ", "drain_rate: 0.08 "))
+    _load(ya)
+    assert _drain_rate() == 0.02
+    marker = lambda seed, dials: ("spy", seed)  # noqa: E731
+    try:
+        DRAFTERS.update({"microcosm": marker})
+        _load(yb)
+        assert DRAFTERS["microcosm"] is marker
+    finally:
+        DRAFTERS.pop("microcosm", None)
+
+    drafters = _Drafters({})
+    spy = lambda seed, dials: ("spy", seed)  # noqa: E731
+    drafters.update(microcosm=spy)
+    assert drafters["microcosm"] is spy
+    assert drafters.setdefault("microcosm", None) is spy
+    assert drafters.setdefault("nosuchhead", spy) is spy and drafters["nosuchhead"] is spy
+    drafters.clear()
+    assert "nosuchhead" not in drafters
