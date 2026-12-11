@@ -167,7 +167,7 @@ Kind `constructor`, called by tag (`!Reaction {...}`) or by the untagged `_type:
     `molecules` as names, Molecules or a mapping of fields; `reactions` as a mapping of name to fields or Reaction, or a list of Reactions (a listed mapping refuses: it carries no name). Every molecule a reaction side or modifier names is added; a reaction mapping's `compartments:` key is its scope, as on `!Reaction`. ^chemistry
 
 **Compartment**`(id=None, kind="cell", volume=1.0, parent=None, concentrations=None, multiplicity=1.0) -> Compartment`
-    The `bio.world.Compartment` record the simulator runs, not the M1 entity. ^compartment
+    The `bio.world.Compartment` record the simulator runs, not the M1 entity. `parent` is coerced to `str` like `id` (row 1430 A3: a numeric parent was kept as given while the parent's `id` became a string, so `{id: 2, parent: 1}` formed no tree); `None` stays `None`. ^compartment
 
 **Transport**`(origin, dest, molecule, rate=1.0, rate_law="gradient", stoich=1.0, name="") -> Transport`
     Refuses a `rate_law` other than `gradient` or `first_order`; default name `origin->dest:molecule`. ^transport-ctor
@@ -220,3 +220,4 @@ Each attempt evaluates the world form on a child seed at the same path (`ctx.see
 - 2026-11-06 — refreshed for `abf1194` (T091 AZ2): `verify` ticks the evaluation clock at the top of every attempt and before `perturb`; the cap it charges is now 40 000 000 weighted units ([ABIO Verify](ABIO%20Verify.md)). `sim` feeds a generator world head's `sim_cfg`, not a spec's `drafter_kwargs` (`9fce196`). The figure draws no caps or clock: still true.
 - 2026-11-06 — T091 Q2: `compartments` on the `reaction` head, `RateLawBlock.realize`, `!Reaction` and the `!Chemistry` reaction mapping.
 - 2026-11-06 — T091 BF (BD2–BD4): the `reaction` head's `compartments` accepts a list, a tuple or one id; every other form refuses, named by the block's resolved name.
+- 2026-12-11 — refreshed for `746802b` (row 1430 A3): `!Compartment` coerces `parent` to `str`, as it does `id`. Figure still true.

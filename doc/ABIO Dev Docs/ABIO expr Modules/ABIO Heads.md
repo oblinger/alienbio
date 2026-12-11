@@ -1,7 +1,7 @@
 ---
 description: "`heads`: the Expr builtin heads registered at import — the seven distribution draws and `constant`, the plain math and conversion builtins, the metered sized builtins (`range`, `list`, `sorted`, `reversed`, `zip`, `sum`, `max`, `min`, `str`), the `op:*` heads the inline parser emits (with the metered `add`, `mul`, `pow`, `mod`, `flatten`, `method`, `fstr`, `fmt`), and the two generic guards `nonempty` and `max_size`. Source: `src/alienbio/expr/heads.py`, draws from `src/alienbio/spec_lang/builtins.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO expr Modules](ABIO%20expr%20Modules.md) → [ABIO Heads](ha://pop/ABIO~Heads) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO expr Modules](ABIO%20expr%20Modules.md) → [ABIO Heads](ABIO%20Heads.md) 
 # ABIO Heads
 The page for every head a spec can call without registering anything: what each family returns, which ones charge the allocation meter before they build, and which ones need no charge.
 
@@ -27,19 +27,19 @@ Kind `dist`. Each draws once from `ctx.rng`, a generator built from the node's o
 | [constant](#^constant) | Always its argument |
 
 **normal**`(mean, std, *, ctx) -> float`
-    `ctx.rng.normal(mean, std)`. ^normal
+    `infra.draws.normal_draw(ctx.rng, mean, std)`: numpy's `normal`, computed the same on every platform; a negative `std` raises `ValueError`, a non-number `TypeError`. ^normal
 
 **uniform**`(low, high, *, ctx) -> float`
-    `ctx.rng.uniform(low, high)`. ^uniform
+    `infra.draws.uniform_draw(ctx.rng, low, high)`, platform-independent; `low > high` raises `ValueError`, a non-finite span `OverflowError`, a non-number `TypeError`, as numpy did (row 1429). ^uniform
 
 **lognormal**`(mean, sigma, *, ctx) -> float`
-    `ctx.rng.lognormal(mean, sigma)`; `mean` and `sigma` are of the underlying normal. ^lognormal
+    `infra.draws.lognormal_draw(ctx.rng, mean, sigma)`: `normal_draw` then a correctly rounded `exp` (`exact_exp`, in `decimal`), bit-identical on every platform (row 1429); `mean` and `sigma` are of the underlying normal. ^lognormal
 
 **poisson**`(lam, *, ctx) -> int`
-    `ctx.rng.poisson(lam)`. ^poisson
+    `ctx.rng.poisson(lam)`; measured bit-identical across platforms and pinned by `tests/unit/test_draw_samplers.py` (row 1429). ^poisson
 
 **exponential**`(scale, *, ctx) -> float`
-    `ctx.rng.exponential(scale)`; `scale` is the mean. ^exponential
+    `ctx.rng.exponential(scale)`; `scale` is the mean. Pinned across platforms like `poisson` (row 1429). ^exponential
 
 **choice**`(options: list, *, ctx) -> Any`
     `options[rng.integers(0, len(options))]`. ^choice
@@ -295,3 +295,4 @@ The interpreter calls every head body — function, special form or expander —
 - 2026-10-30 — refreshed for `c0094c7` (T091 AP3, AP4, AP8) and `df0bc6c` (AP1): comparisons and `in` on containers, `sorted`/`max`/`min` over container items and `list.index`/`count` charged by `element_bound`; `int`, `round` (`MIN_ROUND_NDIGITS`), int method results, `//` and integer `%` bit-capped; `MAX_POW_RESULT_BITS` is `parse.MAX_INT_LITERAL_BITS`; `repr_bound` charges `!r`/`!a` and strings inside containers; a mapping-held function's result passes `access.check_returned`. New blocks `int`, `round`, `op:floordiv`, `op:is`, `MIN_ROUND_NDIGITS`, `repr_bound`, `element_bound`; figure's plain-math, operator, unmetered and cap labels updated.
 - 2026-11-05 — refreshed for `88a1cf6` (T091 AR1): `element_bound` and `render_bound` see through every `Mapping`, `Set` and `Sequence` subclass (`FrozenKwargs`, tagged mappings); text and `range` stay leaves. Figure still true.
 - 2026-11-05 — refreshed for `baf9fb9` (T091 AT2, AT4): new `charge_hash`; `op:set`, `dict` (now its own metered head), `op:item`, `op:method` on a mapping or set and `each(key=)` charge a deep key's hash and tick the clock; `x in` any `Mapping`/`Set` charges `x`; `element_bound` is total and `UserString` is text; § The meter's coverage gains the hashing row and its *Not charged* row now reads as the docstring's. Its *a hash a container caches (`dict(d)`)* clause was left out: `_dict` charges a mapping argument's deep keys, so `dict(d)` is charged. Figure corrected the same day: the old *unmetered ‡* box is *hashed keys* (`op:set · dict · m[k]`), `dict` left the plain math heads, and the legend names `op:is`/`op:isnot` as the only uncharged operators.
+- 2026-12-11 — refreshed for `c9ab6f0` (row 1429): `lognormal` draws through `infra.draws.lognormal_draw` (platform-exact); `normal`/`uniform` name the `infra.draws` functions and their numpy-matching refusals; `poisson`/`exponential` are pinned across platforms. Figure still true.
