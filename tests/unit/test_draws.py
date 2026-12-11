@@ -79,10 +79,20 @@ def test_lognormal_draw_reads_numpys_stream():
     (0.1, None, TypeError, "must be real number, not NoneType"),
     (0.0, math.inf, OverflowError, "exceeds valid bounds"),
     (math.nan, 1.0, OverflowError, "exceeds valid bounds"),
+    # row 1430 verifier L6 — numpy reads the span's sign bit
+    (0, -0.0, ValueError, "high - low < 0"),
+    (np.float64(1.0) - 1.0, -0.0, ValueError, "high - low < 0"),
+    # numpy broadcasts these; the scalar draws refuse rather than collapse them
+    (bytearray(b"1"), 2, TypeError, "must be real number, not bytearray"),
+    (np.array([1.0]), 2, TypeError, r"must be a scalar, not an array of shape \(1,\)"),
 ])
 def test_uniform_draw_refuses_what_numpy_refused(low, high, exc, msg):
     with pytest.raises(exc, match=msg):
         uniform_draw(np.random.default_rng(0), low, high)
+
+
+def test_uniform_draw_accepts_a_positive_zero_span_like_numpy():
+    assert uniform_draw(np.random.default_rng(0), -0.0, 0) == np.random.default_rng(0).uniform(-0.0, 0)
 
 
 def test_normal_draw_matches_numpy_on_edge_arguments():
