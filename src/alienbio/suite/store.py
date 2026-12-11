@@ -479,6 +479,77 @@ def read_manifest(path: Path) -> dict[str, Any]:
     return _decode_nonfinite(json.loads(path.read_text()))
 
 
+def manifest_ceiling_history(manifest: Mapping[str, Any]) -> list[Optional[float]]:
+    """The manifest's ``cost_ceiling_history`` validated: a list of ceilings,
+    each ``null`` (no ceiling) or a positive finite number, in the order the
+    run ran under them. An absent key or an empty list is "no history" and
+    reads as ``[spec.cost_ceiling_usd]`` (a manifest from before the field).
+
+    Raises:
+        ValueError: naming ``manifest.json`` — a hand-edited or torn history
+            (``{"a": 1}``, ``7.0``, ``"abc"``, ``[5, "x"]``, ``[true]``,
+            ``[0]``) refuses rather than resuming under a ceiling nobody set
+            (row 1430 L1).
+    """
+    raw = manifest.get("cost_ceiling_history")
+    if raw is None or raw == []:
+        recorded = manifest.get("spec")
+        raw = [recorded.get("cost_ceiling_usd") if isinstance(recorded, Mapping) else None]
+    if not isinstance(raw, list):
+        raise ValueError(
+            f"manifest.json: cost_ceiling_history must be a list of ceilings (numbers or null), got {raw!r}"
+        )
+    history: list[Optional[float]] = []
+    for value in raw:
+        if value is None:
+            history.append(None)
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            raise ValueError(
+                "manifest.json: cost_ceiling_history entries must be null or a positive finite "
+                f"number, got {value!r} in {raw!r}"
+            )
+        history.append(float(value))
+    return history
+
+
+def resume_ceiling(
+    manifest: Mapping[str, Any], spec: ExperimentSpec, flag: Optional[float] = None
+) -> tuple[Optional[float], Optional[float]]:
+    """``(ceiling the resume runs under, the directory's last ceiling)`` — the one
+    rule ``bio suite resume`` and ``bio suite run --dry`` over a directory
+    that holds records share (row 1430 M1/M2).
+
+    With ``flag`` (``--cost-ceiling``) the flag wins (the resume guard still
+    refuses one below the directory's spend). Without it, the directory's
+    last ceiling (``cost_ceiling_history[-1]``) and the experiment file's
+    (``spec.cost_ceiling_usd``) must agree; when they differ the resume
+    refuses, naming both — carrying either silently is a spend decision
+    nobody made (a ``null`` run whose yaml was edited to ``5.0`` ran on
+    uncapped; a raised flag the yaml never heard of was restored on the next
+    press).
+
+    Raises:
+        ValueError: the two ceilings differ and no flag chose, or the
+            manifest's history is malformed (:func:`manifest_ceiling_history`).
+    """
+    was = manifest_ceiling_history(manifest)[-1]
+    if flag is not None:
+        return flag, was
+    file_says = spec.cost_ceiling_usd
+    if file_says != was:
+        raise ValueError(
+            f"bio suite resume: the run's last cost ceiling is {_usd(was)} but the experiment file "
+            f"says {_usd(file_says)}; pass `--cost-ceiling USD` to choose the ceiling for this and "
+            "later presses"
+        )
+    return was, was
+
+
+def _usd(value: Optional[float]) -> str:
+    return "none" if value is None else f"${value:.4f}"
+
+
 class StoreError(ValueError):
     """A record store that cannot be read as written: a line that is not
     JSON, named by file and 1-based line number (T091 B4)."""

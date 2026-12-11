@@ -156,6 +156,7 @@ from .agents import (  # noqa: F401
 from .store import (  # noqa: F401
     RETRIED_FILENAME,
     directory_spend_usd,
+    manifest_ceiling_history,
     _append_retried,
     _atomic_write_text,
     _brief_from_json,
@@ -328,7 +329,7 @@ def run_experiment(
         # T091 B3 — the ceiling may change on a resume; the manifest keeps
         # every value the run ran under, in order (a manifest from before
         # the field starts from its spec's own ceiling).
-        ceiling_history = list(prior.get("cost_ceiling_history") or [prior["spec"].get("cost_ceiling_usd")])
+        ceiling_history = manifest_ceiling_history(prior)
         if ceiling_history[-1] != spec.cost_ceiling_usd:
             ceiling_history.append(spec.cost_ceiling_usd)
 

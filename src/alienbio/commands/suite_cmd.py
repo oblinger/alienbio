@@ -3,7 +3,8 @@
 Usage:
     bio suite run <spec.yaml> [--out DIR] [--dry] [-v]   # Run (or dry-preview) an ExperimentSpec
     bio suite resume <DIR> [--cost-ceiling USD]     # Resume a crashed/partial run (strict: today's rules);
-                                                    #   --cost-ceiling replaces the ceiling (never below the spend)
+                                                    #   --cost-ceiling replaces the ceiling (never below the spend);
+                                                    #   without it the yaml's ceiling must equal the run's last one
     bio suite aggregate <DIR>                       # Rebuild map.json/map.csv from records.jsonl alone
     bio suite report <DIR>                          # Print + rewrite report.txt (and key.png) from the record store
     bio suite models                                # Refresh the recorded models.list snapshot (T016; free)
@@ -37,7 +38,14 @@ from alienbio.suite.spec import (
     spec_to_dict,
     with_source,
 )
-from alienbio.suite.store import _model_axis_levels, _single_model, directory_spend_usd, read_manifest
+from alienbio.suite.store import (
+    _model_axis_levels,
+    _single_model,
+    _usd,
+    directory_spend_usd,
+    read_manifest,
+    resume_ceiling,
+)
 
 
 SUITE_USAGE = (
@@ -82,7 +90,9 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument(
                 "--cost-ceiling", metavar="USD", type=float, default=None,
                 help="replace the run's cost ceiling for this and later presses (> 0; the "
-                "directory's budget, so never below what its records already spent)",
+                "directory's budget, so never below what its records already spent). Without "
+                "it a resume refuses when the experiment file's ceiling differs from the "
+                "run's last one",
             )
         verbose(sub)
     verbose(verbs.add_parser("models", help="refresh the recorded models.list snapshot (free)"))
@@ -133,21 +143,31 @@ def _grid(spec: ExperimentSpec) -> tuple[int, int]:
 
 def _resume_preview_spec(
     cli_spec: ExperimentSpec, cli_path: str, resolved_out: Path
-) -> tuple[ExperimentSpec, list[str]]:
+) -> tuple[ExperimentSpec, list[str], Optional[str]]:
     """The spec ``bio suite resume DIR`` would use for ``resolved_out`` — the
     one its manifest names (T091 AC4) — and the lines saying so: which spec
     the verdicts are for, and, when the yaml on the command line differs
     from it, that difference as drift. A directory with no readable
     manifest previews the command-line spec (its ``resume`` check refuses).
-    A manifest whose spec cannot be loaded raises, as the resume would."""
+    A manifest whose spec cannot be loaded raises, as the resume would.
+
+    The third element is the flagless resume's ceiling refusal (row 1430
+    M1: :func:`resume_ceiling`, the rule the resume applies), or ``None``
+    with the spec carrying the ceiling the resume would run under."""
     manifest_path = resolved_out / "manifest.json"
     try:
         manifest = read_manifest(manifest_path)
     except (OSError, ValueError):
-        return cli_spec, []
+        return cli_spec, [], None
     if not isinstance(manifest, dict) or not isinstance(manifest.get("spec"), dict):
-        return cli_spec, []
+        return cli_spec, [], None
     spec = spec_from_manifest(manifest, current=True)
+    refusal: Optional[str] = None
+    try:
+        ceiling, _was = resume_ceiling(manifest, spec)
+        spec = with_source(dataclasses.replace(spec, cost_ceiling_usd=ceiling), spec.source)
+    except ValueError as exc:
+        refusal = str(exc)
     named = manifest.get("spec_path")
     lines = [
         "preview: verdicts for the spec the manifest names "
@@ -164,7 +184,7 @@ def _resume_preview_spec(
             f"preview: drift — the yaml on the command line ({source_relpath(cli_path)}){file_note} {what}; "
             "`bio suite resume` ignores it"
         )
-    return spec, lines
+    return spec, lines, refusal
 
 
 def _run(spec_path: str, out_dir: Optional[str], dry: bool, verbose: bool) -> int:
@@ -186,8 +206,9 @@ def _run(spec_path: str, out_dir: Optional[str], dry: bool, verbose: bool) -> in
         resolved_out = resolved_out_dir(spec, out_dir)
         resuming = (resolved_out / "records.jsonl").exists()
         preview_lines: list[str] = []
+        ceiling_refusal: Optional[str] = None
         if resuming:
-            spec, preview_lines = _resume_preview_spec(spec, spec_path, resolved_out)
+            spec, preview_lines, ceiling_refusal = _resume_preview_spec(spec, spec_path, resolved_out)
             grid_size, trials_planned = _grid(spec)
             out_dir = str(resolved_out)
         flight = preflight(spec, out_dir=out_dir, resume=resuming)
@@ -223,6 +244,11 @@ def _run(spec_path: str, out_dir: Optional[str], dry: bool, verbose: bool) -> in
             )
         ceiling = spec.cost_ceiling_usd
         print(f"cost ceiling: {'none' if ceiling is None else f'${ceiling:.4f}'}")
+        if ceiling_refusal is not None:
+            # Row 1430 M1 — the resume's own ceiling rule, so the preview
+            # refuses exactly when ``bio suite resume`` would.
+            print(f"preflight: REFUSED — {ceiling_refusal}")
+            return 1
         if not flight.ok:
             print(f"preflight: REFUSED — {flight.refusal}")
             return 1
@@ -251,10 +277,6 @@ def _report_stop(rmap, trials_planned: int) -> None:
         )
 
 
-def _usd(value: Optional[float]) -> str:
-    return "none" if value is None else f"${value:.4f}"
-
-
 def _resume(out_dir: str, verbose: bool, cost_ceiling: Optional[float] = None) -> int:
     manifest_path = Path(out_dir) / "manifest.json"
     if not manifest_path.exists():
@@ -281,24 +303,14 @@ def _resume(out_dir: str, verbose: bool, cost_ceiling: Optional[float] = None) -
     # refuses one below the directory's spend (the rule lives there only),
     # and the run appends it to ``cost_ceiling_history``. ``replace`` drops
     # ``source`` (T091 Y3), so the spec_path is carried back on.
-    history = manifest.get("cost_ceiling_history") or [(manifest.get("spec") or {}).get("cost_ceiling_usd")]
-    was = history[-1]
+    # Row 1430 M2 — without the flag, the directory's last ceiling and the
+    # experiment file's must agree (``resume_ceiling`` refuses otherwise,
+    # naming both); neither is carried silently.
+    ceiling, was = resume_ceiling(manifest, spec, cost_ceiling)
+    spec = with_source(dataclasses.replace(spec, cost_ceiling_usd=ceiling), spec.source)
     if cost_ceiling is None:
-        # Row 1430 B1 — the ceiling in force is the directory's last one,
-        # not the experiment file's: a ``--cost-ceiling`` holds "for this and
-        # later presses", and rebuilding the spec from the yaml used to
-        # restore the file's value on the next flagless press (raised 5 →
-        # 8.5, the plain resume refused citing 5; lowered 100 → 7, the plain
-        # resume ran on to 100).
-        file_says = spec.cost_ceiling_usd
-        spec = with_source(dataclasses.replace(spec, cost_ceiling_usd=was), spec.source)
-        also = "" if file_says == was else f"; the experiment file says {_usd(file_says)}"
-        print(
-            f"cost ceiling: {_usd(was)} (carried from the run's last press{also}; "
-            "--cost-ceiling USD sets another)"
-        )
+        print(f"cost ceiling: {_usd(ceiling)} (the run's last ceiling and the experiment file's)")
     else:
-        spec = with_source(dataclasses.replace(spec, cost_ceiling_usd=cost_ceiling), spec.source)
         spent_usd: Optional[float]
         try:
             spent_usd = directory_spend_usd(Path(out_dir), spec)

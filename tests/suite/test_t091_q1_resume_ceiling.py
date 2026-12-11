@@ -95,7 +95,7 @@ def test_without_the_flag_the_banner_names_the_runs_ceiling_and_an_overshot_stop
     capsys.readouterr()
     assert suite_command(["resume", str(out)]) == 1
     captured = capsys.readouterr()
-    assert "cost ceiling: $5.0000 (carried from the run's last press; --cost-ceiling USD sets another)\n" in captured.out
+    assert "cost ceiling: $5.0000 (the run's last ceiling and the experiment file's)\n" in captured.out
     assert f"already spent ${spent:.4f}" in captured.err and "--cost-ceiling USD` sets a new one" in captured.err
     assert read_manifest(out / "manifest.json")["cost_ceiling_history"] == [5.0]
 
@@ -109,7 +109,7 @@ def test_a_run_without_a_ceiling_banners_none(tmp_path, capsys):
     run_experiment(spec, out_dir=str(out))
     capsys.readouterr()
     assert suite_command(["resume", str(out)]) == 0
-    assert "cost ceiling: none (carried from the run's last press" in capsys.readouterr().out
+    assert "cost ceiling: none (the run's last ceiling and the experiment file's)" in capsys.readouterr().out
     assert suite_command(["resume", str(out), "--cost-ceiling", "2.5"]) == 0
     assert "cost ceiling: $2.5000 (was none; directory spent $0.0000)" in capsys.readouterr().out
     assert read_manifest(out / "manifest.json")["cost_ceiling_history"] == [None, 2.5]

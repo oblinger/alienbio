@@ -1,8 +1,12 @@
 """Row 1430 (deep scan round 5) — what a resume compares, and which ceiling
 and which drafter a run uses.
 
-- B1: a ``--cost-ceiling`` set on one resume holds for the next flagless one
-  (the yaml's ceiling used to come back).
+- B1 / M2 (verifier round): a flagless resume whose experiment file's
+  ceiling differs from the run's last ceiling refuses, naming both — neither
+  is carried silently (a ``null`` run whose yaml was edited to 5.0 ran on
+  uncapped; a raised flag used to be dropped for the yaml's value).
+- M1: ``bio suite run --dry`` over the directory gives the resume's verdict.
+- L1: a malformed ``cost_ceiling_history`` refuses naming ``manifest.json``.
 - B2/B4: ``draft_fingerprints`` (world, task, chemistry order) — an edit to a
   document-level ``!task`` parameter, or to the molecule order, refuses a
   resume; a manifest without the key is stamped with a note.
@@ -96,46 +100,144 @@ class _Paid:
         return getattr(self.inner, name)
 
 
-def test_a_ceiling_set_on_one_resume_holds_on_the_next_flagless_one(tmp_path, monkeypatch, capsys):
+SPEC_YAML = (
+    "!experiment\n"
+    "name: r1430b1\n"
+    "task: !q conflict(rung=rung)\n"
+    "brief: !q brief(levers=[])\n"
+    "agent: paid\n"
+    "axes: {rung: [single, forced]}\n"
+    "trials_per_condition: 3\n"
+    "base_seed: 42\n"
+    "cost_ceiling_usd: %s\n"
+)
+
+
+@pytest.fixture
+def paid(monkeypatch):
     monkeypatch.setitem(
         agents_mod.AGENTS, "paid",
         lambda spec: (lambda seed, dials: _Paid(_survey_commit_agent_factory(seed, dials))),
     )
+
+
+def _n(out: Path) -> int:
+    return sum(1 for _ in read_records(out / "records.jsonl"))
+
+
+def test_a_flagless_resume_refuses_when_the_yaml_and_the_runs_last_ceiling_differ(tmp_path, paid, capsys):
     yml = tmp_path / "spec.yaml"
-    yml.write_text(
-        "!experiment\n"
-        "name: r1430b1\n"
-        "task: !q conflict(rung=rung)\n"
-        "brief: !q brief(levers=[])\n"
-        "agent: paid\n"
-        "axes: {rung: [single, forced]}\n"
-        "trials_per_condition: 3\n"
-        "base_seed: 42\n"
-        "cost_ceiling_usd: 100\n"
-    )
+    yml.write_text(SPEC_YAML % "100")
     out = tmp_path / "run"
     run_experiment(load_spec(yml), out_dir=str(out))
     _crash(out, 2)  # $4 spent
     assert suite_command(["resume", str(out), "--cost-ceiling", "5"]) == 0  # one trial → $6, stops
-    assert sum(1 for _ in read_records(out / "records.jsonl")) == 3
-    capsys.readouterr()
-    # The yaml still says 100; the directory's ceiling is 5, already overshot.
+    assert "cost ceiling: $5.0000 (was $100.0000; directory spent $4.0000)" in (
+        capsys.readouterr().out
+    )
+    assert _n(out) == 3
+    # The yaml still says 100; the run's last ceiling is 5: neither is chosen silently.
+    assert suite_command(["resume", str(out)]) == 1
+    err = capsys.readouterr().err
+    assert (
+        "the run's last cost ceiling is $5.0000 but the experiment file says $100.0000; "
+        "pass `--cost-ceiling USD` to choose"
+    ) in err
+    assert _n(out) == 3
+    assert read_manifest(out / "manifest.json")["cost_ceiling_history"] == [100.0, 5.0]
+    # The flag chooses: 8.5 runs on ($6 → $8 → $10 ≥ 8.5).
+    assert suite_command(["resume", str(out), "--cost-ceiling", "8.5"]) == 0
+    assert _n(out) == 5
+    assert suite_command(["resume", str(out)]) == 1
+    assert "says $100.0000" in capsys.readouterr().err
+    # When the yaml agrees with the run's last ceiling, the flagless resume runs
+    # (and here stops at the overshot ceiling, with the engine's message).
+    yml.write_text(SPEC_YAML % "8.5")
     assert suite_command(["resume", str(out)]) == 1
     captured = capsys.readouterr()
-    assert (
-        "cost ceiling: $5.0000 (carried from the run's last press; the experiment file says $100.0000; "
-        "--cost-ceiling USD sets another)"
-    ) in captured.out
-    assert "already spent $6.0000" in captured.err
-    assert sum(1 for _ in read_records(out / "records.jsonl")) == 3
-    assert read_manifest(out / "manifest.json")["cost_ceiling_history"] == [100.0, 5.0]
-    # A raise holds too: 8.5, then a plain press runs under 8.5 (not 100).
-    assert suite_command(["resume", str(out), "--cost-ceiling", "8.5"]) == 0
-    spent_after_raise = sum(1 for _ in read_records(out / "records.jsonl")) * 2.0
-    assert spent_after_raise == 10.0  # $6 + one trial → $8, + one → $10 ≥ 8.5
-    assert suite_command(["resume", str(out)]) == 1
-    assert sum(1 for _ in read_records(out / "records.jsonl")) == 5
+    assert "cost ceiling: $8.5000 (the run's last ceiling and the experiment file's)" in captured.out
+    assert "already spent $10.0000" in captured.err
     assert read_manifest(out / "manifest.json")["cost_ceiling_history"] == [100.0, 5.0, 8.5]
+
+
+def test_a_null_ceiling_run_whose_yaml_gains_one_refuses_rather_than_running_uncapped(tmp_path, paid, capsys):
+    """The verifier's M2 repro: ``null`` → yaml edited to 5.0 → a flagless
+    resume ran uncapped to $12."""
+    yml = tmp_path / "spec.yaml"
+    yml.write_text(SPEC_YAML % "null")
+    out = tmp_path / "run"
+    run_experiment(load_spec(yml), out_dir=str(out))
+    _crash(out, 2)
+    yml.write_text(SPEC_YAML % "5.0")
+    capsys.readouterr()
+    assert suite_command(["resume", str(out)]) == 1
+    assert "last cost ceiling is none but the experiment file says $5.0000" in capsys.readouterr().err
+    assert _n(out) == 2
+    # M1 — the dry preview over the directory gives the same verdict.
+    assert suite_command(["run", str(yml), "--out", str(out), "--dry"]) == 1
+    assert (
+        "preflight: REFUSED — bio suite resume: the run's last cost ceiling is none but the experiment file says $5.0000"
+    ) in capsys.readouterr().out
+    # The flag chooses; a plain press then agrees with the yaml, and the
+    # preview and the resume both refuse on the overshot ceiling alone.
+    assert suite_command(["resume", str(out), "--cost-ceiling", "5"]) == 0
+    assert _n(out) == 3  # $4 → $6 ≥ 5
+    capsys.readouterr()
+    assert suite_command(["run", str(yml), "--out", str(out), "--dry"]) == 1
+    dry = capsys.readouterr().out
+    assert "cost ceiling: $5.0000\n" in dry and "already spent $6.0000" in dry
+    assert suite_command(["resume", str(out)]) == 1
+    assert "already spent $6.0000" in capsys.readouterr().err
+
+
+def test_the_dry_preview_carries_the_runs_ceiling_when_they_agree(tmp_path, paid, capsys):
+    yml = tmp_path / "spec.yaml"
+    yml.write_text(SPEC_YAML % "100")
+    out = tmp_path / "run"
+    run_experiment(load_spec(yml), out_dir=str(out))
+    _crash(out, 2)
+    capsys.readouterr()
+    assert suite_command(["run", str(yml), "--out", str(out), "--dry"]) == 0
+    assert "cost ceiling: $100.0000\npreflight: ok" in capsys.readouterr().out
+    assert suite_command(["resume", str(out)]) == 0
+
+
+@pytest.mark.parametrize(
+    "history",
+    [{"a": 1}, 7.0, "abc", [5, "x"], [True], [0], [-1], [[5.0]], [5.0, float("inf")]],
+)
+def test_a_malformed_ceiling_history_refuses_naming_the_manifest(tmp_path, paid, capsys, history):
+    yml = tmp_path / "spec.yaml"
+    yml.write_text(SPEC_YAML % "100")
+    out = tmp_path / "run"
+    run_experiment(load_spec(yml), out_dir=str(out))
+    _crash(out, 2)
+    path = out / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["cost_ceiling_history"] = history
+    path.write_text(json.dumps(manifest).replace("Infinity", "1e999"))
+    capsys.readouterr()
+    assert suite_command(["resume", str(out)]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("Error: manifest.json: cost_ceiling_history") and "Traceback" not in err
+    assert _n(out) == 2
+    assert suite_command(["run", str(yml), "--out", str(out), "--dry"]) == 1
+    assert "preflight: REFUSED — manifest.json: cost_ceiling_history" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("history, runs", [([], True), ([None], False), ([5, None], False), ([5, 100], True)])
+def test_an_empty_history_is_none_and_a_null_last_entry_must_match_the_yaml(tmp_path, paid, capsys, history, runs):
+    yml = tmp_path / "spec.yaml"
+    yml.write_text(SPEC_YAML % "100")
+    out = tmp_path / "run"
+    run_experiment(load_spec(yml), out_dir=str(out))
+    _crash(out, 2)
+    path = out / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["cost_ceiling_history"] = history
+    path.write_text(json.dumps(manifest))
+    assert suite_command(["resume", str(out)]) == (0 if runs else 1)
+    assert (_n(out) == 6) is runs
 
 
 # ── B2 / B4 / B5 ────────────────────────────────────────────────────────
