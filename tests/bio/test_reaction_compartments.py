@@ -336,6 +336,29 @@ def test_reaction_hydrate_round_trips_every_attribute_key() -> None:
     assert again.attributes() == attrs
 
 
+def test_reaction_hydrate_round_trips_to_dict() -> None:
+    """``hydrate(r.to_dict())`` round-trips: ``head: Reaction`` and an empty
+    ``args`` are what ``to_dict`` writes; another head or real children refuse
+    (row 1430 verifier L2)."""
+    a, b = cast(MoleculeImpl, mk.M("a")), cast(MoleculeImpl, mk.M("b"))
+    mols = {"a": a, "b": b}
+    rxn = ReactionImpl.hydrate(
+        {"reactants": {"a": 1}, "products": {"b": 2}, "rate": 0.3, "compartments": ["pond"]},
+        molecules=mols, local_name="r",
+    )
+    data = rxn.to_dict()
+    assert data["head"] == "Reaction"
+    again = ReactionImpl.hydrate(data, molecules=mols, local_name="r")
+    assert again.attributes() == rxn.attributes()
+    assert ReactionImpl.hydrate({**data, "args": {}}, molecules=mols, local_name="r").attributes() == rxn.attributes()
+    with pytest.raises(ValueError, match=r"head 'Molecule' is not 'Reaction'"):
+        ReactionImpl.hydrate({**data, "head": "Molecule"}, molecules=mols, local_name="r")
+    with pytest.raises(ValueError, match=r"holds no children"):
+        ReactionImpl.hydrate({**data, "args": {"x": {}}}, molecules=mols, local_name="r")
+    with pytest.raises(ValueError, match=r"unknown key\(s\) \['rat'\]"):
+        ReactionImpl.hydrate({**data, "rat": 1}, molecules=mols, local_name="r")
+
+
 def test_compartment_numeric_parent_id_coerces_like_id() -> None:
     """``!Compartment {id: 2, parent: 1}`` forms a tree: ``parent`` is coerced
     to a string the same way ``id`` is."""

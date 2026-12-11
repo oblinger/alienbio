@@ -308,7 +308,16 @@ class ReactionImpl(Entity, head="Reaction"):
         # that runs as something other than what it says (``compartment:`` —
         # the GrowthLaw spelling — left the reaction unscoped; ``rat:`` kept
         # the default rate). Row 1430 A1.
-        unknown = sorted(str(k) for k in data if k not in REACTION_KEYS)
+        # ``to_dict()`` adds ``head`` (and ``args`` when recursive with
+        # children): ``hydrate(r.to_dict())`` round-trips, a ``head`` naming
+        # another entity refuses, and children a reaction cannot hold refuse
+        # rather than vanish (row 1430 verifier L2).
+        head = data.get("head", "Reaction")
+        if head != "Reaction":
+            raise ValueError(f"Reaction {name!r}: head {head!r} is not 'Reaction'")
+        if data.get("args"):
+            raise ValueError(f"Reaction {name!r}: a reaction holds no children, got args {data['args']!r}")
+        unknown = sorted(str(k) for k in data if k not in REACTION_KEYS and k not in ("head", "args"))
         if unknown:
             raise ValueError(
                 f"Reaction {name!r}: unknown key(s) {unknown!r} "
