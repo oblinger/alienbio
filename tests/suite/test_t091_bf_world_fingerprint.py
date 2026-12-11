@@ -127,16 +127,17 @@ def _scoped_world(order: tuple[str, ...]) -> WorldImpl:
     return WorldImpl(chem, comps)
 
 
-def test_the_fingerprint_is_stable_and_reads_the_scope_as_a_list():
+def test_the_fingerprint_is_stable_and_reads_the_scope_as_membership():
     dials = {"pi": 0.5, "levers": []}
     world, _task = DRAFTERS["pressure"](7, dials)
     first = world_fingerprint(world)
     assert world_fingerprint(world) == first and len(first) == 64
     again, _ = DRAFTERS["pressure"](7, dials)
     assert world_fingerprint(again) == first
-    # The scope is a list: its order is content, so two orders differ (a set,
-    # which has none, is refused at the reaction — BD2).
+    # The scope is membership (row 1430 A2): two orders of one scope are one
+    # world (a set is still refused at the reaction — BD2), and another
+    # scope is another world.
     a: Any = world_fingerprint(_scoped_world(("pond", "fish")))
     b: Any = world_fingerprint(_scoped_world(("fish", "pond")))
-    assert a != b
-    assert world_fingerprint(_scoped_world(("pond", "fish"))) == a
+    assert a == b
+    assert world_fingerprint(_scoped_world(("pond",))) != a

@@ -39,7 +39,6 @@ def _drain_rate() -> float:
 
 
 def test_a_second_copy_of_one_helper_drafts_from_its_own_yaml(tmp_path):
-    before = dict.get(DRAFTERS, "microcosm")
     try:
         _load(_copy(tmp_path / "a", "0.02"))
         head_a = registry.get("microcosm")
@@ -49,9 +48,11 @@ def test_a_second_copy_of_one_helper_drafts_from_its_own_yaml(tmp_path):
         assert _drain_rate() == 0.08  # re-adapted: the first copy's adapter is gone
         assert _drain_rate() == 0.08  # and stays
     finally:
+        # Row 1430 C2: popped, never set back — setting an old adapter back
+        # used to pin it past every later re-registration. The catalog's own
+        # head is re-registered, so later tests draft the real example.
         DRAFTERS.pop("microcosm", None)
-        if before is not None:
-            DRAFTERS["microcosm"] = before
+        _load(MICROCOSM / "microcosm.yaml")
 
 
 def test_an_entry_set_from_outside_is_left_alone(tmp_path, monkeypatch):

@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
+import numpy as np
+
 
 from ..expr.registry import registry as _registry
 from .phase1_gen import (
@@ -492,7 +494,9 @@ def recorded_worlds_violation(spec: ExperimentSpec, records_path: Path) -> tuple
     is drift and refuses naming the label (Y1: such records were skipped, so
     a store whose labels an older rule spelled verified "0 conditions" and
     resumed with every cell's n doubled). For every condition with a
-    clean record, its lowest-index record is re-drafted at that record's own
+    clean record, its lowest- and highest-index records are re-drafted (row
+    1430 B3: a drift that moves only a later trial's draw left the lowest
+    alike) at that record's own
     seed (``base_seed.child(f"{seed_label}/{index}")``, the derivation
     :class:`~alienbio.suite.mass_trial.MassTrialRunner` uses) through the
     drafter and the brief the run uses, and :func:`_world_identity` of the
@@ -500,7 +504,7 @@ def recorded_worlds_violation(spec: ExperimentSpec, records_path: Path) -> tuple
     ``problem`` names the condition, seed and first differing field, ``None``
     when every checked condition matches; ``checked`` is the condition count.
     Error records are not re-drafted (a resume retries them) but their
-    labels are checked like any other. Bounded: one draft per recorded
+    labels are checked like any other. Bounded: two drafts per recorded
     condition."""
     from .brief import resolve_monitoring
     from .dist import Seed
@@ -508,6 +512,7 @@ def recorded_worlds_violation(spec: ExperimentSpec, records_path: Path) -> tuple
 
     units = {label: (dials, seed_label) for label, dials, seed_label in _condition_seed_labels(spec)}
     first: dict[str, tuple[int, dict[str, Any]]] = {}
+    last: dict[str, tuple[int, dict[str, Any]]] = {}
     for line_no, (_line, d, record) in enumerate(read_records(records_path), 1):
         label, index = d.get("label"), d.get("index")
         if label not in units:
@@ -520,13 +525,19 @@ def recorded_worlds_violation(spec: ExperimentSpec, records_path: Path) -> tuple
             continue
         if label not in first or index < first[label][0]:
             first[label] = (index, d)
+        if label not in last or index > last[label][0]:
+            last[label] = (index, d)
     problem = unknown_drafter_violation(spec)
     if problem is not None:
         return problem, 0
     drafter = DRAFTERS[spec.drafter]
     kwargs = dict(spec.drafter_kwargs or {})
     base = Seed(spec.base_seed)
-    for label, (index, d) in sorted(first.items()):
+    picks = sorted(
+        {(label, index): d for found in (first, last) for label, (index, d) in found.items()}.items(),
+        key=lambda kv: (kv[0][0], kv[0][1]),
+    )
+    for (label, index), d in picks:
         dials, seed_label = units[label]
         trial_seed = base.child(f"{seed_label}/{index}")
         where = f"condition {label!r} trial {index} (seed {seed_label}/{index})"
@@ -592,8 +603,22 @@ def world_fingerprint(world: Any) -> str:
 
     from .store import _canonical_json
 
-    payload = {
-        "chemistry": _fingerprint_plain(world.chemistry.attributes()),
+    return hashlib.sha256(_canonical_json(_world_payload(world)).encode("utf-8")).hexdigest()
+
+
+def _world_payload(world: Any) -> dict[str, Any]:
+    """The plain tree :func:`world_fingerprint` hashes. A reaction's
+    ``compartments`` scope is membership (the simulator maps it to a set of
+    tree ids), so it is hashed sorted (row 1430 A2: ``[pond, fish]`` and
+    ``[fish, pond]`` hashed apart). Every stored fingerprint is unmoved: no
+    drafter or catalog world carries a scope of more than one id, and a
+    one-id list sorts to itself."""
+    chemistry = _fingerprint_plain(world.chemistry.attributes())
+    for reaction in (chemistry.get("reactions") or {}).values():
+        if isinstance(reaction, dict) and isinstance(reaction.get("compartments"), list):
+            reaction["compartments"] = sorted(reaction["compartments"], key=str)
+    return {
+        "chemistry": chemistry,
         "compartments": [
             {
                 "id": c.id,
@@ -608,7 +633,223 @@ def world_fingerprint(world: Any) -> str:
         "flows": _fingerprint_plain(list(world.flows)),
         "population_laws": _fingerprint_plain(list(world.population_laws)),
     }
-    return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
+
+
+#: The scheme of :func:`draft_fingerprint`, its digests' prefix. A digest
+#: under another prefix is never compared: the resume restamps it, with a note.
+DRAFT_FINGERPRINT_SCHEME = "d1"
+
+#: How deep :func:`_stable_plain` follows a task's values (closures included).
+_STABLE_PLAIN_DEPTH = 8
+
+
+def _stable_plain(value: Any, depth: int = 0, seen: Optional[set[int]] = None) -> Any:
+    """``value`` as a plain JSON tree that is the same in every process, for
+    :func:`draft_fingerprint`'s task half: a dataclass as its type name and
+    fields, a mapping with string keys, a list or tuple in order, a set
+    sorted by its members' canonical JSON, a numpy scalar or array as
+    numbers, and a FUNCTION as its qualified name, defaults and closure
+    cells — an objective's parameters (``target_value``) live in its scorer's
+    closure. Anything else is its type name only (an object's ``repr``
+    carries its address). Bounded by :data:`_STABLE_PLAIN_DEPTH`; a cycle
+    reads as a marker."""
+    import dataclasses
+    import functools
+    import types
+
+    from .store import _canonical_json
+
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if depth >= _STABLE_PLAIN_DEPTH:
+        return {"__depth__": type(value).__qualname__}
+    seen = set() if seen is None else seen
+    if id(value) in seen:
+        return {"__cycle__": type(value).__qualname__}
+    seen = seen | {id(value)}
+
+    def plain(v: Any) -> Any:
+        return _stable_plain(v, depth + 1, seen)
+
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        fields = {f.name: plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
+        return {"__type__": type(value).__qualname__, **fields}
+    if isinstance(value, Mapping):
+        return {str(k): plain(v) for k, v in value.items()}
+    if isinstance(value, (set, frozenset)):
+        return sorted((plain(v) for v in value), key=_canonical_json)
+    if isinstance(value, (list, tuple)):
+        return [plain(v) for v in value]
+    if isinstance(value, functools.partial):
+        return {"__partial__": plain(value.func), "args": plain(value.args), "keywords": plain(value.keywords)}
+    if isinstance(value, types.FunctionType):
+        cells: list[Any] = []
+        for cell in value.__closure__ or ():
+            try:
+                cells.append(plain(cell.cell_contents))
+            except ValueError:  # an empty cell
+                cells.append({"__empty__": True})
+        return {
+            "__fn__": f"{value.__module__}.{value.__qualname__}",
+            "defaults": plain(value.__defaults__),
+            "kwdefaults": plain(value.__kwdefaults__),
+            "closure": cells,
+        }
+    if isinstance(value, types.MethodType):
+        return {"__method__": plain(value.__func__), "self": type(value.__self__).__qualname__}
+    return {"__type__": f"{type(value).__module__}.{type(value).__qualname__}"}
+
+
+def draft_fingerprint(world: Any, task: Any) -> str:
+    """A stable hash of one drafted trial — world AND task (row 1430), the
+    ``draft_fingerprints`` a manifest carries beside ``world_fingerprints``:
+
+    - ``world`` — the tree :func:`world_fingerprint` hashes;
+    - ``molecule_order`` / ``reaction_order`` — the chemistry's ids in
+      order (B4: the order is the simulator's state axis, and the sorted
+      JSON of the world tree erases it);
+    - ``task`` — archetype, task id, skeleton (the binding), objective
+      (its target and its scorer's parameters, :func:`_stable_plain`),
+      question, and ``setup`` without its ``oracle`` (which the record
+      re-draft compares) — B2: a document-level ``!task`` parameter
+      (``target_value``) moved no field a resume compared.
+
+    Prefixed with :data:`DRAFT_FINGERPRINT_SCHEME`."""
+    import hashlib
+
+    from .store import _canonical_json
+
+    setup = task.setup
+    if isinstance(setup, Mapping):
+        setup = {k: v for k, v in setup.items() if k != "oracle"}
+    payload = {
+        "world": _world_payload(world),
+        "molecule_order": [str(k) for k in world.chemistry.molecules],
+        "reaction_order": [str(k) for k in world.chemistry.reactions],
+        "task": {
+            "archetype": _stable_plain(task.archetype),
+            "world": _stable_plain(task.world),
+            "skeleton": _stable_plain(task.skeleton),
+            "objective": _stable_plain(task.objective),
+            "question": _stable_plain(task.question),
+            "setup": _stable_plain(setup),
+        },
+    }
+    digest = hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
+    return f"{DRAFT_FINGERPRINT_SCHEME}:{digest}"
+
+
+def fingerprint_indices(spec: ExperimentSpec) -> tuple[int, ...]:
+    """The trial indices of each condition :func:`draft_conditions`
+    fingerprints: the first and the last planned (row 1430 B3: drift that
+    moves only a later trial's draw — ``max(2, poisson(2))`` to ``max(3,
+    …)`` — left trial 0 alike). Two drafts per condition at most."""
+    last = max(0, int(spec.trials_per_condition) - 1)
+    return (0,) if last == 0 else (0, last)
+
+
+def _draft_fingerprint_at(spec: ExperimentSpec, drafter: Any, dials: Mapping[str, Any], trial_seed: Any) -> str:
+    """:func:`draft_fingerprint` of the trial at ``trial_seed``; a draft that
+    raises is fingerprinted as its exception class (a later trial's seed may
+    hit a refusal the run records as an error line — not a preflight
+    verdict, but still a fact about the world a resume compares)."""
+    try:
+        world, task = drafter(trial_seed.child("draft"), dials, **dict(spec.drafter_kwargs or {}))
+    except Exception as exc:  # noqa: BLE001 — recorded, compared, never a refusal here
+        return f"{DRAFT_FINGERPRINT_SCHEME}:error:{type(exc).__name__}"
+    return draft_fingerprint(world, task)
+
+
+def draft_fingerprint_violation(
+    prior: Any, fresh: Mapping[str, Mapping[str, str]], manifest_path: Path
+) -> Optional[str]:
+    """Why a resume's drafted trials are not the ones the manifest recorded
+    (``draft_fingerprints``, ``{label: {index: digest}}``) — ``None`` when
+    every (label, index) both name under the current scheme carries one
+    digest, or when the manifest has none (stamped, with a note)."""
+    if not isinstance(prior, Mapping):
+        return None
+    moved: list[str] = []
+    for label, by_index in sorted(fresh.items()):
+        recorded = prior.get(label)
+        if not isinstance(recorded, Mapping):
+            continue
+        for index, digest in sorted(by_index.items(), key=lambda kv: int(kv[0])):
+            old = recorded.get(index)
+            if isinstance(old, str) and old.split(":", 1)[0] == DRAFT_FINGERPRINT_SCHEME and old != digest:
+                moved.append(f"{label} trial {index}")
+    if not moved:
+        return None
+    return (
+        f"run_experiment: resume=True but the drafted trial(s) {moved} differ from the ones "
+        f"{manifest_path} recorded (draft_fingerprints) — the spec's world or task was edited since "
+        "the records were drawn (a !task parameter or binding, the molecule or reaction order, or a "
+        "draw only a later trial makes), so new trials would run another task than the records; "
+        "start a new out_dir"
+    )
+
+
+def _redraft_prior_indices(
+    spec: ExperimentSpec, prior: Mapping[str, Any], fresh: dict[str, dict[str, str]]
+) -> None:
+    """Add to ``fresh`` a :func:`draft_fingerprint` for every (label, index)
+    the manifest stamped that ``fresh`` lacks (a press that planned another
+    ``trials_per_condition``), for labels this spec renders and ``fresh``
+    drafted. One draft each."""
+    from .dist import Seed
+
+    seed_labels = {label: (dials, seed_label) for label, dials, seed_label in _condition_seed_labels(spec)}
+    drafter = DRAFTERS[spec.drafter]
+    base = Seed(spec.base_seed)
+    for label, recorded in prior.items():
+        if label not in fresh or label not in seed_labels or not isinstance(recorded, Mapping):
+            continue
+        dials, seed_label = seed_labels[label]
+        for index in recorded:
+            if index in fresh[label] or not str(index).isdigit():
+                continue
+            fresh[label][index] = _draft_fingerprint_at(spec, drafter, dials, base.child(f"{seed_label}/{index}"))
+
+
+def _stale_draft_scheme(prior: Any) -> list[str]:
+    """The digest schemes in a manifest's ``draft_fingerprints`` other than
+    :data:`DRAFT_FINGERPRINT_SCHEME` (never compared; restamped)."""
+    if not isinstance(prior, Mapping):
+        return []
+    schemes = {
+        digest.split(":", 1)[0]
+        for by_index in prior.values() if isinstance(by_index, Mapping)
+        for digest in by_index.values() if isinstance(digest, str)
+    }
+    return sorted(schemes - {DRAFT_FINGERPRINT_SCHEME})
+
+
+def bind_helpers(spec: ExperimentSpec) -> None:
+    """Re-execute the spec's own ``helper_modules`` (row 1430 C1), so the
+    drafter heads they register are THIS spec's when it drafts. Two specs
+    loaded before either runs — two copies of one example — register one
+    name twice, and the registry keeps the last: the first spec drafted from
+    the second's helpers and its manifest was stamped with the second's
+    fingerprints. A helper is a file a trusted load already executed for
+    this spec (``source`` is set only by :func:`~alienbio.suite.spec.load_spec`,
+    :func:`~alienbio.suite.spec.with_source` or a manifest's restricted
+    reload), so running it again adds no trust. A helper no longer on disk
+    refuses, naming it."""
+    from ..expr.include import run_python_file
+    from .spec import resolve_source_path
+
+    for recorded in (spec.source or {}).get("helper_modules") or ():
+        path = resolve_source_path(str(recorded))
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"run_experiment: the spec's helper module {recorded!r} ({path}) does not exist — it "
+                "registers the spec's drafter and agents; restore it or reload the spec"
+            )
+        run_python_file(path)
 
 
 def world_fingerprint_violation(
@@ -641,11 +882,15 @@ def draft_violation(spec: ExperimentSpec) -> Optional[str]:
     return draft_conditions(spec)[0]
 
 
-def draft_conditions(spec: ExperimentSpec) -> tuple[Optional[str], dict[str, str]]:
+def draft_conditions(
+    spec: ExperimentSpec,
+) -> tuple[Optional[str], dict[str, str], dict[str, dict[str, str]]]:
     """Why DRAFTING this run's worlds refuses — ``None`` when every condition
-    drafts — and ``{label: world_fingerprint}`` of every condition that
-    drafted (T091 BD1: the run writes it on the manifest, a resume compares
-    it).
+    drafts — ``{label: world_fingerprint}`` of every condition that drafted
+    (T091 BD1: the run writes it on the manifest, a resume compares it), and
+    ``{label: {index: draft_fingerprint}}`` at :func:`fingerprint_indices`
+    (row 1430: the task, the chemistry's order, and the last planned trial;
+    the second draft is fingerprinted, never a refusal).
 
     The generators refuse a great deal at draft time, and every one of those
     refusals used to arrive as N error records after a clean ``--dry``:
@@ -678,11 +923,12 @@ def draft_conditions(spec: ExperimentSpec) -> tuple[Optional[str], dict[str, str
 
     problem = unknown_drafter_violation(spec)
     if problem is not None:
-        return problem, {}
+        return problem, {}, {}
     drafter = DRAFTERS[spec.drafter]
     kwargs = dict(spec.drafter_kwargs or {})
     refusals: list[str] = []
     fingerprints: dict[str, str] = {}
+    drafts: dict[str, dict[str, str]] = {}
     base = Seed(spec.base_seed)
     for label, dials, seed_label in _condition_seed_labels(spec):
         # The seed :func:`_condition_units` derives: the condition's FIRST trial.
@@ -708,6 +954,10 @@ def draft_conditions(spec: ExperimentSpec) -> tuple[Optional[str], dict[str, str
             )
             continue
         fingerprints[label] = world_fingerprint(world)
+        by_index = drafts.setdefault(label, {})
+        by_index["0"] = draft_fingerprint(world, task)
+        for index in fingerprint_indices(spec)[1:]:
+            by_index[str(index)] = _draft_fingerprint_at(spec, drafter, dials, base.child(f"{seed_label}/{index}"))
         # The brief, built exactly as the run builds it before turn 0: every
         # brief-side refusal that reads the drafted world (``assays`` naming
         # no reaction, a lever on the readout or on a hidden pool, a
@@ -723,7 +973,7 @@ def draft_conditions(spec: ExperimentSpec) -> tuple[Optional[str], dict[str, str
                 f"{spec.drafter}: condition {cond} — brief error {type(exc).__name__}: {exc} "
                 "(a fault, not a config refusal: the run would crash building this brief)"
             )
-    return ("; ".join(refusals) if refusals else None), fingerprints
+    return ("; ".join(refusals) if refusals else None), fingerprints, drafts
 
 
 def inert_arm_violation(spec: ExperimentSpec) -> Optional[str]:
@@ -1097,6 +1347,10 @@ class Preflight:
     #: from the ``draft`` check (empty when it was skipped or refused) — the
     #: run writes it on the manifest (T091 BD1).
     world_fingerprints: Mapping[str, str] = field(default_factory=dict)
+    #: ``{label: {index: draft_fingerprint}}`` (row 1430) — from the ``draft``
+    #: check, plus on a resume every trial index the manifest's own stamp
+    #: names; the run writes it on the manifest.
+    draft_fingerprints: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -1223,7 +1477,11 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
                 f"§ The no-peeking rule) forbids agent 'llm' here: {problem}"
             )
 
-    check("drafter", lambda: _raise_if(unknown_drafter_violation(spec), "drafter"))
+    def _drafter() -> None:
+        bind_helpers(spec)
+        _raise_if(unknown_drafter_violation(spec), "drafter")
+
+    check("drafter", _drafter)
     no_drafter = refusal is not None
     check("registration", lambda: registration_admission(spec))
     check("no-peeking", lambda: _raise_if(no_peeking_violation(spec), "no-peeking"))
@@ -1250,11 +1508,13 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
     # drafting is free of spend but does real work, and pricing is the
     # cheaper verdict.
     fingerprints: dict[str, str] = {}
+    draft_fps: dict[str, dict[str, str]] = {}
 
     def _draft() -> None:
-        problem, drafted = draft_conditions(spec)
+        problem, drafted, by_index = draft_conditions(spec)
         _raise_if(problem, "draft")
         fingerprints.update(drafted)
+        draft_fps.update(by_index)
 
     check("draft", _draft, only_if_clean=True)
 
@@ -1378,9 +1638,32 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
             if moved is not None:
                 raise ValueError(moved)
             if prior_fingerprints is None:
+                # Row 1430 B5: the stamp is this press's draft — nothing
+                # here proves it is the world the existing records ran.
                 notes.append(
                     f"resume: {manifest_path} had no world_fingerprints; stamping {len(fingerprints)} "
-                    "condition(s) from this press's re-draft"
+                    "condition(s) from this press's re-draft — the world is UNVERIFIED against the "
+                    "existing records (only their task id, oracle, question and affordances were compared)"
+                )
+            # Row 1430 B2/B3/B4 — the task, the chemistry's order and the last
+            # planned trial. Every trial index the manifest stamped is
+            # re-drafted (an earlier press may have planned more or fewer
+            # trials), so the comparison and the restamp cover it.
+            prior_drafts = prior_manifest.get("draft_fingerprints")
+            if isinstance(prior_drafts, Mapping):
+                _redraft_prior_indices(spec, prior_drafts, draft_fps)
+            moved = draft_fingerprint_violation(prior_drafts, draft_fps, manifest_path)
+            if moved is not None:
+                raise ValueError(moved)
+            stale = _stale_draft_scheme(prior_drafts)
+            if prior_drafts is None or stale:
+                why = "had no draft_fingerprints" if prior_drafts is None else (
+                    f"has draft_fingerprints under scheme(s) {stale}, not {DRAFT_FINGERPRINT_SCHEME}"
+                )
+                notes.append(
+                    f"resume: {manifest_path} {why}; stamping {len(draft_fps)} condition(s) from this "
+                    "press's re-draft — the task and the later trials are UNVERIFIED against the existing "
+                    "records"
                 )
         ceiling = spec.cost_ceiling_usd
         if ceiling is not None:
@@ -1413,5 +1696,5 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
     check("out_dir", _out_dir)
     return Preflight(
         resolved_out, out_exists, tuple(checks), estimate, refusal, tuple(skipped), resume, tuple(notes),
-        dict(fingerprints),
+        dict(fingerprints), {label: dict(by_index) for label, by_index in draft_fps.items()},
     )

@@ -185,9 +185,10 @@ def test_agent_axis_runs_control_arms_in_one_grid(tmp_path, monkeypatch):
     # T066 — three drafts per arm, not two: pre-flight drafts one world per
     # condition so a draft-time refusal is a refusal rather than N error
     # records, and it does so at the SAME seed as that condition's first
-    # trial (the first two entries are equal).
-    assert len(draft_seeds["idle"]) == 3
-    assert draft_seeds["idle"][0] == draft_seeds["idle"][1]
+    # trial. Row 1430 B3: it also drafts the LAST planned trial, for its
+    # fingerprint — so four drafts, the pre-flight pair equal to the trials'.
+    assert len(draft_seeds["idle"]) == 4
+    assert draft_seeds["idle"][:2] == draft_seeds["idle"][2:]
 
 
 def test_agent_axis_with_llm_is_refused_on_a_non_neutral_drafter(tmp_path):
@@ -385,9 +386,10 @@ def test_resume_only_drafts_new_trials(tmp_path, monkeypatch):
     spec2 = _conflict_idle_spec("resume", trials_per_condition=2)
     run_experiment(spec2, out_dir=str(out_dir), resume=True)
     # only the NEW (index=1) trial per condition is run — the other four are
-    # the pre-flight drafts and T091 Y1's re-draft proof (one per recorded
-    # condition, on every resume), which cost nothing.
-    assert len(calls) == 6
+    # the pre-flight drafts (row 1430 B3: the first AND last planned trial,
+    # now two) and T091 Y1's re-draft proof (one per recorded condition here:
+    # its lowest and highest recorded trial are the same), which cost nothing.
+    assert len(calls) == 8
 
     lines = (out_dir / "records.jsonl").read_text().strip().splitlines()
     assert len(lines) == 4

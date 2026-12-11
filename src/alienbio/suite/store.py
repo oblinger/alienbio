@@ -661,6 +661,7 @@ def _build_manifest(
     trials_planned: int,
     started_at: str,
     world_fingerprints: Optional[Mapping[str, str]] = None,
+    draft_fingerprints: Optional[Mapping[str, Mapping[str, str]]] = None,
 ) -> dict[str, Any]:
     spec_dict = spec_to_dict(spec)
     spec_sha256 = hashlib.sha256(_canonical_json(spec_dict).encode("utf-8")).hexdigest()
@@ -694,6 +695,17 @@ def _build_manifest(
         # refuses a world the yaml moved. Absent when not given (a manifest
         # built outside a run).
         **({"world_fingerprints": dict(sorted(world_fingerprints.items()))} if world_fingerprints is not None else {}),
+        # Row 1430 — ``{label: {index: guards.draft_fingerprint}}`` at the
+        # first and last planned trial (world, task, chemistry order); a
+        # resume refuses a task or a later trial the yaml moved. Additive:
+        # a manifest without it is stamped, never refused.
+        **(
+            {"draft_fingerprints": {
+                label: dict(sorted(by_index.items(), key=lambda kv: int(kv[0])))
+                for label, by_index in sorted(draft_fingerprints.items())
+            }}
+            if draft_fingerprints is not None else {}
+        ),
         "python_version": platform.python_version(),
         "platform": platform.platform(),
         "hostname": platform.node(),

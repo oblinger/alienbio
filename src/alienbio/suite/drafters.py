@@ -6,9 +6,10 @@ import dataclasses
 import functools
 import inspect
 import warnings
+import weakref
 import math
 import numbers
-from typing import Any, Iterable, Mapping, NamedTuple, Optional, Protocol, Sequence, cast
+from typing import Any, Iterable, Iterator, Mapping, NamedTuple, Optional, Protocol, Sequence, cast
 
 import numpy as np
 
@@ -1796,12 +1797,19 @@ class _Drafters(dict):
     alone."""
 
     def __init__(self, heads: Mapping[str, Head]) -> None:
-        super().__init__({name: _adapt(head) for name, head in heads.items()})
-        self._heads: dict[str, Head] = dict(heads)
+        super().__init__()
+        self._heads: dict[str, Head] = {}
+        #: Every adapter this map built, to the head it adapted (row 1430
+        #: C2): an adapter set back under its name (a ``monkeypatch`` undo,
+        #: ``DRAFTERS[n] = DRAFTERS[n]``) regains its head, so a later
+        #: re-registration still re-adapts. Weak, so a replaced adapter goes.
+        self._head_of: weakref.WeakKeyDictionary[Any, Head] = weakref.WeakKeyDictionary()
+        for name, head in heads.items():
+            self._adapt_now(name, head)
 
     @staticmethod
-    def _current(name: str) -> Optional[Head]:
-        if name in _registry:
+    def _current(name: object) -> Optional[Head]:
+        if isinstance(name, str) and name in _registry:
             head = _registry.get(name)
             if head.kind == "drafter":
                 return head
@@ -1810,8 +1818,16 @@ class _Drafters(dict):
     def _adapt_now(self, name: str, head: Head) -> DrafterFn:
         self._heads[name] = head
         fn = _adapt(head)
+        self._head_of[fn] = head
         dict.__setitem__(self, name, fn)
         return fn
+
+    def _sync(self) -> None:
+        """Adapt every drafter head registered since (row 1430 C1), so ``in``,
+        ``len`` and iteration see exactly the names a lookup resolves."""
+        for name, head in drafter_heads().items():
+            if not dict.__contains__(self, name):
+                self._adapt_now(name, head)
 
     def __missing__(self, name: str) -> DrafterFn:
         head = self._current(name)
@@ -1827,10 +1843,49 @@ class _Drafters(dict):
                 return self._adapt_now(name, now)
         return dict.__getitem__(self, name)
 
+    def get(self, name: str, default: Any = None) -> Any:  # type: ignore[override]
+        """Through :meth:`__getitem__` (row 1430 C1: ``dict.get`` returned the
+        adapter of a head the registry no longer held)."""
+        try:
+            return self[name]
+        except KeyError:
+            return default
+
+    def __contains__(self, name: object) -> bool:
+        return dict.__contains__(self, name) or self._current(name) is not None
+
+    def __iter__(self) -> Iterator[str]:
+        self._sync()
+        return dict.__iter__(self)
+
+    def __len__(self) -> int:
+        self._sync()
+        return dict.__len__(self)
+
+    def keys(self) -> Any:  # type: ignore[override]
+        self._sync()
+        return dict.keys(self)
+
+    def values(self) -> Any:  # type: ignore[override]
+        self._sync()
+        return [self[name] for name in list(dict.keys(self))]
+
+    def items(self) -> Any:  # type: ignore[override]
+        self._sync()
+        return [(name, self[name]) for name in list(dict.keys(self))]
+
     def __setitem__(self, name: str, fn: DrafterFn) -> None:
-        # Set from outside (a spy, a test restoring an entry): no head to
-        # compare against, so a lookup never replaces it.
-        self._heads.pop(name, None)
+        # An adapter this map built regains its head (row 1430 C2: setting
+        # one back pinned it, so a later re-registration was never seen);
+        # anything else (a spy) has no head, and a lookup never replaces it.
+        try:
+            head = self._head_of.get(fn)
+        except TypeError:  # not weak-referenceable, so not an adapter of ours
+            head = None
+        if head is not None:
+            self._heads[name] = head
+        else:
+            self._heads.pop(name, None)
         dict.__setitem__(self, name, fn)
 
     def __delitem__(self, name: str) -> None:
