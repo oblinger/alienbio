@@ -283,3 +283,73 @@ def test_the_discover_variants_keep_the_scope():
     chem = world.chemistry
     cats = [r for r in chem.reactions.values() if r.local_name.endswith("_cat")]
     assert cats and all(r.compartments is None for r in chem.reactions.values())
+
+
+# --- Row 1430: an unknown reaction key refuses (A1); a numeric parent id coerces (A3)
+
+_UNKNOWN_KEY_DOC = """
+chem: !Chemistry
+  molecules: [food]
+  reactions:
+    supply: {{reactants: [], products: [food], rate: 0.5, {extra}}}
+world: !World
+  chemistry: !x chem
+  compartments:
+    - !Compartment {{id: pond, kind: environment}}
+    - !Compartment {{id: fish, parent: pond, kind: population}}
+"""
+
+
+@pytest.mark.parametrize("extra", ["compartment: [pond]", "rat: 0.7"])
+def test_chemistry_mapping_reaction_refuses_unknown_key(extra: str) -> None:
+    """A misspelled reaction key (``compartment:``, the GrowthLaw spelling, or
+    ``rat:``) refuses naming the reaction and the key instead of being dropped."""
+    from alienbio.expr import Env
+
+    key = extra.split(":")[0]
+    with pytest.raises(Exception, match=rf"Reaction 'supply': unknown key\(s\) \['{key}'\]"):
+        Env.standard(seed=1).load("<s>", text=_UNKNOWN_KEY_DOC.format(extra=extra)).force_all()
+
+
+def test_reaction_head_refuses_unknown_key() -> None:
+    """``!Reaction`` routes extra fields to hydrate, which refuses an unknown one."""
+    from alienbio.expr import Env
+
+    doc = "r: !Reaction {reactants: [a], products: [b], rate: 0.1, compartment: [pond]}\n"
+    with pytest.raises(Exception, match=r"unknown key\(s\) \['compartment'\]"):
+        Env.standard(seed=1).load("<s>", text=doc).force_all()
+
+
+def test_reaction_hydrate_round_trips_every_attribute_key() -> None:
+    """Every key ``attributes()`` writes is one ``hydrate`` accepts."""
+    from alienbio.bio.reaction import REACTION_KEYS
+
+    a, b = cast(MoleculeImpl, mk.M("a")), cast(MoleculeImpl, mk.M("b"))
+    rxn = ReactionImpl.hydrate(
+        {"reactants": {"a": 1}, "products": {"b": 2}, "modifiers": {"a": "catalyst"},
+         "rate": 0.3, "compartments": ["pond"], "description": "d"},
+        molecules={"a": a, "b": b}, local_name="r",
+    )
+    attrs = rxn.attributes()
+    assert set(attrs) <= REACTION_KEYS
+    again = ReactionImpl.hydrate(attrs, molecules={"a": a, "b": b}, local_name="r")
+    assert again.attributes() == attrs
+
+
+def test_compartment_numeric_parent_id_coerces_like_id() -> None:
+    """``!Compartment {id: 2, parent: 1}`` forms a tree: ``parent`` is coerced
+    to a string the same way ``id`` is."""
+    from alienbio.expr import Env
+
+    doc = """
+chem: !Chemistry
+  molecules: [food]
+  reactions: {}
+w: !World
+  chemistry: !x chem
+  compartments:
+    - !Compartment {id: 1, kind: environment}
+    - !Compartment {id: 2, parent: 1, kind: population}
+"""
+    w = Env.standard(seed=1).load("<s>", text=doc).force_all()["w"]
+    assert [(c.id, c.parent) for c in w.compartments] == [("1", None), ("2", "1")]

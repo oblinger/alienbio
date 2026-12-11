@@ -195,6 +195,13 @@ def _hydrate_side(
     return side
 
 
+# Every key ``ReactionImpl.hydrate`` reads — what ``attributes()`` writes.
+REACTION_KEYS = frozenset({
+    "name", "description", "reactants", "products", "modifiers",
+    "rate", "rate_law", "compartments",
+})
+
+
 class ReactionImpl(Entity, head="Reaction"):
     """Implementation: A reaction transforming reactants into products.
 
@@ -296,6 +303,17 @@ class ReactionImpl(Entity, head="Reaction"):
         from ..infra.entity import MockDat
 
         name = local_name or data.get("name", "reaction")
+
+        # An unknown key refuses, naming it: a silently dropped key is a spec
+        # that runs as something other than what it says (``compartment:`` —
+        # the GrowthLaw spelling — left the reaction unscoped; ``rat:`` kept
+        # the default rate). Row 1430 A1.
+        unknown = sorted(str(k) for k in data if k not in REACTION_KEYS)
+        if unknown:
+            raise ValueError(
+                f"Reaction {name!r}: unknown key(s) {unknown!r} "
+                f"(a reaction takes {sorted(REACTION_KEYS)!r})"
+            )
 
         # Create mock dat if needed
         if dat is None and parent is None:

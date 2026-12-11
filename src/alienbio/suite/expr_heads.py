@@ -673,7 +673,7 @@ def Compartment_(
     env: Env,
 ) -> Compartment:
     return Compartment(
-        id=_entity_name(id, env), parent=parent, kind=str(kind), volume=float(volume),
+        id=_entity_name(id, env), parent=None if parent is None else str(parent), kind=str(kind), volume=float(volume),
         concentrations={str(k): float(v) for k, v in (concentrations or {}).items()}, multiplicity=float(multiplicity),
     )
 
