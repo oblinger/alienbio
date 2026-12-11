@@ -646,24 +646,47 @@ _STABLE_PLAIN_DEPTH = 8
 def _stable_plain(value: Any, depth: int = 0, seen: Optional[set[int]] = None) -> Any:
     """``value`` as a plain JSON tree that is the same in every process, for
     :func:`draft_fingerprint`'s task half: a dataclass as its type name and
-    fields, a mapping with string keys, a list or tuple in order, a set
-    sorted by its members' canonical JSON, a numpy scalar or array as
-    numbers, and a FUNCTION as its qualified name, defaults and closure
-    cells — an objective's parameters (``target_value``) live in its scorer's
-    closure. Anything else is its type name only (an object's ``repr``
-    carries its address). Bounded by :data:`_STABLE_PLAIN_DEPTH`; a cycle
-    reads as a marker."""
+    fields (an unset ``init=False`` field as ``{"__unset__": true}``), a
+    mapping with string keys, a list or tuple in order, a set sorted by its
+    members' canonical JSON, a numpy scalar or array as numbers (an
+    object-dtype array element by element), an enum member as its type and
+    value, a ``Fraction`` / ``Decimal`` as its exact string, ``bytes`` as hex,
+    and a FUNCTION as its qualified name, defaults and closure cells — an
+    objective's parameters (``target_value``) live in its scorer's closure.
+    Anything else is its type name only (an object's ``repr`` carries its
+    address). Bounded by :data:`_STABLE_PLAIN_DEPTH`; a cycle reads as a
+    marker.
+
+    A mapping key: a ``str`` as itself; an ``int``/``float`` or an
+    ``Entity`` as ``str(k)`` (its number, its qualified name); any other key
+    as ``"__key__" + `` the canonical JSON of its plain form — ``str(k)`` of
+    an arbitrary object carried its address, so the digest differed per
+    process (row 1430 verifier L4). Keys that still collide (two objects
+    whose plain forms are equal) are kept apart, ordered by their values.
+    Every stored digest of the catalog is unmoved (pinned by
+    ``tests/suite/test_draft_fingerprint_pins.py``).
+
+    Blind spots, by design (row 1430 verifier L5): a function is its name,
+    defaults and closure — its BODY and the module globals it reads are not
+    hashed, so an edit to a helper's code moves no digest; an instance of a
+    plain (non-dataclass) class, an ``Entity`` held as a value, a generator,
+    a ``range``, a ``deque`` or a builtin is its type name only. An edit
+    that only those carry is not seen by a resume."""
     import dataclasses
+    import decimal
+    import enum
+    import fractions
     import functools
     import types
 
+    from ..infra.entity import Entity
     from .store import _canonical_json
 
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, np.generic):
         return value.item()
-    if isinstance(value, np.ndarray):
+    if isinstance(value, np.ndarray) and value.dtype != object:
         return value.tolist()
     if depth >= _STABLE_PLAIN_DEPTH:
         return {"__depth__": type(value).__qualname__}
@@ -675,15 +698,41 @@ def _stable_plain(value: Any, depth: int = 0, seen: Optional[set[int]] = None) -
     def plain(v: Any) -> Any:
         return _stable_plain(v, depth + 1, seen)
 
+    def key(k: Any) -> str:
+        if isinstance(k, str):
+            return k
+        if (isinstance(k, (int, float)) and not isinstance(k, bool)) or isinstance(k, Entity):
+            return str(k)
+        return "__key__" + _canonical_json(plain(k))
+
+    if isinstance(value, np.ndarray):  # object dtype: element by element
+        return [plain(v) for v in value.tolist()]
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        fields = {f.name: plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
+        unset = object()
+        fields: dict[str, Any] = {}
+        for f in dataclasses.fields(value):
+            got = getattr(value, f.name, unset)
+            fields[f.name] = {"__unset__": True} if got is unset else plain(got)
         return {"__type__": type(value).__qualname__, **fields}
     if isinstance(value, Mapping):
-        return {str(k): plain(v) for k, v in value.items()}
+        pairs = sorted(((key(k), plain(v)) for k, v in value.items()), key=lambda kv: (kv[0], _canonical_json(kv[1])))
+        out: dict[str, Any] = {}
+        for k, v in pairs:
+            name, n = k, 1
+            while name in out:
+                name, n = f"{k}#{n}", n + 1
+            out[name] = v
+        return out
     if isinstance(value, (set, frozenset)):
         return sorted((plain(v) for v in value), key=_canonical_json)
     if isinstance(value, (list, tuple)):
         return [plain(v) for v in value]
+    if isinstance(value, enum.Enum):
+        return {"__enum__": f"{type(value).__module__}.{type(value).__qualname__}", "value": plain(value.value)}
+    if isinstance(value, (fractions.Fraction, decimal.Decimal)):
+        return {"__type__": type(value).__qualname__, "value": str(value)}
+    if isinstance(value, (bytes, bytearray)):
+        return {"__type__": type(value).__qualname__, "hex": bytes(value).hex()}
     if isinstance(value, functools.partial):
         return {"__partial__": plain(value.func), "args": plain(value.args), "keywords": plain(value.keywords)}
     if isinstance(value, types.FunctionType):
@@ -761,7 +810,10 @@ def _draft_fingerprint_at(spec: ExperimentSpec, drafter: Any, dials: Mapping[str
         world, task = drafter(trial_seed.child("draft"), dials, **dict(spec.drafter_kwargs or {}))
     except Exception as exc:  # noqa: BLE001 — recorded, compared, never a refusal here
         return f"{DRAFT_FINGERPRINT_SCHEME}:error:{type(exc).__name__}"
-    return draft_fingerprint(world, task)
+    try:
+        return draft_fingerprint(world, task)
+    except Exception as exc:  # noqa: BLE001 — as above: a fact compared, never a traceback
+        return f"{DRAFT_FINGERPRINT_SCHEME}:fingerprint-error:{type(exc).__name__}"
 
 
 def draft_fingerprint_violation(
@@ -786,10 +838,10 @@ def draft_fingerprint_violation(
         return None
     return (
         f"run_experiment: resume=True but the drafted trial(s) {moved} differ from the ones "
-        f"{manifest_path} recorded (draft_fingerprints) — the spec's world or task was edited since "
-        "the records were drawn (a !task parameter or binding, the molecule or reaction order, or a "
-        "draw only a later trial makes), so new trials would run another task than the records; "
-        "start a new out_dir"
+        f"{manifest_path} recorded (draft_fingerprints) — the spec's world or task was edited, or the "
+        "code that drafts it changed, since the records were drawn (a !task parameter or binding, the "
+        "molecule or reaction order, a draw only a later trial makes, or a drafter or library change), "
+        "so new trials would run another task than the records; start a new out_dir"
     )
 
 
@@ -953,9 +1005,17 @@ def draft_conditions(
                 "(a drafter fault, not a config refusal: the run would crash on this draft)"
             )
             continue
-        fingerprints[label] = world_fingerprint(world)
+        try:
+            world_digest, draft_digest = world_fingerprint(world), draft_fingerprint(world, task)
+        except Exception as exc:  # noqa: BLE001 — a verdict, never a traceback (row 1430 verifier L4)
+            refusals.append(
+                f"{spec.drafter}: condition {cond} — fingerprint error {type(exc).__name__}: {exc} "
+                "(the drafted trial cannot be fingerprinted, so a resume could not verify it)"
+            )
+            continue
+        fingerprints[label] = world_digest
         by_index = drafts.setdefault(label, {})
-        by_index["0"] = draft_fingerprint(world, task)
+        by_index["0"] = draft_digest
         for index in fingerprint_indices(spec)[1:]:
             by_index[str(index)] = _draft_fingerprint_at(spec, drafter, dials, base.child(f"{seed_label}/{index}"))
         # The brief, built exactly as the run builds it before turn 0: every
