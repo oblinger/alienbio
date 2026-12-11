@@ -346,7 +346,11 @@ def _validate_agent_fields(spec: "ExperimentSpec") -> None:
 #: 10^10 cells in 60 bytes), not the preview: ``--dry`` and the run's
 #: preflight draft one world per condition as plain Python outside the
 #: evaluation clock, so a grid's preview costs one draft per condition by
-#: design (a 1000-level axis is about a minute). Far above every grid in
+#: design. Measured 2026-12-11 (row 1430 verifier L9) on ``pressure`` with
+#: ``trials_per_condition >= 2`` (a second, last-trial draft per condition
+#: for ``draft_fingerprints``): about 0.075 s CPU a condition, so a grid at
+#: the bound previews in about 300 s CPU (5 min; 15 min wall on a loaded
+#: machine), one trial per condition about half that. Far above every grid in
 #: use (AUP's largest is 27, phase 2's cube) — a factorial is the
 #: framework's core shape, so the cap is a sanity bound, not a budget.
 MAX_CONDITIONS = 4096

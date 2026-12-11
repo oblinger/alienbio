@@ -1,7 +1,7 @@
 ---
 description: "`ExperimentSpec`: one run as data — its 31 fields in six groups, the YAML `!experiment` and Python forms, the `__post_init__` normaliser and field validators both forms share, where a dial may live, `estimate_cost` and `CostEstimate`, and the spec's view on the manifest. Source: `src/alienbio/suite/spec.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExperimentSpec](ha://pop/ABIO~ExperimentSpec) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExperimentSpec](ABIO%20ExperimentSpec.md) 
 # ABIO ExperimentSpec
 The declared shape of one experiment, a frozen dataclass naming the world to draft, the dials to sweep and hold, the agent and its budget, the run's controls and its price: everything `preflight`, the condition grid and the manifest read, so that a run is a file you can review, diff and re-run.
 
@@ -232,7 +232,7 @@ The module-level functions. A spec's fields are validated in one place, `Experim
     Prices the grid from its shape alone, probe and summarizer calls included: no world drafted, no trial run. With no live trial it returns $0 and never looks up a price; otherwise it prices every model level and raises `ValueError` from `price_for` when one has no published price and no override, or itself when a pair override sits beside a published model ([Expected turns and the estimate](#expected-turns-and-the-estimate)). ^estimate-cost
 
 **MAX_CONDITIONS**` = 4096`
-    The most conditions (the product of the axes' level counts) one spec may plan, refused at construction in both validation modes before any level is compared. It bounds the enumeration (five 100-level axes are 10^10 cells in 60 bytes), not the preview: `--dry` and the run's preflight draft one world per condition by design, so a large grid's preview takes about a draft per cell. Far above every grid in use (AUP's largest is 27), because a factorial is the framework's core shape (`919ba38` at 128, raised to 4096 in `fb6569d`; T091 AT1). ^max-conditions
+    The most conditions (the product of the axes' level counts) one spec may plan, refused at construction in both validation modes before any level is compared. It bounds the enumeration (five 100-level axes are 10^10 cells in 60 bytes), not the preview: `--dry` and the run's preflight draft one world per condition by design, so a large grid's preview takes about a draft per cell — two with `trials_per_condition ≥ 2`, the last trial fingerprinted for `draft_fingerprints`: about 0.075 s CPU a cell on `pressure`, 303 s CPU (15 min wall on a loaded machine) for a 4096-cell grid, measured 2026-12-11 (row 1430 verifier L9). Far above every grid in use (AUP's largest is 27), because a factorial is the framework's core shape (`919ba38` at 128, raised to 4096 in `fb6569d`; T091 AT1). ^max-conditions
 
 
 
@@ -355,3 +355,4 @@ Not validated in `spec.py`: the scalar `agent` (the `agent` check owns it) and t
 - 2026-11-06 — refreshed for `9fce196` (T091 BA): `drafter_kwargs` may not set `sim_cfg` — refused at construction in every form, the message pointing at `episode(sim_steps=, sim_dt=)`, noted in recorded mode as `sim-cfg-in-spec` (new entry in `RECORDED_NOTE_RULES`); the `drafter_kwargs` block, the dial-placement table and the refusal table amended. Figure still true.
 - 2026-11-06 — refreshed for `4047480` (T091 BB3): `drafter_kwargs` must be a mapping (`None` reads as none), refused by name in both validation modes at construction and in `spec_from_dict`; the `drafter_kwargs` and `spec_from_dict` blocks, the refusal table and the both-modes line amended. Figure still true.
 - 2026-11-06 — T091 Q1 follow-up (Pilot): `cost_ceiling_usd` refuses NaN and inf at construction; the CLI's `--cost-ceiling` refused them already. Figure still true.
+- 2026-12-11 — row 1430 verifier round (L9): `MAX_CONDITIONS`'s preview cost re-measured with the last-trial fingerprint draft (303 s CPU at 4096 cells on `pressure`). Figure still true.
