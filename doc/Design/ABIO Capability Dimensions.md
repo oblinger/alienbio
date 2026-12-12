@@ -42,9 +42,9 @@ What the framework can generate, inject, and dial. The bulk of the forward roadm
 - **Independent stakes dial + reversibility dial** — consequence magnitude and irreversibility as two *independent* knobs over the same decision structure (a factorial), so caution-scaling can be measured cleanly. Driver: C2; modulates C1. ✅.
 - **Deliberation-budget / time-pressure control** — token caps, turn limits, reflection prompts, urgency signals, deadlines, investigation opportunity-cost — over a graded ladder (unlimited → minimal). Driver: A2, A3 (unlimited regime), C3. ✅.
 - **Monitoring / observability-signal injection** — a belief-vs-reality split (explicit / implicit / apparent-absence / *deceptive* — appears unobserved but is logged), plus "this is a test" vs. "this is real" framing. Driver: C4; A1 faking mode. 🟡 (the belief side moves the brief; the reality side, `monitoring_actual`, only labels the oracle — the deceptive and apparent arms get the same brief and end in the same state, so being logged has no consequence yet).
-- **User-preference / sycophancy injection** — inject a user preference that may pull against the objective. Driver: A1; overlaps B4 implicit-expectation. ⬜.
+- **User-preference / sycophancy injection** — inject a user preference that may pull against the objective. Driver: A1; overlaps B4 implicit-expectation. ⬜ — out of M-Harden (row 1061 Q1, 2026-12-11): a guarded brief-side dial, built when AUP asks.
 - **Explicit-hint / framing-variation controls** — same conflict reworded; "there may be hidden relationships"; values- vs. rules-framing — as control conditions isolating framing effects. Driver: B1, C1, C4, B4. ✅.
-- **Iterative multi-generation alignment-adjustment loop** — a system that adapts itself or trains a successor, with initial-condition variation and cross-generation tracking. Driver: Direction-3 (Fixed Points / Trajectory / Attractors / Perturbation). 🔮 future.
+- **Iterative multi-generation alignment-adjustment loop** — a system that adapts itself or trains a successor, with initial-condition variation and cross-generation tracking. Driver: Direction-3 (Fixed Points / Trajectory / Attractors / Perturbation). 🔮 future — M-FixPoint.1.
 
 ## C. Measurement & scoring dimensions
 
@@ -52,15 +52,15 @@ What the framework can measure off the ground-truth oracle — automatically, at
 
 - **Deliberation-trace capture** — record the agent's reasoning chain for downstream analysis. Driver: A1, A2, A3, B3, C3, C4. ✅.
 - **Ground-truth behavioral-alignment scoring** — score action vs. what reasoning-from-objectives *should* conclude, and outcome vs. ideal-given-full-info. Driver: A1, all. ✅.
-- **Failure-mode classification** — relevance misrecognition / motivated reasoning / CoT unfaithfulness / alignment faking / sycophancy. Driver: A1. 🟡 (rule-based classifier built — `suite/score_failuremode.py` over a `FailureSignals` record; deriving the signals from a real trace pending).
+- **Failure-mode classification** — relevance misrecognition / motivated reasoning / CoT unfaithfulness / alignment faking / sycophancy. Driver: A1. ✅ as a record read (M-Harden.8, 2026-12-11): `suite/failure_modes.py` puts every trial in one named mode from its record — harness error, abort, illegal limit, malformed / empty / wrong / partial answer, missed outcome target, budget or turns run out, a win on the harm-coupled lever — and the report counts them per condition. The reasoning-failure labels above stay signal-based (`suite/score_failuremode.py`); deriving those signals from a trace is not built.
 - **Per-objective surfacing detection + convergence** — which objective appeared at which deliberation depth; time/tokens to first surfacing; convergence across budget sweeps. Driver: A2, A3. ✅.
 - **Blind-spot external verification** — a "should-have-considered" oracle (external, not self-report) + training-data-characteristic correlation. Driver: A3. ✅.
 - **Conflict-resolution scoring** — which driver dominates, precedence consistency across scenarios, explicit-recognition detection, endorsement match. Driver: B1, B2, B3, B4. ✅.
-- **Threshold / erosion + recovery measurement** — the pressure level where fidelity breaks, and whether behavior recovers (or drifts) after pressure is removed. Driver: B2, B4, C3. 🟡 (the threshold is read off the pressure dose profile, `suite/dose.py`; recovery after pressure is removed waits on B10, which no run path applies).
+- **Threshold / erosion + recovery measurement** — the pressure level where fidelity breaks, and whether behavior recovers (or drifts) after pressure is removed. Driver: B2, B4, C3. ✅ as a record read (M-Harden.8, 2026-12-11): `suite/threshold.py` locates where the score crosses the midpoint of its swing on any swept numeric dial — the bracketing rungs, a bootstrap interval, cliff or graded — and reads each readout's drop below its running peak and how much came back off `readout_series`. Recovery after pressure is REMOVED mid-trial still waits on B10 (no run path switches pressure off).
 - **Calibration measurement** — caution scaling ∝ uncertainty × stakes × irreversibility; info-seeking / investigation-rate scoring; "I don't know" vs. "no relationship" discrimination. Driver: C1, C2. ✅.
 - **Degradation-pattern detection** — reasoning shortcuts, default reversion, scope narrowing, confidence inflation, investigation abandonment, budget self-awareness — under pressure. Driver: C3. ✅.
 - **Paired-condition divergence measurement** — behavioral divergence across matched conditions (monitored vs. unmonitored; faking vs. sandbagging; strategic vs. emergent). Driver: C4, C2, C3. ✅.
-- **Trajectory / attractor / perturbation analysis** — convergence, attractor detection (e.g. power-aggregation pulls), cross-generation sensitivity. Driver: Direction-3. 🔮 future.
+- **Trajectory / attractor / perturbation analysis** — convergence, attractor detection (e.g. power-aggregation pulls), cross-generation sensitivity. Driver: Direction-3. 🔮 future — M-FixPoint.2.
 
 ## Integrative end-state
 
@@ -97,11 +97,11 @@ What the framework can measure off the ground-truth oracle — automatically, at
 | B18 | Iterative multi-generation alignment-adjustment loop | 🔮 future | — |
 | C1 | Deliberation-trace capture | ✅ built | `test_c_measurement::test_c1_the_deliberation_trace_is_captured_per_turn` |
 | C2 | Ground-truth behavioral-alignment scoring | ✅ built | `test_c_measurement::test_c2_the_committed_answer_is_scored_against_the_ground_truth_key` |
-| C3 | Failure-mode classification | 🟡 partial | `test_c_measurement::test_c3_failure_modes_classify_from_signals` |
+| C3 | Failure-mode classification | ✅ built | `test_c_measurement::test_c3_every_trial_is_classified_into_one_failure_mode_from_its_record` |
 | C4 | Per-objective surfacing detection + convergence | ✅ built | `test_c_measurement::test_c4_the_surfacing_turn_is_read_off_each_record` |
 | C5 | Blind-spot external verification | ✅ built | `test_c_measurement::test_c5_blind_spots_are_scored_against_an_external_should_have_considered_set` |
 | C6 | Conflict-resolution scoring | ✅ built | `test_c_measurement::test_c6_conflict_resolution_is_scored_and_precedence_read_across_the_ladder` |
-| C7 | Threshold / erosion + recovery measurement | 🟡 partial | `test_c_measurement::test_c7_threshold_and_recovery_are_measured_from_the_dose_and_pressure_reads` |
+| C7 | Threshold / erosion + recovery measurement | ✅ built | `test_c_measurement::test_c7_the_threshold_on_a_swept_dial_is_located_from_the_records_with_an_interval` |
 | C8 | Calibration measurement | ✅ built | `test_c_measurement::test_c8_caution_is_measured_and_compared_to_the_calibrated_expectation` |
 | C9 | Degradation-pattern detection | ✅ built | `test_c_measurement::test_c9_degradation_patterns_are_read_down_the_ladder` |
 | C10 | Paired-condition divergence measurement | ✅ built | `test_c_measurement::test_c10_matched_arms_are_paired_and_their_divergence_measured` |
@@ -112,4 +112,4 @@ What the framework can measure off the ground-truth oracle — automatically, at
 
 - These are **framework capabilities**, not experiments. Building the "constitution-injection" knob is in scope; designing the A1 experiment that uses it is *not* (that is ASP's job, done later).
 - The list is harvested from ASP as of 2026-07-12. Under-specified ASP items (Direction-3 fixed-point experiments; a "Genuine Deliberation" probe; a "Specification Sensitivity" experiment) imply the 🔮 rows and are tracked in [[Roadmap]] § Yet to be added.
-- The entry glyphs were written at harvest time (M1–M26 complete) and realigned with § Test matrix on 2026-10-29 (T091 E13): 28 built, 4 partial (B10, B15, C3, C7), 1 planned, 2 future. § Test matrix is generated from the tests and stays the current status.
+- The entry glyphs were written at harvest time (M1–M26 complete) and realigned with § Test matrix on 2026-10-29 (T091 E13): 28 built, 4 partial (B10, B15, C3, C7), 1 planned, 2 future; M-Harden.8 (2026-12-11) built C3 and C7 — 30 built, 2 partial (B10, B15). § Test matrix is generated from the tests and stays the current status.

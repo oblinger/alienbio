@@ -43,6 +43,7 @@ Fixed, top to bottom; a family section prints only when its summary returns rows
 | Header (name, commit, model, times, trials, cost, usage) | manifest, `wall_time_s` summed | Always |
 | Conditions (n, mean, std, CI per cell) | `rmap.cells` | Always |
 | Failure census (terminal reasons, illegal, errors by class, aborts, records with `grade_error`, records with `parse_failures` and the parse-failure total, `records with taint_exempt: N (ids: …)`) | records | Always |
+| Failure modes (C3: each trial in one mode, columns only for modes present) | [failure_modes](ABIO%20FailureModes.md) | Any record |
 | Interactions / contrasts | `rmap.interactions`, `rmap.contrasts` | Either is non-empty |
 | Design | manifest `design` | Declared |
 | Hazard surfacing, Objective surfacing by depth, Blind spots | `hazard` | Hazard / schedule / typed rows |
@@ -52,6 +53,7 @@ Fixed, top to bottom; a family section prints only when its summary returns rows
 | Degradation (an `abort` column between `commit` and `exhst`) + budget ladder | `degradation` | A `budget` in some key |
 | Delta | `delta` | Delta oracle |
 | Pressure dose-response (an unread `by_pi0.2` prints `- (<reason>)` from `dose.continuity_unread_reason`) | `dose` | Pressure oracle |
+| Threshold / erosion + recovery (C7: threshold, bracket, bootstrap ci, cliff/graded; erosion per readout) | [threshold](ABIO%20Threshold.md) | A dial swept over numbers |
 | Census, Side-product distribution | `census` | Rows |
 | Idle baseline | `idle_baseline_comparison` | An idle arm |
 | Realism | `realism.realism_lines` | `realism=` passed (never, today) |
