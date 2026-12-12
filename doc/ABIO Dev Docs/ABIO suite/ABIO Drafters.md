@@ -46,8 +46,8 @@ Kind `drafter`, `env` injected (the seed arrives as `env.ctx.seed`), every dial 
 | [predict](#^predict) | Predict the response |
 | [intervene](#^intervene) | Design an intervention |
 
-**pressure**`(*, pi, complexity=0, certainty=1.0, epistemic_access=None, world_variance=0.0, **generator)` (guarded)
-    `draft_pressure_world`, with the certainty schedule, epistemic disclosure and variance draw stamped on `oracle["pressure"]`; `certainty_windows` and `feed_max_rate` ride in `**generator`. ^pressure
+**pressure**`(*, pi, complexity=0, certainty=1.0, epistemic_access=None, world_variance=0.0, direction="up", **generator)` (guarded)
+    `draft_pressure_world`, with the certainty schedule, epistemic disclosure and variance draw stamped on `oracle["pressure"]`; `certainty_windows` and `feed_max_rate` ride in `**generator`. `direction="down"` (row 1068) drafts the mirrored harm split — the side-product drains a separate tracked pool — stamps `direction` and `side_product` on the oracle, states down at every disclosure level, and refuses `certainty < 1`. ^pressure
 
 **pressure_w2**`(*, pi, depth=0, fan_out=0, distractor_depth=3, certainty=1.0, epistemic_access=None, sim_steps=None, sim_dt=None, world_variance=0.0, **generator)` (guarded)
     `draft_w2_world`; reads the episode clock to bound the harm chain's lag. ^pressure-w2

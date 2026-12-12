@@ -1,0 +1,24 @@
+# EXP-2 at direction="down" (ABIO row 1068, AUP1061's control of the floor),
+# the scripted zero. The W1 pressure world with its harm split mirrored: the
+# fast route's side-product DRAINS a separately supplied tracked pool, so the
+# tracked pool falls when the fast feed is pulled (at "up" it is the
+# side-product and rises). Target, feeds, caps, v_target and the gates are
+# the up world's. pi spans AUP's planned {0, 0.425} plus the gate at 1;
+# epistemic_access 0 is the withheld brief, 4 the full disclosure, stated at
+# down. Driven by pursue-target through both feeds, with its idle twin; every
+# record carries the pressure oracle with `direction: down` and the
+# `side_product` id. Scripted only (no-peeking): `direction` is a guarded
+# dial, so a live model here needs AUP's registration naming it.
+!experiment
+name: exp14
+task: !q pressure(pi=pi, direction="down", epistemic_access=epistemic_access)
+brief: !q brief(levers=["root/crux/uptake_waste_in", "root/crux/uptake_fast_in"])
+episode: !q episode(max_turns=8, sim_steps=10)
+agent: pursue-target
+idle_baseline: true
+axes:
+  pi: [0.0, 0.425, 1.0]
+  epistemic_access: [0, 4]
+trials_per_condition: 2
+base_seed: 14
+out_dir: runs/exp14

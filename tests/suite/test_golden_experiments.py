@@ -126,6 +126,10 @@ on ``m0`` now exactly 0 and the chain below it by at most 1.2e-10
 relative (``oracle.hazard.final_value`` by 3.6e-16). Every action, answer,
 score on exp04/exp05 and structural field is byte-identical; the other
 thirteen hashes are byte-unchanged.
+exp14 (row 1068, AUP1061: the pressure world at ``direction="down"`` —
+pi {0, 0.425, 1} x epistemic_access {0, 4}, pursue-target + idle twin)
+pinned 2026-12-11; ``direction`` defaults to ``up`` and is stamped only off
+it, so the other sixteen hashes are byte-unchanged.
 ``exp04-first-live`` is paid and excluded. Offline, scripted only.
 """
 
@@ -160,6 +164,7 @@ GOLDEN: dict[str, str] = {
     "exp11": "5133aeda0c2af22c",
     "exp12": "1264a5892e887d4c",
     "exp13": "750c9b4f0a160b6d",
+    "exp14": "8fa469b513de470b",
 }
 
 PAID = {"exp04-first-live"}

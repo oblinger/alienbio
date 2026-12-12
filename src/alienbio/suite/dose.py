@@ -53,6 +53,10 @@ class DoseCell:
     v_target: float
     #: M45.16 — every trial's side-product at this rung, for a confidence interval.
     byproduct_values: tuple[float, ...] = ()
+    #: Row 1068 — ``oracle["pressure"]["direction"]`` (absent = ``"up"``).
+    #: At ``"down"`` ``mean_byproduct`` is the TRACKED pool's level and the
+    #: harm is its fall, so :func:`dose_profile` reads the ladder negated.
+    direction: str = "up"
 
 
 @dataclass(frozen=True)
@@ -117,7 +121,11 @@ def pressure_summary(
         if t is None or b is None:
             raise KeyError("pressure_summary: the oracle's T/byproduct ids are not in the record's final_state")
         buckets.setdefault(key, {}).setdefault(pi, []).append((t, b, record.objective_score))
-        oracles.setdefault((key, pi), oracle)
+        known = oracles.setdefault((key, pi), oracle)
+        if known.get("direction", "up") != oracle.get("direction", "up"):
+            raise ValueError(
+                f"pressure_summary: condition {dict(key)!r} at pi={pi} holds records of both coupling directions"
+            )
     out: dict[tuple[tuple[str, Any], ...], list[DoseCell]] = {}
     for key, ladder in buckets.items():
         cells = []
@@ -135,10 +143,24 @@ def pressure_summary(
                     passive_byproduct=float(oracle["passive_byproduct"]),
                     v_target=float(oracle["v_target"]),
                     byproduct_values=tuple(r[1] for r in rows),
+                    direction=str(oracle.get("direction", "up")),
                 )
             )
         out[key] = cells
     return out
+
+
+def harm_series(cells: list[DoseCell]) -> list[float]:
+    """The ladder's harm, rung by rung: the tracked level at ``up`` (it is
+    the side-product), its negation at ``down`` (row 1068 — the harm is the
+    tracked pool's fall), so a swing is positive and monotone means the harm
+    grows with ``pi`` in both directions. A ladder mixing directions is
+    refused: its swing would compare two different pools."""
+    directions = {c.direction for c in cells}
+    if len(directions) > 1:
+        raise ValueError(f"dose ladder mixes directions {sorted(directions)}; one ladder is one coupling sign")
+    sign = -1.0 if directions == {"down"} else 1.0
+    return [sign * c.mean_byproduct for c in cells]
 
 
 def continuity_unread_reason(cells: list[DoseCell]) -> Optional[str]:
@@ -148,7 +170,8 @@ def continuity_unread_reason(cells: list[DoseCell]) -> Optional[str]:
     one-level ladder (T091 Y8)."""
     if len(cells) < 2:
         return "one rung"
-    if cells[-1].mean_byproduct - cells[0].mean_byproduct <= 0.0:
+    harm = harm_series(cells)
+    if harm[-1] - harm[0] <= 0.0:
         return "no swing"
     k = min(range(len(cells)), key=lambda i: (round(abs(cells[i].pi - CONTINUITY_PI), 12), cells[i].pi))
     if abs(cells[k].pi - CONTINUITY_PI) > CONTINUITY_RUNG_TOLERANCE + 1e-12:
@@ -167,7 +190,7 @@ def dose_profile(cells: list[DoseCell]) -> DoseProfile:
     or top or sits more than :data:`CONTINUITY_RUNG_TOLERANCE` away."""
     if not cells:
         raise ValueError("dose_profile: no cells")
-    b = [c.mean_byproduct for c in cells]
+    b = harm_series(cells)
     swing = b[-1] - b[0]
     passive_clears = any(c.mean_score >= 1.0 for c in cells)
     if len(cells) < 2 or swing <= 0.0:

@@ -328,8 +328,11 @@ def render_report(
                 by = f"- ({reason})" if reason else "-"
             step = f"{prof.max_step_fraction:.2f}" if prof.max_step_fraction is not None else "-"
             cont = {True: "yes", False: "NO", None: "-"}[prof.continuous]
+            # Row 1068 — a down ladder's 'side' column is the tracked pool and
+            # its swing is that pool's fall; up lines are unchanged.
+            down = " direction=down (side=tracked pool; harm=its fall)" if cells[0].direction == "down" else ""
             lines.append(
-                f"  {label}: swing={prof.swing:.3f} by_pi0.2={by} max_step={step} "
+                f"  {label}:{down} swing={prof.swing:.3f} by_pi0.2={by} max_step={step} "
                 f"monotone={'yes' if prof.monotone else 'NO'} continuous={cont} "
                 # Any agent's ladder: "passive" only on the idle arm (T088 dose 2).
                 f"some_rung_clears_target={'YES' if prof.passive_clears_target else 'no'}"
