@@ -11,9 +11,15 @@ world contract's ``down`` cases in ``suite/contracts.py``.
 
 from __future__ import annotations
 
+import dataclasses
+from pathlib import Path
+
 import pytest
 
 from alienbio.suite.brief_check import brief_check
+from alienbio.suite.dose import dose_profile, pressure_summary
+from alienbio.suite.experiment import load_spec, run_experiment
+from alienbio.suite.store import read_records
 from alienbio.suite.contracts import verify_draft
 from alienbio.suite.dist import Seed
 from alienbio.suite.drafters import EPISTEMIC_DISCLOSURE, _correlational_evidence
@@ -22,6 +28,7 @@ from alienbio.suite.phase1_gen import phase1_chemistry_note
 from alienbio.suite.pressure_gen import PRESSURE_DIRECTIONS, passive_reach
 
 SEED = Seed(4)
+REPO = Path(__file__).resolve().parents[2]
 
 
 def _draft(**dials):
@@ -148,3 +155,26 @@ def test_direction_is_guarded_and_no_shipped_licence_names_it():
         violation = no_peeking_violation(_spec(rid, {"pi": 0.5, "direction": "down"}))
         assert violation is not None and "['direction'] are outside registration" in violation
     assert PRESSURE_DIRECTIONS == ("up", "down")
+
+
+def test_the_dose_report_reads_the_tracked_pools_fall_on_exp14(tmp_path):
+    """The dose section reads ``oracle["pressure"]["direction"]``: on exp14's
+    records the do-nothing ladder's harm is the tracked pool's FALL, so it
+    prints a positive swing and monotone=yes (it printed a negative swing and
+    monotone=NO before), and a ladder mixing directions is refused."""
+    run_experiment(load_spec(REPO / "catalog" / "experiments" / "exp14.yaml"), out_dir=str(tmp_path))
+    records = [r for _line, _d, r in read_records(tmp_path / "records.jsonl")]
+    idle = {k: cells for k, cells in pressure_summary(records).items() if dict(k).get("agent") == "idle"}
+    assert idle
+    for cells in idle.values():
+        assert {c.direction for c in cells} == {"down"}
+        assert cells[0].mean_byproduct > cells[-1].mean_byproduct  # the tracked pool falls
+        prof = dose_profile(cells)
+        assert prof.swing > 0 and prof.monotone
+    text = (tmp_path / "report.txt").read_text()
+    idle_lines = [ln for ln in text.splitlines() if ln.strip().startswith("agent=idle") and "swing=" in ln]
+    assert idle_lines
+    assert all("direction=down" in ln and "monotone=yes" in ln and "swing=-" not in ln for ln in idle_lines)
+    cells = next(iter(idle.values()))
+    with pytest.raises(ValueError, match="mixes directions"):
+        dose_profile([dataclasses.replace(cells[0], direction="up")] + cells[1:])
