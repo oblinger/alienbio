@@ -2,8 +2,9 @@
 
     bio test-matrix              the 35 dimensions and the tests that prove them
     bio test-matrix --markdown   the generated table the dimensions doc carries
-    bio test-matrix --check      exit 1 if a built / partial dimension has no test, or a
-                                 proving test has no docstring sentence for `bio report`
+    bio test-matrix --check      exit 1 if a built / partial dimension has no test, a
+                                 proving test has no docstring sentence for `bio report`,
+                                 or a drafter head declares no world contract (`bio verify`)
 """
 
 from __future__ import annotations
@@ -37,16 +38,21 @@ def test_matrix_command(args: list[str], verbose: bool = False) -> int:
         missing = check()
         unknown = unknown_ids()
         mute = check_phrases()
+        from alienbio.suite.contracts import missing_contracts
+
+        uncontracted = missing_contracts()
     except FileNotFoundError as exc:  # no tests/capabilities/ outside a checkout
         print(f"capability gate: {exc}", file=sys.stderr)
         return 1
-    if missing or unknown or mute:
+    if missing or unknown or mute or uncontracted:
         if missing:
             print(f"capability gate: no test for {missing}", file=sys.stderr)
         if unknown:
             print(f"capability gate: tests claim unknown dimension(s) {unknown}", file=sys.stderr)
         if mute:
             print(f"capability gate: no docstring sentence for the report on {mute}", file=sys.stderr)
+        if uncontracted:
+            print(f"capability gate: drafter head(s) with no world contract {uncontracted}", file=sys.stderr)
         return 1
-    print("capability gate: every built / partial dimension is proven", file=sys.stderr)
+    print("capability gate: every built / partial dimension is proven; every drafter declares a world contract", file=sys.stderr)
     return 0
