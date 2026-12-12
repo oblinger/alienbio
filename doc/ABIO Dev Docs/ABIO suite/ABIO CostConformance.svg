@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="900" viewBox="0 0 1100 450" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <polygon id="arrowhead-shape" points="0,0 10,5 0,10" fill="#1e1e1e"/>
+    </marker>
+  </defs>
+  <rect id="bg" x="0" y="0" width="1100" height="450" fill="#ffffff"/>
+
+  <g id="n-est">
+    <rect id="n-est-box" x="20" y="40" width="260" height="100" rx="10" fill="#fff4e6" stroke="#1e1e1e" stroke-width="2"/>
+    <text id="n-est-name" x="150" y="66" font-size="18" font-weight="600" text-anchor="middle">estimate_cost(spec)</text>
+    <text id="n-est-k1" x="150" y="90" font-size="13" text-anchor="middle">usd / llm_trials</text>
+    <text id="n-est-k2" x="150" y="108" font-size="13" text-anchor="middle">pinned on the manifest at start</text>
+  </g>
+  <g id="n-act">
+    <rect id="n-act-box" x="20" y="240" width="260" height="120" rx="10" fill="#fff4e6" stroke="#1e1e1e" stroke-width="2"/>
+    <text id="n-act-name" x="150" y="266" font-size="18" font-weight="600" text-anchor="middle">measure_actual</text>
+    <text id="n-act-k1" x="150" y="290" font-size="13" text-anchor="middle">records.jsonl: agent == llm,</text>
+    <text id="n-act-k2" x="150" y="308" font-size="13" text-anchor="middle">not is_error; priced per line</text>
+    <text id="n-act-k3" x="150" y="326" font-size="13" text-anchor="middle">($0 estimate: every line)</text>
+  </g>
+  <g id="n-cmp">
+    <rect id="n-cmp-box" x="380" y="140" width="260" height="120" rx="10" fill="#bac8ff" stroke="#1e1e1e" stroke-width="2"/>
+    <text id="n-cmp-name" x="510" y="166" font-size="18" font-weight="600" text-anchor="middle">compare_cost</text>
+    <text id="n-cmp-k1" x="510" y="190" font-size="13" text-anchor="middle">ratio = actual / estimate</text>
+    <text id="n-cmp-k2" x="510" y="208" font-size="13" text-anchor="middle">symmetric: 0.4 ≡ 2.5</text>
+    <text id="n-cmp-k3" x="510" y="226" font-size="13" text-anchor="middle">$0 vs $0 → 1.0; spend on $0 → inf</text>
+  </g>
+  <line id="e-est-cmp" x1="280" y1="90" x2="380" y2="170" stroke="#1e1e1e" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <line id="e-act-cmp" x1="280" y1="300" x2="380" y2="230" stroke="#1e1e1e" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+  <g id="n-ok">
+    <rect id="n-ok-box" x="740" y="30" width="330" height="60" rx="10" fill="#d3f9d8" stroke="#1e1e1e" stroke-width="2"/>
+    <text id="n-ok-name" x="905" y="56" font-size="16" font-weight="600" text-anchor="middle">ok / zero</text>
+    <text id="n-ok-k1" x="905" y="76" font-size="13" text-anchor="middle">within 1.5x — stamped only</text>
+  </g>
+  <g id="n-warn">
+    <rect id="n-warn-box" x="740" y="120" width="330" height="60" rx="10" fill="#fff3bf" stroke="#1e1e1e" stroke-width="2"/>
+    <text id="n-warn-name" x="905" y="146" font-size="16" font-weight="600" text-anchor="middle">warn</text>
+    <text id="n-warn-k1" x="905" y="166" font-size="13" text-anchor="middle">beyond 1.5x — a cost: line via notes</text>
+  </g>
+  <g id="n-fail">
+    <rect id="n-fail-box" x="740" y="210" width="330" height="60" rx="10" fill="#ffc9c9" stroke="#1e1e1e" stroke-width="2"/>
+    <text id="n-fail-name" x="905" y="236" font-size="16" font-weight="600" text-anchor="middle">fail</text>
+    <text id="n-fail-k1" x="905" y="256" font-size="13" text-anchor="middle">beyond --cost-band — CostBandError, exit 1</text>
+  </g>
+  <g id="n-un">
+    <rect id="n-un-box" x="740" y="300" width="330" height="60" rx="10" fill="#e9ecef" stroke="#1e1e1e" stroke-width="2"/>
+    <text id="n-un-name" x="905" y="326" font-size="16" font-weight="600" text-anchor="middle">unmeasured</text>
+    <text id="n-un-k1" x="905" y="346" font-size="13" text-anchor="middle">no clean llm trial — no ratio</text>
+  </g>
+  <line id="e-cmp-ok" x1="640" y1="170" x2="740" y2="60" stroke="#1e1e1e" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <line id="e-cmp-warn" x1="640" y1="190" x2="740" y2="150" stroke="#1e1e1e" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <line id="e-cmp-fail" x1="640" y1="210" x2="740" y2="240" stroke="#1e1e1e" stroke-width="2" marker-end="url(#arrowhead)"/>
+  <line id="e-cmp-un" x1="640" y1="230" x2="740" y2="330" stroke="#1e1e1e" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+  <text id="foot" x="550" y="420" font-size="13" text-anchor="middle" fill="#495057">stamped as manifest.json cost_conformance at the end of every finished run, fresh or resumed</text>
+</svg>
