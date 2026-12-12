@@ -1,7 +1,7 @@
 ---
 description: "`faults`: fault injection at the provider seam (M-Harden.4) — `FlakyProvider` wraps any `llm_fn` and fails chosen calls as a provider fails them (HTTP 400/429/500, timeout, truncated JSON, a malformed action, empty content), at a seeded rate, on declared turns or on declared call positions. Source: `src/alienbio/suite/faults.py`."
 ---
-:>> 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Faults](ABIO%20Faults.md) 
 # ABIO Faults
 A wrapper around a model-call function that makes chosen calls fail, so the paths that only run after a failed call — the error record, the provider retry, the schema retry, the ceilings, `resume`, `aggregate` — are reached by ordinary tests.
 

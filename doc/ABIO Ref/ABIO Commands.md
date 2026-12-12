@@ -1,4 +1,4 @@
-:>> [ABIO](../ABIO.md) → [ABIO Ref](ABIO%20Ref.md) → [ABIO Commands](ha://pop/ABIO~Commands) 
+:>> [ABIO](../ABIO.md) → [ABIO Ref](ABIO%20Ref.md) → [ABIO Commands](ABIO%20Commands.md) 
 # Commands
 The reference for the `bio` CLI's four commands — `suite`, `report`, `test-matrix` and `config` — with their subcommands and flags.
 

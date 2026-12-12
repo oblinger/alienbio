@@ -1,7 +1,7 @@
 ---
 description: "`failure_modes`: C3's readout — every trial record put in exactly one named failure mode by fixed rules over what the record carries, counted per condition for the report. Source: `src/alienbio/suite/failure_modes.py`."
 ---
-:>> 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO FailureModes](ABIO%20FailureModes.md) 
 # ABIO FailureModes
 The analysis family that names why each trial did not score — or how it scored — from its record alone: harness error, an abort, the illegal-action limit, a malformed or empty or wrong answer, a missed outcome target, running out of budget or turns, or a win bought on the harm-coupled lever.
 

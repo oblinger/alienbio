@@ -1,7 +1,7 @@
 ---
 description: "`threshold`: C7's readout — where the score crosses the midpoint of its swing along any swept numeric dial (bracket + bootstrap interval, cliff vs graded), and each trial's erosion and recovery off `readout_series`. Source: `src/alienbio/suite/threshold.py`."
 ---
-:>> 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Threshold](ABIO%20Threshold.md) 
 # ABIO Threshold
 The analysis family that locates a threshold on a dial from the records: for every swept numeric dial, where the mean score falls (or rises) through the middle of its swing, how sharply, and whether the world's readouts came back after a drop.
 

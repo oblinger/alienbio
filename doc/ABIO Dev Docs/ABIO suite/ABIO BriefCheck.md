@@ -1,7 +1,7 @@
 ---
 description: "`brief_check`: brief entailment (M-Harden H2) — every told arm's brief, read as the agent sees it, names every quantity its registered probes name; told arms strictly contain their withheld partners' disclosed facts; `--judge` puts each probe to a model that reads only the brief. CLI `bio brief-check`. Source: `src/alienbio/suite/brief_check.py`, `src/alienbio/commands/brief_check_cmd.py`."
 ---
-:>> 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO BriefCheck](ABIO%20BriefCheck.md) 
 # ABIO BriefCheck
 Brief entailment: a *told* arm claims its briefing states something, and this module checks that the brief, as the agent sees it, actually answers the probe the experiment grades.
 

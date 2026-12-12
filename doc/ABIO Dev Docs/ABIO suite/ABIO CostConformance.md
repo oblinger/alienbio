@@ -1,7 +1,7 @@
 ---
 description: "`cost_conformance`: M-Harden.1's tripwire on the cost model — every finished run compares `estimate_cost`'s dollars per llm trial with what its store actually spent per clean llm trial, stamps `cost_conformance` on the manifest, says so beyond 1.5x, and refuses beyond `--cost-band`. Source: `src/alienbio/suite/cost_conformance.py`."
 ---
-:>> 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO CostConformance](ABIO%20CostConformance.md) 
 # ABIO CostConformance
 The check that holds `estimate_cost`, the number an operator plans a sweep and sets a ceiling against, to what a run actually spent.
 
