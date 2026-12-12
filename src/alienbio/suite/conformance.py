@@ -111,6 +111,7 @@ __all__ = [
     "check_usage",
     "conformance_arms",
     "fake_policy",
+    "framework_drafters",
     "ledger_line",
     "plan_arms",
     "provider_seam",
@@ -175,8 +176,17 @@ class ConformanceArm:
         return f"{self.drafter}/{self.label}"
 
 
+def framework_drafters() -> list[str]:
+    """The framework's own drafter heads (defined under ``alienbio.``), sorted —
+    not the heads a catalog example's helper module registers at load time
+    (the rule ``tests/suite/test_contracts.py`` uses)."""
+    from .drafters import drafter_heads
+
+    return sorted(n for n, h in drafter_heads().items() if h.fn.__module__.startswith("alienbio."))
+
+
 def conformance_arms(drafters: Optional[Sequence[str]] = None) -> list[ConformanceArm]:
-    """Every arm of every drafter (or of ``drafters``), in drafter order.
+    """Every arm of every framework drafter (or of ``drafters``), in drafter order.
 
     A drafter in ``DISCLOSURE_REGISTRY`` contributes each registered arm
     except one declared ``same_as`` another (the same brief twice), probed
@@ -187,7 +197,7 @@ def conformance_arms(drafters: Optional[Sequence[str]] = None) -> list[Conforman
         ValueError: a named drafter is not a registered head, or has neither
             a disclosure entry nor a world contract.
     """
-    names = sorted(DRAFTERS) if drafters is None else list(drafters)
+    names = framework_drafters() if drafters is None else list(drafters)
     unknown = [n for n in names if n not in DRAFTERS]
     if unknown:
         raise ValueError(

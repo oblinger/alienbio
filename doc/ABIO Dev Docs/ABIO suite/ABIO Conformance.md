@@ -10,7 +10,7 @@ Each arm runs as a one-condition experiment through `experiment.run_experiment` 
 
 
 ## Arms
-A drafter in `brief_check.DISCLOSURE_REGISTRY` ([ABIO BriefCheck](ABIO%20BriefCheck.md)) contributes each registered arm except one declared `same_as` another: `phase1_pressure` 9 (told/withheld, the down pair, `describe_the_link`, `epistemic_access` 1–4), `pressure` and `pressure_w2` 5 each (withheld, levels 1–4). Every other drafter runs once, `plain`, at its first world-contract case ([ABIO Contracts](ABIO%20Contracts.md)). 28 arms over 12 drafters.
+A drafter in `brief_check.DISCLOSURE_REGISTRY` ([ABIO BriefCheck](ABIO%20BriefCheck.md)) contributes each registered arm except one declared `same_as` another: `phase1_pressure` 9 (told/withheld, the down pair, `describe_the_link`, `epistemic_access` 1–4), `pressure` and `pressure_w2` 5 each (withheld, levels 1–4). Every other framework drafter (heads defined under `alienbio.`; a catalog example's own head is not one) runs once, `plain`, at its first world-contract case ([ABIO Contracts](ABIO%20Contracts.md)). 28 arms over 12 drafters.
 
 A guarded drafter declares the levers its world caps (`setup["lever_caps"]`), else `levers=[]`. Every arm goes through pre-flight before anything runs; a refusal by `no-peeking` or `registration` skips the arm and names why, any other refusal fails the pass as a defect in the arm. Without `--registration` the guards admit 8 arms: `diagnose`, `discover`, `identify_pathway`, `intervene`, `predict`, and phase 1's `coupling_withheld`, `coupling_told`, `describe_the_link`.
 

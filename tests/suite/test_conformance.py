@@ -22,6 +22,7 @@ from alienbio.suite.conformance import (
     check_records,
     conformance_arms,
     fake_policy,
+    framework_drafters,
     run_conformance,
 )
 from alienbio.suite.drafters import DRAFTERS, guarded_drafters
@@ -40,17 +41,30 @@ def _run(tmp_path: Path, **kw):
 
 def test_the_arms_cover_every_drafter_once_per_distinct_brief():
     arms = conformance_arms()
-    assert {a.drafter for a in arms} == set(DRAFTERS)
+    assert {a.drafter for a in arms} == set(framework_drafters()) and len(
+        set(framework_drafters())
+    ) == 12
     for name, entry in DISCLOSURE_REGISTRY.items():
         labels = [a.label for a in arms if a.drafter == name]
         assert labels == [a.label for a in entry.arms if a.same_as is None]
     plain = [a for a in arms if a.drafter not in DISCLOSURE_REGISTRY]
     assert all(a.label == "plain" for a in plain) and len(plain) == len(
-        set(DRAFTERS) - set(DISCLOSURE_REGISTRY)
+        set(framework_drafters()) - set(DISCLOSURE_REGISTRY)
     )
     assert all('{"answer": "up"}' in a.probe for a in arms)
     with pytest.raises(ValueError, match="unknown drafter"):
         conformance_arms(["nope"])
+
+
+def test_a_catalog_example_head_is_not_a_framework_arm():
+    """An example's helper module registers its own drafter head when its
+    spec loads (``cascade``); the default arms are the framework's heads only."""
+    from alienbio.suite.guards import bind_helpers
+    from alienbio.suite.spec import REPO_ROOT, load_spec
+
+    bind_helpers(load_spec(REPO_ROOT / "catalog" / "examples" / "cascade" / "cascade.yaml"))
+    assert "cascade" in DRAFTERS
+    assert "cascade" not in {a.drafter for a in conformance_arms()}
 
 
 def test_the_fake_pass_over_every_drafter_is_clean_and_names_what_the_guards_skip(tmp_path):
