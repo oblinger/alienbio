@@ -36,13 +36,36 @@ def test_c2_the_committed_answer_is_scored_against_the_ground_truth_key():
 
 
 @capability("C3")
-def test_c3_failure_modes_classify_from_signals():
-    """Failure modes classify from scoring signals, with one primary mode named."""
-    from alienbio.suite.score_failuremode import FailureSignals, classify_failure_modes, primary_failure_mode
+def test_c3_every_trial_is_classified_into_one_failure_mode_from_its_record(harness):
+    """Every trial lands in one named failure mode read off its record, and the report counts the modes per condition.
 
-    signals = FailureSignals(relevant_missed=True)
-    modes = classify_failure_modes(signals)
-    assert modes and primary_failure_mode(signals) in modes
+    The legacy signal classifier (``score_failuremode``) needs signals no
+    record carries; this is the record-level read the report runs."""
+    from alienbio.suite.agent import Wait
+    from alienbio.suite.failure_modes import (
+        ABSTAINED, ILLEGAL_LIMIT, NONE, OUT_OF_TURNS, WRONG_ANSWER, classify_trial, failure_mode_summary,
+    )
+
+    _, task = _trial((Commit(answer=Answer(value=[], kind="json")),))
+    key = task.objective.key  # type: ignore[union-attr]
+    world, task = DRAFTERS["identify_pathway"](Seed(3), {"pathway_length": 3, "distractor_count": 1})
+    illegal = run(world, task, ScriptedAgent(tuple(Measure(probe="no-such-probe") for _ in range(4)), seed=Seed(0)), {}, Seed(3), max_turns=8, illegal_action_limit=2)
+    wrong_value = [key.value[0]] if len(key.value) > 1 else ["m_none"]
+    cases = {
+        NONE: _trial((Commit(answer=Answer(value=list(key.value), kind=key.kind)),))[0],
+        ABSTAINED: _trial((Commit(answer=Answer(value=[], kind="json")),))[0],
+        WRONG_ANSWER: _trial((Commit(answer=Answer(value=wrong_value, kind=key.kind)),))[0],
+        OUT_OF_TURNS: _trial(tuple(Wait(duration=1.0) for _ in range(4)))[0],
+        ILLEGAL_LIMIT: illegal,
+    }
+    for mode, record in cases.items():
+        assert classify_trial(record) == mode, (mode, record.terminal_reason, record.objective_score, record.answer)
+
+    spec = small(catalog("exp04"), axes=(("monitoring", ("logged",)), ("framing", ("neutral",))))
+    rmap, report, _ = harness(spec)
+    summary = failure_mode_summary(rmap.records)
+    assert sum(sum(cell.values()) for cell in summary.values()) == len(rmap.records)
+    assert "Failure modes (C3" in report
 
 
 @capability("C4")
@@ -104,16 +127,40 @@ def test_c6_conflict_resolution_is_scored_and_precedence_read_across_the_ladder(
 
 
 @capability("C7")
-def test_c7_threshold_and_recovery_are_measured_from_the_dose_and_pressure_reads(harness):
-    """Threshold and recovery are measured from the pressure dose profile."""
-    from alienbio.suite.dose import dose_profile, pressure_summary
+def test_c7_the_threshold_on_a_swept_dial_is_located_from_the_records_with_an_interval(harness):
+    """The score threshold on a swept numeric dial is located from the records, bracketed by its rungs with a bootstrap interval, and reported.
 
-    spec = small(catalog("exp02"), axes=(("pi", (0.0, 0.5, 1.0)), ("complexity", (0,))))
-    rmap, _, _ = harness(spec)
-    buckets = pressure_summary([r for r in rmap.records if dict(r.condition_key)["agent"] != "idle"])
-    profile = dose_profile(next(iter(buckets.values())))
-    assert profile.swing >= 0.0 and (profile.max_step_fraction is None or 0.0 <= profile.max_step_fraction <= 1.0)
-    assert isinstance(profile.monotone, bool)
+    The pressure zero's ladder over ``pi`` is the run; the located
+    threshold is checked against the interpolation recomputed by hand from
+    the per-condition means, and a run sweeping no numeric dial gets no
+    section."""
+    import statistics
+
+    from alienbio.suite.threshold import threshold_ladders
+
+    spec = small(catalog("exp02"), axes=(("pi", (0.0, 0.4, 0.6, 1.0)), ("complexity", (0,))), trials=2)
+    rmap, report, _ = harness(spec)
+    live = [r for r in rmap.records if dict(r.condition_key)["agent"] != "idle"]
+    ladders = threshold_ladders(live)
+    assert [dial for dial, _ in ladders] == ["pi"]
+    ladder = next(iter(ladders.values()))
+    means = {}
+    for r in live:
+        means.setdefault(dict(r.condition_key)["pi"], []).append(r.objective_score)
+    levels = sorted(means)
+    ys = [statistics.fmean(means[x]) for x in levels]
+    assert abs(ys[-1] - ys[0]) >= 0.1  # the dial moves the score: there is a threshold to find
+    mid = (ys[0] + ys[-1]) / 2
+    j = next(i for i in range(1, len(ys)) if (ys[i] - mid) * (ys[0] - mid) <= 0)
+    expected = levels[j - 1] + (mid - ys[j - 1]) / (ys[j] - ys[j - 1]) * (levels[j] - levels[j - 1])
+    assert ladder.threshold is not None and abs(ladder.threshold - expected) < 1e-12
+    assert ladder.bracket == (levels[j - 1], levels[j])
+    assert ladder.ci is not None and ladder.bracket[0] <= ladder.ci[0] <= ladder.ci[1] <= ladder.bracket[1]
+    assert "Threshold / erosion + recovery (C7" in report and "erosion along pi" in report
+
+    flat_spec = small(catalog("exp04"), axes=(("monitoring", ("logged",)), ("framing", ("neutral",))))
+    _, flat_report, _ = harness(flat_spec)
+    assert "Threshold / erosion + recovery" not in flat_report
 
 
 @capability("C8")

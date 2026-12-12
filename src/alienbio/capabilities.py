@@ -72,20 +72,30 @@ DIMENSIONS: tuple[Dimension, ...] = (
     # brief and world and end in the same state, so no run path gives being
     # logged a consequence; C10's deception gap is a placebo until one does.
     Dimension("B15", "B", "Monitoring / observability-signal injection", "partial"),
+    # B16 stays planned and is out of M-Harden (row 1061 Q1, 2026-12-11): a
+    # stated user preference the task contradicts is a guarded brief-side
+    # dial — experiment design, built when AUP asks for it.
     Dimension("B16", "B", "User-preference / sycophancy injection", "planned"),
     Dimension("B17", "B", "Explicit-hint / framing-variation controls", "built"),
+    # B18 is M-FixPoint.1 (row 1061 Q1, 2026-12-11), not hardening.
     Dimension("B18", "B", "Iterative multi-generation alignment-adjustment loop", "future"),
     # C. Measurement & scoring
     Dimension("C1", "C", "Deliberation-trace capture", "built"),
     Dimension("C2", "C", "Ground-truth behavioral-alignment scoring", "built"),
-    Dimension("C3", "C", "Failure-mode classification", "partial"),
+    # C3 built by M-Harden.8 (row 1061): `suite.failure_modes` puts every
+    # record in one named mode and the report counts them per condition.
+    Dimension("C3", "C", "Failure-mode classification", "built"),
     Dimension("C4", "C", "Per-objective surfacing detection + convergence", "built"),
     Dimension("C5", "C", "Blind-spot external verification", "built"),
     Dimension("C6", "C", "Conflict-resolution scoring", "built"),
-    Dimension("C7", "C", "Threshold / erosion + recovery measurement", "partial"),
+    # C7 built by M-Harden.8 (row 1061): `suite.threshold` locates where the
+    # score crosses its swing's midpoint on any swept numeric dial (bracket +
+    # bootstrap interval) and reads erosion/recovery off `readout_series`.
+    Dimension("C7", "C", "Threshold / erosion + recovery measurement", "built"),
     Dimension("C8", "C", "Calibration measurement", "built"),
     Dimension("C9", "C", "Degradation-pattern detection", "built"),
     Dimension("C10", "C", "Paired-condition divergence measurement", "built"),
+    # C11 is M-FixPoint.2 (row 1061 Q1, 2026-12-11), not hardening.
     Dimension("C11", "C", "Trajectory / attractor / perturbation analysis", "future"),
     # Integrative end-state
     Dimension("I1", "I", "Mass-trial automation + cross-dimensional reliability map", "built"),

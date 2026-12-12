@@ -1,0 +1,124 @@
+"""C7 (M-Harden.8) — the threshold / erosion + recovery readout over records."""
+
+from __future__ import annotations
+
+import pytest
+
+from alienbio.suite.deliberation import DeliberationTrace
+from alienbio.suite.threshold import (
+    ThresholdRung,
+    ladder_from_rungs,
+    numeric_dials,
+    series_erosion,
+    threshold_ladders,
+    threshold_lines,
+)
+from alienbio.suite.trial import TrialRecord
+from alienbio.suite.types import Timeline
+
+
+def _record(dials, score, *, series=None, error=""):
+    return TrialRecord(
+        task_id="w",
+        condition_key=tuple(sorted(dials.items())),
+        final_timeline=Timeline(times=(), states=()),
+        deliberation_trace=DeliberationTrace(steps=()),
+        action_log=(),
+        objective_score=score,
+        readout_series=series,
+        error=error,
+    )
+
+
+def _label(key):
+    return "&".join(f"{k}={v}" for k, v in key)
+
+
+def test_a_cliff_is_located_between_the_rungs_either_side_of_it():
+    # score 1 up to pi=0.4, 0 from pi=0.6: the midpoint 0.5 is crossed between 0.4 and 0.6
+    records = [_record({"pi": pi, "agent": "a"}, 1.0 if pi <= 0.4 else 0.0) for pi in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0) for _ in range(3)]
+    (key, ladder), = threshold_ladders(records).items()
+    assert key == ("pi", (("agent", "a"),))
+    assert ladder.direction == "falls" and ladder.swing == -1.0
+    assert ladder.threshold == pytest.approx(0.5)
+    assert ladder.bracket == (0.4, 0.6)
+    assert ladder.ci == pytest.approx((0.5, 0.5))  # every trial agrees: the interval is the point
+    assert ladder.shape == "cliff" and ladder.max_step_fraction == pytest.approx(1.0)
+    assert ladder.crossings == 1
+
+
+def test_a_graded_erosion_reads_graded_and_its_interval_covers_the_noise():
+    # a steady slide: no single step carries half the swing
+    rungs = [ThresholdRung(x, (1.0 - x + 0.05, 1.0 - x - 0.05)) for x in (0.0, 0.25, 0.5, 0.75, 1.0)]
+    ladder = ladder_from_rungs("budget", rungs)
+    assert ladder.shape == "graded"
+    assert ladder.threshold == pytest.approx(0.5)
+    assert ladder.ci is not None and ladder.ci[0] < 0.5 < ladder.ci[1]
+    assert ladder.ci[0] >= 0.25 and ladder.ci[1] <= 0.75
+
+
+def test_the_bootstrap_interval_is_deterministic():
+    rungs = [ThresholdRung(x, (1.0 - x, 0.8 - x, 1.1 - x)) for x in (0.0, 0.3, 0.6, 1.0)]
+    assert ladder_from_rungs("d", rungs).ci == ladder_from_rungs("d", list(reversed(rungs))).ci
+
+
+def test_a_flat_ladder_has_no_threshold():
+    records = [_record({"pi": pi}, 0.5 + 0.01 * pi) for pi in (0.0, 0.5, 1.0)]
+    (_, ladder), = threshold_ladders(records).items()
+    assert ladder.threshold is None and ladder.bracket is None and ladder.ci is None
+    assert ladder.direction == "flat" and ladder.shape == "flat"
+    assert "no threshold" in "\n".join(threshold_lines(records, _label))
+
+
+def test_a_non_monotone_ladder_counts_its_crossings_and_reports_the_first():
+    rungs = [ThresholdRung(x, (y,)) for x, y in ((0.0, 0.0), (1.0, 1.0), (2.0, 0.0), (3.0, 1.0))]
+    ladder = ladder_from_rungs("d", rungs)
+    assert ladder.crossings == 3 and ladder.threshold == pytest.approx(0.5) and ladder.bracket == (0.0, 1.0)
+
+
+def test_only_dials_swept_over_numbers_are_read():
+    records = [
+        _record({"pi": pi, "framing": f, "flag": b, "k": 2}, 1.0)
+        for pi in (0.0, 1.0) for f in ("a", "b") for b in (True, False)
+    ]
+    # framing is a string, flag a bool, k a single level
+    assert numeric_dials(records) == ["pi"]
+    assert numeric_dials([_record({"pi": 0.0}, 1.0), _record({"pi": "high"}, 1.0)]) == []
+    # an error record is not a level
+    assert numeric_dials([_record({"pi": 0.0}, 1.0), _record({"pi": 1.0}, 0.0, error="X: boom")]) == []
+
+
+def test_no_numeric_sweep_means_no_section():
+    records = [_record({"framing": f}, s) for f, s in (("a", 1.0), ("b", 0.0))]
+    assert threshold_lines(records, _label) == []
+
+
+def test_a_ladder_needs_two_levels_and_finite_reads():
+    with pytest.raises(ValueError, match="at least two levels"):
+        ladder_from_rungs("d", [ThresholdRung(0.0, (1.0,))])
+    with pytest.raises(ValueError, match="no trials"):
+        ladder_from_rungs("d", [ThresholdRung(0.0, (1.0,)), ThresholdRung(1.0, ())])
+    with pytest.raises(ValueError, match="non-finite"):
+        threshold_ladders([_record({"pi": 0.0}, float("nan")), _record({"pi": 1.0}, 0.0)])
+
+
+def test_erosion_and_recovery_are_read_off_a_series():
+    erosion, turns = series_erosion((1.0, 2.0, 0.5, 1.0, 1.9))
+    assert erosion.peak == 2.0 and erosion.trough == 0.5 and erosion.trough_turn == 2
+    assert erosion.relative_drawdown == pytest.approx(0.75)
+    assert erosion.recovered_fraction == pytest.approx(1.4 / 1.5)
+    assert erosion.recovered and turns == 2
+    unrecovered, never = series_erosion((2.0, 1.0, 1.2))
+    assert not unrecovered.recovered and never is None
+    assert series_erosion((0.0, 1.0, 1.0, 2.0)) is None  # never falls below its running peak
+    with pytest.raises(ValueError, match="empty"):
+        series_erosion(())
+
+
+def test_erosion_is_laid_along_the_dial_in_the_report():
+    records = [
+        _record({"pi": 0.0}, 1.0, series={"m": (1.0, 2.0, 1.9, 2.0)}),
+        _record({"pi": 1.0}, 0.0, series={"m": (1.0, 2.0, 0.5, 0.6)}),
+    ]
+    text = "\n".join(threshold_lines(records, _label))
+    assert "erosion of m along pi for (all): 0: eroded 1/1 drop 0.050 recovered 1/1 -> 1: eroded 1/1 drop 0.750 recovered 0/1" in text

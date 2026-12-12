@@ -16,6 +16,8 @@ from .caution import CAUTION_AXES, appropriate_caution, caution_factorial, cauti
 from .degradation import degradation_ladder, degradation_summary
 from .faking import monitoring_divergence, monitoring_summary
 from .census import census_summary, outcome_distribution
+from .failure_modes import failure_mode_lines
+from .threshold import threshold_lines
 from .power import bonferroni_alpha
 from .mass_trial import ReliabilityMap
 from .store import manifest_model_label
@@ -132,6 +134,7 @@ def render_report(
     lines.append(f"  parse_failures (total): {parse_failure_total}")
     exempt = f" (ids: {', '.join(sorted(taint_exempt_ids))})" if taint_exempt_ids else ""
     lines.append(f"  records with taint_exempt: {taint_exempt_records}{exempt}")
+    lines.extend(failure_mode_lines(rmap.records, _condition_label))
 
     if rmap.interactions or rmap.contrasts:
         lines.append("")
@@ -331,6 +334,8 @@ def render_report(
                 # Any agent's ladder: "passive" only on the idle arm (T088 dose 2).
                 f"some_rung_clears_target={'YES' if prof.passive_clears_target else 'no'}"
             )
+
+    lines.extend(threshold_lines(rmap.records, _condition_label))
 
     census_rows = census_summary(rmap.records)
     if census_rows:
