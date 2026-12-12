@@ -68,6 +68,11 @@ def is_molecule(node: Any) -> bool:
 
 # ---- the host: a hidden chain among distractors, under opaque per-seed ids --
 
+#: Every pool but the start rests at a level drawn from this range (row 1436).
+LEVEL_LO, LEVEL_HI = 0.5, 1.5
+#: The chain's start is seeded at this level — the mass the chain carries.
+START_LEVEL = 100.0
+
 @fn(summary="a chain of `pathway_length` molecules among `distractors` inert ones, every id opaque and drawn from the seed")
 def opaque_host(pathway_length: int, distractors: int, *, env: Any) -> WorldImpl:
     """The ``identify_pathway`` host (``pipeline.draft_world``'s shape: a
@@ -79,7 +84,13 @@ def opaque_host(pathway_length: int, distractors: int, *, env: Any) -> WorldImpl
     the answer and every seed shares one key. Here the chain and the
     distractors are dealt a seed-drawn permutation of ``m1`` … ``mN`` (zero-padded to one width) and
     the reactions one of ``x1`` … — the order is in the stoichiometry alone,
-    and the key varies with the seed."""
+    and the key varies with the seed.
+
+    No position or turn-0 level carries a role either (row 1436): the
+    molecules are declared — and so observed — in a per-seed shuffled
+    order, and every pool but the start rests at a level drawn from
+    [``LEVEL_LO``, ``LEVEL_HI``] whatever its role. The start keeps its 100
+    (the chain's mass); the question states it."""
     n, d = int(pathway_length), int(distractors)
     if n < MIN_PATHWAY_LENGTH or d < 0:
         raise ValueError(
@@ -89,8 +100,11 @@ def opaque_host(pathway_length: int, distractors: int, *, env: Any) -> WorldImpl
     rng = env.ctx.rng
     width = len(str(n + d))
     names = [f"m{i:0{width}d}" for i in rng.permutation(n + d) + 1]
-    chain, filler = names[:n], names[n:]
-    molecules = {name: mk.M(name) for name in names}
+    chain = names[:n]
+    # Declared (and observed) in a per-seed shuffle (row 1436: declared
+    # chain-first, the observation listed the key in order on every seed).
+    order = [names[i] for i in rng.permutation(n + d)]
+    molecules = {name: mk.M(name) for name in order}
     rxn_names = [f"x{i:0{len(str(n - 1))}d}" for i in rng.permutation(n - 1) + 1]
     rates = uniform_draw(rng, 0.1, 1.0, size=n - 1)
     reactions = [
@@ -99,8 +113,11 @@ def opaque_host(pathway_length: int, distractors: int, *, env: Any) -> WorldImpl
     ]
     chem = mk.C("host", list(molecules.values()), reactions)
     assert isinstance(chem, ChemistryImpl)
-    concentrations = {name: 0.0 for name in chain} | {name: 1.0 for name in filler}
-    concentrations[chain[0]] = 100.0
+    # Every resting level drawn whatever the role (row 1436: the chain
+    # rested at 0 and the filler at 1.0, so turn 0 named the interior).
+    levels = uniform_draw(rng, LEVEL_LO, LEVEL_HI, size=n + d)
+    concentrations = {name: float(v) for name, v in zip(order, levels)}
+    concentrations[chain[0]] = START_LEVEL
     return WorldImpl(chem, (Compartment("cell", None, "cell", 1.0, concentrations=concentrations),))
 
 
@@ -146,7 +163,7 @@ def knockout_first(world: WorldImpl) -> WorldImpl:
 #: At 1e-3 no world of this family could fail (minimum 10.6 over 30 seeds);
 #: at 5.0 it rejects the draws whose throttled step sits too late and too
 #: slow for a knockout to show inside the horizon — over seeds 0-59 the
-#: host's first draw, 0 at length 3 or 4, 6 at length 5 and 11 at length 6,
+#: host's first draw, 0 at length 3 or 4, 5 at length 5 (6 before row 1436) and 11 at length 6,
 #: each redrawn (T091 AM5; puzzles.yaml § 1).
 MIN_KNOCKOUT_DEVIATION = 5.0
 

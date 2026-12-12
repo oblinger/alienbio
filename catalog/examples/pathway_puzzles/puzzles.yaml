@@ -14,13 +14,15 @@ distractors: 3
 #    inert filler nodes — the puzzle's noise — every id opaque and drawn from
 #    the seed (helpers.opaque_host; T096: the identify_pathway drafter's host
 #    named its nodes r0 … and its reactions r0_r1 …, so the ids spelled the
-#    route and every seed had one key). The host IS the validity gate's draw
+#    route and every seed had one key); declared in a per-seed shuffle, every
+#    pool but the start at a drawn resting level, so no turn-0 position or
+#    level names a role (row 1436). The host IS the validity gate's draw
 #    (T091 AM5): `!verify` redraws it at child seeds until knocking out a
 #    chain step moves its 3 s trajectory by more than
 #    helpers.MIN_KNOCKOUT_DEVIATION (5.0, L2; validity.non_obvious_causal),
 #    and delivers THAT host — one host, so the gate checks what the puzzle
 #    is carved from, and a failing draw is a redraw, never a trial error.
-#    Over seeds 0-59 the first draw fails 0 / 0 / 6 / 11 times at lengths
+#    Over seeds 0-59 the first draw fails 0 / 0 / 5 / 11 times at lengths
 #    3 / 4 / 5 / 6, and no seed needs more than two of its 16 redraws.
 host: !verify
   world: !x opaque_host(pathway_length, distractors)

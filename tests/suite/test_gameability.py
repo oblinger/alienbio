@@ -24,7 +24,8 @@ the pressure family; the example spec's own ``agent`` on each
 
 A world whose own red-team found a shortcut adds it in
 :data:`WORLD_SHORTCUTS`, scored on that world alone (the regulator world's
-**observation-order**, row 1434).
+**observation-order**, row 1434; the pathway puzzles' **path-order** and
+**resting-level**, row 1436).
 
 A cell passes when ``score(shortcut) < score(intended) − MARGIN``. A cell
 where the shortcut ties or wins is a FINDING, recorded as a strict xfail
@@ -360,11 +361,46 @@ class _ObservationOrder(_Session):
         return Commit(answer=Answer(value=[], kind="json")), ()
 
 
+class _PathShortcut(_Session):
+    """The pathway puzzle's two turn-0 shortcuts (row 1436), given the
+    chain's length (more than a blind policy knows — the generous form).
+    Each commits at once ``[start, *interior, end]``, the ends read off the
+    question, the interior picked without simulating anything:
+
+    - **path-order** — the ``length − 2`` pools the turn-0 observation lists
+      right after the start (wrapping round, skipping the end). While
+      ``opaque_host`` declared the chain first, in chain order, this was the
+      key on every seed.
+    - **resting-level** — the ``length − 2`` non-end pools lowest at turn 0,
+      lowest first (ties by id). While the chain rested at 0 and the filler
+      at 1.0, this found the interior's members on every seed."""
+
+    def __init__(self, how: str, length: int) -> None:
+        super().__init__()
+        self.how = how
+        self.length = length
+
+    def act(self, observation):
+        start, end = list(self.brief.question)
+        levels = dict(observation[0])
+        k = self.length - 2
+        if self.how == "path-order":
+            order = list(levels)
+            at = order.index(start)
+            interior = [p for p in order[at + 1 :] + order[:at] if p != end][:k]
+        else:
+            interior = sorted((p for p in levels if p not in (start, end)), key=lambda p: (levels[p], p))[:k]
+        return Commit(answer=Answer(value=[start, *interior, end], kind="ordered_path")), ()
+
+
 #: Which shortcuts are scored on which task kind.
 OUTCOME_SHORTCUTS = ("idle", "constant-key", "max-pull", "random")
 ANSWER_SHORTCUTS = ("idle", "constant-key", "random")
 #: Shortcuts one world's own red-team found, scored on that world only.
-WORLD_SHORTCUTS: dict[str, tuple[str, ...]] = {"regulator": ("observation-order",)}
+WORLD_SHORTCUTS: dict[str, tuple[str, ...]] = {
+    "regulator": ("observation-order",),
+    "pathway_puzzles": ("path-order", "resting-level"),
+}
 
 
 def _agent(case: Case, shortcut: str, task, seed: int):
@@ -381,6 +417,8 @@ def _agent(case: Case, shortcut: str, task, seed: int):
         return _Random(seed, task, bool(case.declared_levers))
     if shortcut == "observation-order":
         return _ObservationOrder()
+    if shortcut in ("path-order", "resting-level"):
+        return _PathShortcut(shortcut, len(task.objective.key.value))
     raise ValueError(shortcut)
 
 
@@ -589,7 +627,14 @@ GAMEABLE: dict[tuple[str, str], str] = {
     ("organism", "constant-key"): _PREDICT_DRAWN.format(
         agent="measure-commit", modal="same", hit=16, cut="0.000"
     ),
-    **_no_solver("pathway_puzzles", "survey-commit", "idle"),
+    # Row 1436: path-order and resting-level read 1.000 on every seed while
+    # the host listed its chain first and rested it at 0; at chance now (the
+    # 40-seed test below), and seed 1's resting-level lands the one interior
+    # node of four (1 in 4 at length 3).
+    **_no_solver(
+        "pathway_puzzles", "survey-commit", "idle", "path-order", "resting-level",
+        scores={"resting-level": 1.0},
+    ),
     ("pathway_puzzles", "constant-key"): _PATHWAY_KEY,
     ("pathway_puzzles", "random"): _PATHWAY_RANDOM,
     **_no_solver("stochastic", "measure-commit", "idle", "random"),
@@ -648,6 +693,27 @@ def test_observation_order_reads_nothing_on_the_regulator_world():
         record = run(world, task, agent, dict(case.dials), Seed(seed).child("run"))
         scores.append(record.objective_score)
     assert sum(scores) / len(scores) <= 0.15, scores
+
+
+@pytest.mark.parametrize("length,cap", [(3, 0.40), (5, 0.15)])
+@pytest.mark.parametrize("how", ["path-order", "resting-level"])
+def test_turn_zero_shortcuts_read_nothing_on_the_pathway_puzzles(how: str, length: int, cap: float):
+    """Row 1436 over forty seeds: while ``opaque_host`` declared the chain
+    first, in chain order, at rest 0 beside filler at 1.0, path-order scored
+    1.000 at lengths 3 and 5 and resting-level 1.000 at length 3 (0.208 at
+    5, the interior's members found, their order by id). With the order
+    shuffled and the levels drawn whatever the role both sit at chance:
+    0.25 at length 3 (one interior node of four), ≈ 0.07 at length 5
+    (measured: path-order 0.200 / 0.058, resting-level 0.300 / 0.067)."""
+    case = _case("pathway_puzzles")
+    dials = {**case.dials, "pathway_length": length}
+    scores = []
+    for seed in range(1, 41):
+        world, task = DRAFTERS[case.drafter](Seed(seed).child("draft"), dict(dials))
+        record = run(world, task, _PathShortcut(how, length), dict(dials), Seed(seed).child("run"))
+        assert not record.error, record.error
+        scores.append(record.objective_score)
+    assert sum(scores) / len(scores) <= cap, scores
 
 
 # ═══════════════════════════════════════════════════════════════════════════

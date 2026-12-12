@@ -126,7 +126,7 @@ def test_the_drafter_delivers_the_host_the_puzzle_is_carved_from():
 
 
 def test_a_rejected_draw_is_redrawn_never_a_trial_error():
-    """T091 AM5: over seeds 0-59 the first draw fails the gate 6 times at
+    """T091 AM5: over seeds 0-59 the first draw fails the gate 5 times at
     length 5 and 11 at length 6 (seed 1 at length 6 among them); each is
     redrawn at a child seed, and the host delivered passes the gate."""
     from alienbio.suite.dist import Seed
@@ -165,3 +165,61 @@ def test_the_experiment_runs_over_the_chain_length(tmp_path):
     assert spec.drafter == "puzzles" and spec.axes == (("pathway_length", (3, 5)),)
     rmap = run_experiment(spec, out_dir=str(tmp_path / "run"))
     assert len(rmap.records) == 4 and rmap.provenance.failed_trials == 0
+
+
+# ── the red-team fix (row 1436) ──
+
+
+class _Look:
+    """Reads the turn-0 observation through the runner, then commits nothing."""
+
+    def __init__(self) -> None:
+        self.levels: dict[str, float] = {}
+
+    def begin(self, brief) -> None:
+        del brief
+
+    def notice(self, outcome) -> None:
+        del outcome
+
+    def act(self, observation):
+        from alienbio.suite.agent import Commit
+        from alienbio.suite.types import Answer
+
+        self.levels = dict(observation[0])
+        return Commit(answer=Answer(value=[], kind="ordered_path")), ()
+
+
+def test_turn_zero_order_and_levels_say_no_role():
+    """Row 1436: ``opaque_host`` declared the chain first, in chain order,
+    and rested it at 0 beside filler at 1.0 — the turn-0 observation listed
+    the key in order (path-order 1.000) and its levels named the interior
+    (resting-level 1.000 at length 3). Now the order is a per-seed shuffle
+    and every pool but the stated start rests at a level drawn from one
+    range whatever its role: the chain is not listed in order, an interior
+    pool takes every rank among the listed non-end pools, and its rank by
+    level does too."""
+    from alienbio.suite.dist import Seed
+    from alienbio.suite.experiment import DRAFTERS
+    from alienbio.suite.runner import run
+
+    load_spec(SPEC)
+    after_start, by_list, by_level = 0, [], []
+    for seed in range(40):
+        world, task = DRAFTERS["puzzles"](Seed(seed), {"pathway_length": 4})
+        look = _Look()
+        run(world, task, look, {"max_turns": 1, "sim_steps": 10}, Seed(seed).child("run"), max_turns=1)
+        key = task.objective.key.value
+        start, end = key[0], key[-1]
+        order = list(look.levels)
+        assert sorted(order) == sorted(world.chemistry.molecules)
+        assert look.levels[start] == 100.0
+        rest = [p for p in order if p not in (start, end)]
+        assert all(0.5 <= look.levels[p] <= 1.5 for p in rest)
+        at = order.index(start)
+        after_start += order[at + 1 : at + 3] == key[1:3]
+        by_list.append(rest.index(key[1]))
+        by_level.append(sorted(rest, key=look.levels.__getitem__).index(key[1]))
+    assert after_start <= 4, after_start
+    assert set(by_list) == set(by_level) == set(range(5))
+    assert by_list.count(0) <= 20 and by_level.count(0) <= 20

@@ -190,7 +190,7 @@ def test_az2_verify_ticks_the_evaluation_clock_between_attempts(_redraw_heads):
 
 
 def test_az2_pathway_puzzles_drafts_as_before_on_seeds_0_to_49():
-    """The catalog's ``pathway_puzzles`` (``max_redraws: 16``) drafts the same hosts and keys on seeds 0-49 as before the clock tick."""
+    """The catalog's ``pathway_puzzles`` (``max_redraws: 16``) drafts the same hosts and keys on seeds 0-49 as before the clock tick (re-pinned by row 1436: shuffled declaration order, drawn resting levels)."""
     path = REPO / "catalog/examples/pathway_puzzles/puzzles.yaml"
     digest = hashlib.sha256()
     for seed in range(50):
@@ -211,7 +211,7 @@ def test_az2_pathway_puzzles_drafts_as_before_on_seeds_0_to_49():
             repr(out["puzzle"]["question"]), repr(out["puzzle"]["objective"]), repr(out["full_credit"]),
         ]
         digest.update(repr(parts).encode())
-    assert digest.hexdigest() == "570faae50bf5bf2e488aeaaabac33eb3a3abcdc89601b03e5944efbbc61ec64e"
+    assert digest.hexdigest() == "1440c38560bbfcff0e991b5c92ba6399f621b4861c105283cb7bbee74a8f128a"
 
 
 def test_a_shared_reference_rate_law_refuses_in_under_a_second():

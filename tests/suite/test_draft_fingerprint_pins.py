@@ -41,7 +41,8 @@ PINS = {
     "catalog/examples/microcosm/microcosm.yaml": "a3d9870714799dc1abb812edb125b1880fde0633af3c2edc41db94f63eb7f04b",
     "catalog/examples/ecosystem/ecosystem.yaml": "a683f7c9dbff408837225af81df807f7fe0704c0a4779bb2f4ac5dbdd8641db9",
     "catalog/examples/stochastic/stochastic.yaml": "096d72b447306a59e7543e548883e9403ccef00ad4af33b56bdd4fb0568c21ad",
-    "catalog/examples/pathway_puzzles/puzzles.yaml": "f50965bb86761d81576fce0de134a254a1dc78a3bb15cc8259e5b3bed38d909f",
+    # Re-pinned by row 1436: molecules declared in a per-seed shuffle, resting levels drawn whatever the role.
+    "catalog/examples/pathway_puzzles/puzzles.yaml": "87de4a0ef9f432289ec8d280966a17557b574dbbb68dcead84e93f2f7882e22c",
     # Bench world 1, pinned on acceptance (row 1433); re-pinned by row 1434 (molecule
     # order shuffled per seed, chain levels drawn and rates derived, the ask states the read clock).
     "catalog/examples/regulator/regulator.yaml": "97c19f8edd0f9dcf64f3ab6623cd567c67b0847dd5c96d3c2413de190712c420",
