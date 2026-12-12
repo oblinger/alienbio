@@ -5,7 +5,7 @@ description: "`faults`: fault injection at the provider seam (M-Harden.4) — `F
 # ABIO Faults
 A wrapper around a model-call function that makes chosen calls fail, so the paths that only run after a failed call — the error record, the provider retry, the schema retry, the ceilings, `resume`, `aggregate` — are reached by ordinary tests.
 
-`suite/faults.py` depends only on [ABIO LLMAgent](ABIO%20LLMAgent.md) (the context markers) and [ABIO LLMOp](ABIO%20LLMOp.md) (the `LLMFn` shape). It sits at the `llm_fn` seam. Wrapped around a fake directly, a raising fault propagates out of `LLMAgent.act`, because the retry lives inside the provider fn. To exercise `default_anthropic_llm_fn`'s retry and backoff, the wrapper goes inside a stub SDK's `messages.create`. `tests/suite/test_faults.py` does this with its `_stub_sdk` helper. Nothing in `src/` constructs one; it is a test instrument. Wrapping the real provider for one trial, to record what its errors actually look like, is the row's ledgered live half, and is not yet run.
+`suite/faults.py` depends only on [ABIO LLMAgent](ABIO%20LLMAgent.md) (the context markers) and [ABIO LLMOp](ABIO%20LLMOp.md) (the `LLMFn` shape). It sits at the `llm_fn` seam. Wrapped around a fake directly, a raising fault propagates out of `LLMAgent.act`, because the retry lives inside the provider fn. To exercise `default_anthropic_llm_fn`'s retry and backoff, the wrapper goes inside a stub SDK's `messages.create`. `tests/suite/test_faults.py` does this with its `_stub_sdk` helper. In `src/`, only [ABIO Conformance](ABIO%20Conformance.md) constructs one, for its fake pass's injected failures. Wrapping the real provider for one trial, to record what its errors actually look like, is the row's ledgered live half, and is not yet run.
 
 
 
