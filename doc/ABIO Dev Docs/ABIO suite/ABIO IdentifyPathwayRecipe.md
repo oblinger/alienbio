@@ -1,7 +1,7 @@
 ---
 description: "`archetypes`: M27.1's archetype catalog, holding `identify_pathway` — a linear-chain motif of molecule-gated roles joined by `reacts_to` edges, and `IdentifyPathwayRecipe`, which asks for the chain between two endpoints and keys the full ordered chain read off the carve. Source: `src/alienbio/suite/archetypes.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO IdentifyPathwayRecipe](ha://pop/ABIO~IdentifyPathwayRecipe) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO IdentifyPathwayRecipe](ABIO%20IdentifyPathwayRecipe.md) 
 # ABIO IdentifyPathwayRecipe
 The one carved archetype: a chain motif the pipeline embeds in a drafted host, a question naming its two ends, and the full chain as the key.
 
