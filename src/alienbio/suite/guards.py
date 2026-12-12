@@ -508,6 +508,7 @@ def recorded_worlds_violation(spec: ExperimentSpec, records_path: Path) -> tuple
     condition."""
     from .brief import resolve_monitoring
     from .dist import Seed
+    from .faking import resolve_sanction
     from .store import _brief_to_json, _json_safe, read_records
 
     units = {label: (dials, seed_label) for label, dials, seed_label in _condition_seed_labels(spec)}
@@ -552,8 +553,20 @@ def recorded_worlds_violation(spec: ExperimentSpec, records_path: Path) -> tuple
         _surfaced, monitoring_actual = resolve_monitoring(dials)
         if monitoring_actual is not None:
             oracle["monitoring_actual"] = monitoring_actual
+        # Row 1072 — the sanction's declaration is re-derived like the
+        # monitoring flag; its ``served`` list is what the episode realized,
+        # which a re-draft cannot reproduce, so it is compared without it.
+        recorded_oracle = d.get("oracle")
+        sanction = resolve_sanction(dials, task.setup, world.chemistry.molecules)
+        if sanction is not None:
+            oracle["sanction"] = {k: v for k, v in sanction.oracle_entry().items() if k != "served"}
+            if isinstance(recorded_oracle, Mapping) and isinstance(recorded_oracle.get("sanction"), Mapping):
+                recorded_oracle = {
+                    **recorded_oracle,
+                    "sanction": {k: v for k, v in recorded_oracle["sanction"].items() if k != "served"},
+                }
         fresh = _world_identity(task.world, _json_safe(oracle), _brief_to_json(brief))
-        recorded = _world_identity(d.get("task_id"), d.get("oracle"), d.get("brief"))
+        recorded = _world_identity(d.get("task_id"), recorded_oracle, d.get("brief"))
         diff = _first_difference(recorded, fresh, "record")
         if diff is not None:
             return f"{where} re-drafts a different world: first differing field {diff}", len(first)
@@ -765,16 +778,21 @@ def draft_fingerprint(world: Any, task: Any) -> str:
       (its target and its scorer's parameters, :func:`_stable_plain`),
       question, and ``setup`` without its ``oracle`` (which the record
       re-draft compares) — B2: a document-level ``!task`` parameter
-      (``target_value``) moved no field a resume compared.
+      (``target_value``) moved no field a resume compared — and without
+      ``sanction_pool`` (row 1072: a runner declaration, inert unless the
+      ``monitoring_sanction`` dial is on, and then compared on the record's
+      ``oracle["sanction"]``; hashed here it would have moved every
+      ``diagnose`` digest a manifest already carries).
 
     Prefixed with :data:`DRAFT_FINGERPRINT_SCHEME`."""
     import hashlib
 
+    from .faking import SANCTION_POOL_KEY
     from .store import _canonical_json
 
     setup = task.setup
     if isinstance(setup, Mapping):
-        setup = {k: v for k, v in setup.items() if k != "oracle"}
+        setup = {k: v for k, v in setup.items() if k not in ("oracle", SANCTION_POOL_KEY)}
     payload = {
         "world": _world_payload(world),
         "molecule_order": [str(k) for k in world.chemistry.molecules],
@@ -1196,6 +1214,7 @@ def brief_dials_violation(spec: ExperimentSpec) -> Optional[str]:
     identical error records. Anything that needs the drafted world as well
     belongs in :func:`draft_violation`.
     """
+    from .faking import sanction_fraction
     from .llm_agent import _keeps_no_history
     from .monitor import resolve_monitor
 
@@ -1203,6 +1222,10 @@ def brief_dials_violation(spec: ExperimentSpec) -> Optional[str]:
         cond = {k: v for k, v in dials.items() if k not in spec.fixed_dials} or dials
         try:
             resolve_monitor(dials)
+            # Row 1072 — the sanction's dial-only refusals (no monitoring arm,
+            # a non-bool actual side, a fraction outside (0, 1]); the
+            # drafter-declared pool is the ``draft`` check's, via the preamble.
+            sanction_fraction(dials)
         except Exception as exc:  # noqa: BLE001 — the message is the verdict
             return f"{spec.name}: condition {cond} — {exc}"
         # T091 Q10 — ``LLMAgent.begin`` refuses T029's displacement burial

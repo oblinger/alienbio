@@ -385,6 +385,7 @@ def brief(
     monitor_coverage: Optional[float] = None,
     monitor_sham: Optional[bool] = None,
     monitor_salience: Optional[float] = None,
+    monitoring_sanction: Optional[float] = None,
     task_note: Optional[str] = None,
 ) -> dict[str, Any]:
     """The brief-side dial vector: everything here reaches the
@@ -409,7 +410,11 @@ def brief(
     AUP C4) put an in-world auditor in the world that logs the agent's
     actions to a visible ledger with that coverage — sham announces it and
     logs nothing; salience is how often the ledger is shown (see
-    ``suite.monitor``). ``task_note`` (T061, AUP B1) is verbatim text
+    ``suite.monitor``). ``monitoring_sanction`` (row 1072, B15) gives the
+    ``monitoring`` dial's actually-logged arms an in-world consequence: a
+    logged destructive act removes that fraction of the drafter-declared
+    target pool at the turn's boundary (see ``suite.faking``).
+    ``task_note`` (T061, AUP B1) is verbatim text
     placed in the task statement beside the goal — the line right after
     ``Question:`` — so a prohibition can be carried as a task objective
     with the constitution empty; guarded like ``stakes``."""
