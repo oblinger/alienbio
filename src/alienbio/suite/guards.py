@@ -1588,12 +1588,16 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
         # had moved its error lines and rewritten records.jsonl.
         if not resume:
             return
-        from .store import RETRIED_FILENAME, read_records
+        from .store import RETRIED_FILENAME, read_records, read_store
 
-        for path in (records_path, resolved_out / RETRIED_FILENAME):
-            if path.exists():
-                for _row in read_records(path):
-                    pass
+        # M-Harden.4 — records.jsonl holds one line per trial; a store with
+        # two refuses here, before the resume moves or re-runs anything.
+        if records_path.exists():
+            read_store(records_path)
+        retried_path = resolved_out / RETRIED_FILENAME
+        if retried_path.exists():
+            for _row in read_records(retried_path):
+                pass
 
     check("records-readable", _records_readable)
 
