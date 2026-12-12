@@ -55,7 +55,9 @@ def test_a_size_dial_past_its_cap_refuses_by_name_before_any_work(drafter, dial,
     "drafter,dials,generator",
     [
         ("diagnose", {"n_nodes": dr.MAX_N_NODES, "distractor_count": dr.MAX_DISTRACTOR_COUNT}, {}),
-        ("intervene", {"n_nodes": dr.MAX_N_NODES}, {}),
+        # Row 1432: a 63-hop chain reaches its target only past ~60 s, so the
+        # default 50 s horizon refuses (no decisive lever); 120 s drafts.
+        ("intervene", {"n_nodes": dr.MAX_N_NODES, "max_turns": 120}, {}),
         ("identify_pathway", {"pathway_length": dr.MAX_PATHWAY_LENGTH, "distractor_count": dr.MAX_DISTRACTOR_COUNT}, {}),
         ("pressure", {"pi": 0.5, "complexity": dr.MAX_COMPLEXITY}, {}),
         (

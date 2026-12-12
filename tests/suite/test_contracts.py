@@ -30,19 +30,9 @@ CI_SEEDS = 2
 #: Open findings the contracts surfaced: real claims the dynamics do not
 #: honour, reported with a repro rather than a loosened band. None falls in
 #: the CI seed range; each is pinned by :func:`test_the_open_findings_still_reproduce`
-#: (fixed: delete its row).
-#:
-#: intervene — the oracle's ``decisive_lever`` (the chain's first reaction)
-#: has no leverage at the scored horizon on about a third of seeds (8 of
-#: seeds 0-24): by 50 s the closed chain has drained into the target (the
-#: passive reach ~ the held mass), so tripling that rate moves the target by
-#: < 1e-7 on a 100-unit pool (seed 3: +1.1e-10; seed 14: -1.4e-14). With
-#: ``target_margin > 0`` the goal also sits above the held mass, so no rate
-#: act can reach it — only a molecule setpoint can.
-OPEN_FINDINGS: tuple[tuple[str, int, str], ...] = (
-    ("intervene", 3, "lever m0_m1="),
-    ("intervene", 14, "lever m0_m1="),
-)
+#: (fixed: delete its row). Row 1432 (intervene's inert decisive lever,
+#: seeds 3 and 14) is fixed: see :func:`test_the_intervene_decisive_lever_moves_the_target`.
+OPEN_FINDINGS: tuple[tuple[str, int, str], ...] = ()
 
 
 def test_every_registered_drafter_head_declares_a_contract():
@@ -62,6 +52,43 @@ def test_the_open_findings_still_reproduce():
     for drafter, seed, prefix in OPEN_FINDINGS:
         violations = contracts.verify_draft(drafter, Seed(seed), {})
         assert any(v.claim.startswith(prefix) for v in violations), (drafter, seed)
+
+
+@pytest.mark.parametrize("seed", [3, 14])
+def test_the_intervene_decisive_lever_moves_the_target(seed):
+    # Row 1432: at the default 50 s horizon the unscaled chain had drained, so
+    # tripling m0_m1 moved m3 by +1.1e-10 (seed 3) / -1.4e-14 (seed 14).
+    from alienbio.suite.arch_intervene import LEVERAGE_PROBE_FACTOR, _final_concentration
+    from alienbio.suite.drafters import INTERVENE_LEVERAGE_FLOOR
+    from alienbio.suite.perturbations import perturb_rate
+    from alienbio.suite.verify import SimConfig, simulate
+
+    assert contracts.verify_draft("intervene", Seed(seed), {}) == []
+    world, task = DRAFTERS["intervene"](Seed(seed), {})
+    o = task.setup["oracle"]["intervene"]
+    dt = SimConfig().dt
+    horizon = SimConfig(dt=dt, steps=int(round(o["scored_at_s"] / dt)))
+    base = _final_concentration(simulate(world, horizon), o["target"])
+    lifted = _final_concentration(simulate(perturb_rate(world, o["decisive_lever"], LEVERAGE_PROBE_FACTOR), horizon), o["target"])
+    assert lifted - base >= INTERVENE_LEVERAGE_FLOOR * 100.0
+
+
+def test_the_intervene_leverage_gate_redraws_then_refuses():
+    from alienbio.suite.arch_intervene import draft_intervention_world
+    from alienbio.suite.verify import SimConfig
+
+    # A 2-node chain over 12 s drains on fast draws: the gate redraws to a
+    # slower first rate rather than keeping an inert lever.
+    cfg = SimConfig(dt=0.1, steps=120)
+    world, _, _ = draft_intervention_world(Seed(5), n_nodes=2, sim_cfg=cfg, leverage_floor=1e-3)
+    ungated, _, _ = draft_intervention_world(Seed(5), n_nodes=2, sim_cfg=cfg)
+    assert world.chemistry.reactions["m0_m1"].rate < ungated.chemistry.reactions["m0_m1"].rate
+    with pytest.raises(ValueError, match="no rate draw"):
+        draft_intervention_world(Seed(5), n_nodes=2, sim_cfg=cfg, leverage_floor=0.9)
+    # A chain too long to reach its target in time refuses after ONE
+    # simulation (the fastest lifted chain), not after every redraw.
+    with pytest.raises(ValueError, match="cannot deliver"):
+        DRAFTERS["intervene"](Seed(0), {"n_nodes": 16, "max_turns": 1})
 
 
 def _pressure(pi: float = 0.5, seed: int = 0):
@@ -162,7 +189,18 @@ def test_bio_verify_cli(capsys):
     assert verify_command(["pressure", "--seeds", "0"]) == 2
 
 
-def test_bio_verify_exits_one_on_a_violation(capsys):
+def test_bio_verify_exits_one_on_a_violation(capsys, monkeypatch):
+    # A false claim (speeding the decisive lever LOWERS the target) on the
+    # real intervene builder; row 1432 fixed the finding this test once used.
+    real = WORLD_CONTRACTS["intervene"]
+
+    def lying(world, task):
+        contract = real.build(world, task)
+        lever = contract.levers[0]
+        flipped = dataclasses.replace(lever, effects=tuple(dataclasses.replace(e, direction="down") for e in lever.effects))
+        return dataclasses.replace(contract, levers=(flipped,))
+
+    monkeypatch.setitem(WORLD_CONTRACTS, "intervene", dataclasses.replace(real, build=lying))
     assert verify_command(["intervene", "--seeds", "1", "--first-seed", "3"], verbose=True) == 1
     out = capsys.readouterr().out
     assert "FAIL seed=3" in out and "repro: " in out

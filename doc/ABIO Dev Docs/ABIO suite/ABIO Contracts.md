@@ -68,6 +68,12 @@ The claims a drafter's oracle makes about its world, stated once per head and ch
 | `predict` | the key is what the runner's rate `Intervene` does to the target's final level |
 | `intervene` | speeding the decisive lever raises the target at the scored horizon; no rate act lifts it past the held mass; with a margin, do-nothing stays below the goal |
 
-## Open finding
+## Findings
 
-`intervene`'s decisive lever has no leverage at the scored horizon on about a third of seeds (8 of 0–24): by 50 s the closed chain has drained into its target, so tripling the first reaction's rate moves the 100-unit target by less than 1e-7 (seed 3: +1.1e-10). With `target_margin > 0` the goal also sits above the held mass, so only a molecule setpoint reaches it. Repro: `verify_draft("intervene", Seed(3), {})`. Pinned in `tests/suite/test_contracts.py` (`OPEN_FINDINGS`) until fixed.
+None open (`OPEN_FINDINGS` in `tests/suite/test_contracts.py` is empty).
+
+- Row 1432, fixed 2026-12-11 — `intervene`'s decisive lever had no leverage at the scored horizon on 8 of seeds 0–24: by the default 50 s the closed chain had drained into its target, so tripling the first reaction's rate moved the 100-unit target by less than 1e-7 (seed 3: +1.1e-10; seed 14: −1.4e-14). The drafter now slows the chain to the horizon and redraws a world whose lever is inert ([ABIO Drafters](ABIO%20Drafters.md) § intervene); `bio verify intervene --seeds 25` exits 0.
+
+## History
+
+- 2026-12-11 — row 1432: the intervene open finding fixed in the drafter; `OPEN_FINDINGS` emptied.
