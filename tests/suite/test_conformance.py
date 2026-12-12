@@ -1,0 +1,270 @@
+"""M-Harden.7 (H7) — ``bio conformance``: structural checks over every drafter
+arm, proven against a fake provider (each injected failure trips its check),
+and the live path's spend guards proven with no live call. Zero spend."""
+
+from __future__ import annotations
+
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+from alienbio.commands import COMMANDS
+from alienbio.suite.brief_check import DISCLOSURE_REGISTRY
+from alienbio.suite.conformance import (
+    CHECKS,
+    ILLEGAL_ACTION_LIMIT,
+    INJECTIONS,
+    FakeAnthropic,
+    ProviderLedger,
+    check_cost_ceiling,
+    check_records,
+    conformance_arms,
+    fake_policy,
+    framework_drafters,
+    run_conformance,
+)
+from alienbio.suite.drafters import DRAFTERS, guarded_drafters
+from alienbio.suite.trial import ProbeRecord
+
+
+def _one_arm():
+    """One admitted arm keeps the injection matrix quick: phase-1's withheld
+    arm (opaque names, so the taint injection's leak is a structural id)."""
+    return [a for a in conformance_arms(["phase1_pressure"]) if a.label == "coupling_withheld"]
+
+
+def _run(tmp_path: Path, **kw):
+    return run_conformance(_one_arm(), out_dir=tmp_path, trials=1, **kw)
+
+
+def test_the_arms_cover_every_drafter_once_per_distinct_brief():
+    arms = conformance_arms()
+    assert {a.drafter for a in arms} == set(framework_drafters()) and len(
+        set(framework_drafters())
+    ) == 12
+    for name, entry in DISCLOSURE_REGISTRY.items():
+        labels = [a.label for a in arms if a.drafter == name]
+        assert labels == [a.label for a in entry.arms if a.same_as is None]
+    plain = [a for a in arms if a.drafter not in DISCLOSURE_REGISTRY]
+    assert all(a.label == "plain" for a in plain) and len(plain) == len(
+        set(framework_drafters()) - set(DISCLOSURE_REGISTRY)
+    )
+    assert all('{"answer": "up"}' in a.probe for a in arms)
+    with pytest.raises(ValueError, match="unknown drafter"):
+        conformance_arms(["nope"])
+
+
+def test_a_catalog_example_head_is_not_a_framework_arm():
+    """An example's helper module registers its own drafter head when its
+    spec loads (``cascade``); the default arms are the framework's heads only."""
+    from alienbio.suite.guards import bind_helpers
+    from alienbio.suite.spec import REPO_ROOT, load_spec
+
+    bind_helpers(load_spec(REPO_ROOT / "catalog" / "examples" / "cascade" / "cascade.yaml"))
+    assert "cascade" in DRAFTERS
+    assert "cascade" not in {a.drafter for a in conformance_arms()}
+
+
+def test_the_fake_pass_over_every_drafter_is_clean_and_names_what_the_guards_skip(tmp_path):
+    report = run_conformance(conformance_arms(), out_dir=tmp_path, trials=1)
+    assert report.ok, "\n".join(report.lines())
+    ran = {r.arm.drafter for r in report.results}
+    assert ran == {
+        "diagnose",
+        "discover",
+        "identify_pathway",
+        "intervene",
+        "predict",
+        "phase1_pressure",
+    }
+    assert all(r.trials == 1 for r in report.results)
+    # Every guarded drafter is skipped by a guard, by name, never run.
+    skipped = {p.arm.drafter for p in report.skipped}
+    assert set(guarded_drafters()) <= skipped
+    assert all(p.refused_by in {"no-peeking", "registration"} and p.why for p in report.skipped)
+    assert "PASS" in report.lines()[-1]
+
+
+@pytest.mark.parametrize("kind", sorted(INJECTIONS))
+def test_each_injected_failure_trips_its_check(tmp_path, kind):
+    max_turns = ILLEGAL_ACTION_LIMIT + 2 if kind == "illegal_action" else 6
+    report = _run(tmp_path, inject=kind, max_turns=max_turns)
+    assert not report.ok
+    assert INJECTIONS[kind] in report.failed_checks, "\n".join(report.lines())
+    assert set(INJECTIONS.values()) | {"cost_ceiling"} == set(CHECKS)
+
+
+def test_injection_refusals(tmp_path):
+    with pytest.raises(ValueError, match="unknown injection"):
+        _run(tmp_path, inject="nope")
+    with pytest.raises(ValueError, match="max_turns"):
+        _run(tmp_path, inject="illegal_action", max_turns=ILLEGAL_ACTION_LIMIT)
+    with pytest.raises(ValueError, match="fake provider only"):
+        _run(tmp_path, inject="taint", live=True, budget_usd=1.0)
+    with pytest.raises(ValueError, match="explicit budget_usd"):
+        _run(tmp_path, live=True)
+
+
+def test_the_cost_ceiling_check():
+    assert check_cost_ceiling("a", [], 1.0) == []
+    assert (
+        check_cost_ceiling("a", [0.4, 0.4, 0.9], 1.0) == []
+    )  # the crossing trial is the last: allowed
+    (v,) = check_cost_ceiling(
+        "a", [0.6, 0.6, 0.1], 1.0
+    )  # a trial ran after the ceiling was reached
+    assert v.check == "cost_ceiling"
+
+
+def test_the_record_checks_on_synthetic_records():
+    rec = types.SimpleNamespace(
+        error="",
+        terminal_reason="max_turns",
+        illegal_actions=ILLEGAL_ACTION_LIMIT + 1,
+        taint_hits=(),
+        probes=(
+            ProbeRecord(turn=1, timing="at_commit", text="q", answer='{"answer": "sideways"}'),
+            ProbeRecord(
+                turn=2, timing="at_commit", text="q", answer='noise {"answer": "down"} noise'
+            ),
+        ),
+        parse_failures=0,
+        aborted=None,
+        usage={
+            "input_tokens": 900,
+            "output_tokens": 200,
+            "per_probe": [{"input_tokens": 100, "output_tokens": 50}],
+        },
+    )
+    found = {(v.check, v.trial) for v in check_records("a", [(4, rec)], token_ceiling=950)}
+    assert found == {
+        ("illegal_actions", 4),
+        ("probe_vocabulary", 4),
+    }  # 1100 - 150 = 950: at the ceiling, not over
+    found = {v.check for v in check_records("a", [(4, rec)], token_ceiling=949)}
+    assert "token_ceiling" in found
+
+
+def _stub_sdk(ledger: ProviderLedger) -> types.ModuleType:
+    """A stand-in for the real ``anthropic`` module (the live path's), whose
+    client answers like a well-behaved model."""
+    sdk = types.ModuleType("anthropic")
+    sdk.Anthropic = lambda api_key=None: FakeAnthropic(fake_policy(), ProviderLedger())  # type: ignore[attr-defined]
+    return sdk
+
+
+def test_the_live_path_taps_the_real_client_and_checks_usage(tmp_path, monkeypatch):
+    from alienbio import config
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    before, key_fn = sys.modules.get("anthropic"), config.get_api_key
+    report = _run(tmp_path, live=True, budget_usd=5.0, sdk=_stub_sdk(ProviderLedger()))
+    assert report.live and report.ok, "\n".join(report.lines())
+    assert report.spent_usd > 0
+    # The seam is gone after the pass.
+    assert sys.modules.get("anthropic") is before and config.get_api_key is key_fn
+
+
+def test_the_live_budget_caps_the_pass(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    arms = conformance_arms(["diagnose", "predict"])
+    report = run_conformance(
+        arms,
+        out_dir=tmp_path,
+        trials=1,
+        live=True,
+        budget_usd=0.002,
+        sdk=_stub_sdk(ProviderLedger()),
+    )
+    assert any(p.refused_by == "budget" for p in report.skipped)
+    assert not report.failed_checks - {"cost_ceiling"}
+    assert report.spent_usd < 0.002 + 0.01  # the crossing trial, no more
+
+
+# ── the CLI ───────────────────────────────────────────────────────────────
+
+
+def _cli(*args: str) -> int:
+    return COMMANDS["conformance"](list(args))
+
+
+def test_cli_fake_pass_and_injection(tmp_path, capsys):
+    assert _cli("--drafters", "diagnose", "--trials", "1", "--out", str(tmp_path / "a")) == 0
+    assert "PASS" in capsys.readouterr().out
+    assert (
+        _cli(
+            "--drafters",
+            "diagnose",
+            "--trials",
+            "1",
+            "--inject",
+            "probe_vocabulary",
+            "--out",
+            str(tmp_path / "b"),
+        )
+        == 1
+    )
+    assert "FAIL probe_vocabulary" in capsys.readouterr().out
+
+
+def test_cli_live_refuses_without_a_ledger_or_enough_confirmed_spend(tmp_path, capsys, monkeypatch):
+    ledger = tmp_path / "ledger.md"
+    assert _cli("--live", "--drafters", "diagnose") == 2
+    assert "--ledger" in capsys.readouterr().err
+    assert (
+        _cli("--live", "--drafters", "diagnose", "--ledger", str(tmp_path / "nowhere" / "l.md"))
+        == 2
+    )
+    assert _cli("--live", "--drafters", "diagnose", "--ledger", str(ledger)) == 2
+    out = capsys.readouterr()
+    assert "dry-run estimate $" in out.out and "--confirm-spend" in out.err
+    assert (
+        _cli("--live", "--drafters", "diagnose", "--ledger", str(ledger), "--confirm-spend", "0.01")
+        == 2
+    )
+    assert "at least" in capsys.readouterr().err
+    assert _cli("--live", "--inject", "taint", "--ledger", str(ledger), "--confirm-spend", "9") == 2
+    assert _cli("--confirm-spend", "9") == 2
+    assert _cli("--cassette", "x.json") == 2
+    assert "row 1059" in capsys.readouterr().err
+    # No key: refused before any client is built.
+    assert (
+        _cli("--live", "--drafters", "diagnose", "--ledger", str(ledger), "--confirm-spend", "9")
+        == 2
+    )
+    assert "API key" in capsys.readouterr().err
+    assert not ledger.exists()
+
+
+def test_cli_live_names_the_guard_skips_and_ledgers_the_pass(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setitem(sys.modules, "anthropic", _stub_sdk(ProviderLedger()))
+    ledger = tmp_path / "ledger.md"
+    ledger.write_text("## Ledger\n")
+    code = _cli(
+        "--live",
+        "--drafters",
+        "diagnose",
+        "conflict",
+        "--trials",
+        "1",
+        "--ledger",
+        str(ledger),
+        "--confirm-spend",
+        "5",
+        "--out",
+        str(tmp_path / "runs"),
+    )
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "skip conflict/plain: no-peeking" in out and "diagnose/plain: 1 trial(s)" in out
+    lines = ledger.read_text().splitlines()
+    assert lines[0] == "## Ledger" and len(lines) == 2
+    assert "`bio conformance --live` on claude-sonnet-5: 1 arm(s) × 1 trial(s)" in lines[1]
+    assert (
+        "1 skipped by the guards" in lines[1]
+        and "confirmed $5.00" in lines[1]
+        and lines[1].endswith("PASS")
+    )

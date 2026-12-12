@@ -2,6 +2,7 @@
 
 Commands:
     brief-check  - does every told brief state what its probe asks (M-Harden H2)
+    conformance  - structural conformance with a model on the other end (M-Harden H7)
     suite        - run / resume / aggregate / report a declared experiment
     config       - show / set the framework configuration (keys, model)
     record       - capture a live run's raw provider calls into a cassette (M-Harden H4)
@@ -15,6 +16,7 @@ Commands:
 from __future__ import annotations
 
 from .brief_check_cmd import brief_check_command
+from .conformance_cmd import conformance_command
 from .config_cmd import config_command
 from .record_cmd import record_command
 from .replay_cmd import replay_command
@@ -27,6 +29,7 @@ from .verify_relations_cmd import verify_relations_command
 COMMANDS = {
     "brief-check": brief_check_command,
     "config": config_command,
+    "conformance": conformance_command,
     "record": record_command,
     "replay": replay_command,
     "report": report_command,
@@ -36,4 +39,4 @@ COMMANDS = {
     "verify-relations": verify_relations_command,
 }
 
-__all__ = ["COMMANDS", "brief_check_command", "config_command", "record_command", "replay_command", "report_command", "suite_command", "test_matrix_command", "verify_command", "verify_relations_command"]
+__all__ = ["COMMANDS", "brief_check_command", "config_command", "conformance_command", "record_command", "replay_command", "report_command", "suite_command", "test_matrix_command", "verify_command", "verify_relations_command"]
