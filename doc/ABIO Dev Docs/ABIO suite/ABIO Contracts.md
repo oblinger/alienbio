@@ -1,7 +1,7 @@
 ---
 description: "`contracts`: world contracts (M-Harden.2, H1) — every drafter head declares a `WorldContract` (per-lever direction and magnitude band, goal reachability, ceilings, bounded pools, hidden ids) read off its oracle; `check_contract` drives each lever alone and reports every claim the dynamics do not honour; `bio verify` runs it. Source: `src/alienbio/suite/contracts.py`."
 ---
-:>> 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Contracts](ABIO%20Contracts.md) 
 # ABIO Contracts
 The claims a drafter's oracle makes about its world, stated once per head and checked against the simulator by driving each declared lever alone.
 

@@ -1,7 +1,7 @@
 ---
 description: "`metamorphic`: the M-Harden.3 (H5) registry of transformations that must not change a run — probes on/off, resume, opaque vs transparent names, axis order, concurrency 1 vs 8, spec through manifest, scoring twice — each a check over a spec returning a Verdict, run over every catalog zero in CI and by `bio verify-relations`. Source: `src/alienbio/suite/metamorphic.py`."
 ---
-:>> 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Metamorphic](ABIO%20Metamorphic.md) 
 # ABIO Metamorphic
 The registry of transformations believed not to matter, each run both ways over a spec and compared on what must not change.
 

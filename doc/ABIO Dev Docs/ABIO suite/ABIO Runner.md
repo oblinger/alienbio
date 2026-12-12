@@ -1,7 +1,7 @@
 ---
 description: "`runner`: the live agent turn loop — `run` (observe, act, validate, simulate, record), `Budget`, `TrialError`, `TaintError`, `taint_audit`, `audit_prompts`. Source: `src/alienbio/suite/runner.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Runner](ha://pop/ABIO~Runner) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Runner](ABIO%20Runner.md) 
 # ABIO Runner
 The agent turn loop: `run` plays one agent against one drafted world, turn by turn, and returns one frozen `TrialRecord` — every action it took, accepted or rejected, every probe answer, the trajectory and the score.
 

@@ -1,7 +1,7 @@
 ---
 description: "M-Bench.1, first turn: the regulator hunt proposed in the step-1 shape — its declared regime, gates, scripted zero and shortcut results — awaiting critique"
 ---
-:>> 
+:>> [ABIO](../ABIO.md) → [Design](Design.md) → [ABIO Bench World 1](ABIO%20Bench%20World%201.md) 
 # ABIO Bench World 1
 The first proposed benchmark world, the **regulator hunt**: its regime declared in words, then the gates, the scripted zero and the shortcut policies that hold it to that declaration. **Status: proposed, awaiting critique** — the one question is at the [end](#critique).
 
