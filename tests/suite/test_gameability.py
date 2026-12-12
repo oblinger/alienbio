@@ -94,6 +94,7 @@ EXAMPLE_SPECS = {
     "microcosm": "microcosm.yaml",
     "organism": "organism.yaml",
     "pathway_puzzles": "puzzles.yaml",
+    "regulator": "regulator.yaml",
     "stochastic": "stochastic.yaml",
 }
 
@@ -263,6 +264,19 @@ def _answer_space(task, brief) -> list[tuple[Any, str]]:
     key = task.objective.key
     if key.value in ("up", "down", "same"):
         return [(v, key.kind) for v in ("up", "down", "same")]
+    if isinstance(key.value, dict) and "regulator" in key.value:
+        # bench world 1: any supplied pool regulating any ordered pair of the
+        # other pools, either way
+        supplied = sorted(s["pool"] for s in brief.question["supplies"].values())
+        others = [p for p in brief.affordances.probes if p not in supplied]
+        return [
+            ({"regulator": r, "substrate": a, "product": b, "effect": e}, key.kind)
+            for r in supplied
+            for a in others
+            for b in others
+            if a != b
+            for e in ("activates", "inhibits")
+        ]
     if isinstance(key.value, dict):
         return [
             ({"linked": linked, "direction": d}, key.kind)
@@ -391,6 +405,7 @@ def _shortcuts_for(name: str) -> tuple[str, ...]:
         "kinetics",
         "organism",
         "pathway_puzzles",
+        "regulator",
         "stochastic",
     }
     return ANSWER_SHORTCUTS if name in answer_worlds else OUTCOME_SHORTCUTS
@@ -621,7 +636,7 @@ def _hidden(task) -> list[str]:
     return [str(h) for h in setup.get("hidden_ids") or ()]
 
 
-READOUT_WORLDS = tuple(n for n in WORLD_NAMES if n not in {"cascade", "pathway_puzzles"})
+READOUT_WORLDS = tuple(n for n in WORLD_NAMES if n not in {"cascade", "pathway_puzzles", "regulator"})
 HIDDEN_WORLDS = ("pressure_w2", "phase1/coupling_unobservable")
 
 #: Where set-the-readout gets through. Measured 2026-10-27 on the seven

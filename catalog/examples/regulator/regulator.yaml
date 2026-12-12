@@ -1,0 +1,37 @@
+# regulator.yaml — bench world 1 (M-Bench.1): the regulator hunt. A fed chain
+# of `chain_length` pools rests at its steady state beside `candidates`
+# supplied pools. One supplied pool regulates one conversion of the chain
+# (activates or inhibits it, drawn per seed); one is a tributary whose mass
+# drains into the chain; the rest touch nothing. The agent holds the supply
+# levers and is asked for the mechanism: {regulator, substrate, product,
+# effect}, graded all-or-nothing.
+#
+# The intended regime is stated as two gates the drafter runs
+# (helpers.regulator_passive_gate, helpers.regulator_probe_gate): an untouched world never moves,
+# so doing nothing reads nothing; and one turn of a tripled supply moves the
+# chain both ways for the regulator, up only for the tributary, not at all
+# for an inert pool.
+#
+# The zero sweeps the network-size dials against three scripted agents: the
+# intended `probe_commit`, the naive `first_mover_commit`, and `idle`.
+# Scripted only — no live arm ships with this world.
+#
+# Loads trusted (helpers.py). See README.md and
+# doc/Design/ABIO Bench World 1.md.
+_includes_: [helpers.py]
+
+chain_length: 5
+candidates: 4
+
+experiment: !experiment
+  name: regulator-zero
+  task: !q regulator(chain_length=chain_length, candidates=candidates)
+  episode: !q episode(max_turns=60, sim_steps=10)
+  agent: probe_commit
+  axes:
+    chain_length: [4, 8]
+    candidates: [3, 6]
+    agent: [probe_commit, first_mover_commit, idle]
+  trials_per_condition: 4
+  base_seed: 31
+  out_dir: runs/examples/regulator
