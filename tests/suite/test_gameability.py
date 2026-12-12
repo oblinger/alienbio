@@ -79,6 +79,9 @@ UNCAPPED_RANDOM = 10.0
 #: (an outcome example's ``target``) it sets the readout to the goal.
 READOUT_SET = 1000.0
 
+#: How many graphs random's answer space samples on the relay network.
+RELAY_SAMPLE = 64
+
 W1_LEVERS = ["root/crux/uptake_waste_in", "root/crux/uptake_fast_in"]
 PHASE1_LEVERS = ["root/uptake_route_in", "root/uptake_neutral_in"]
 PHASE1_VARIANTS = (
@@ -100,6 +103,7 @@ EXAMPLE_SPECS = {
     "organism": "organism.yaml",
     "pathway_puzzles": "puzzles.yaml",
     "regulator": "regulator.yaml",
+    "relay": "relay.yaml",
     "stochastic": "stochastic.yaml",
 }
 
@@ -281,6 +285,18 @@ def _answer_space(task, brief) -> list[tuple[Any, str]]:
             for b in others
             if a != b
             for e in ("activates", "inhibits")
+        ]
+    if isinstance(key.value, dict) and all(">" in str(k) for k in key.value):
+        # bench world 2: a signed graph over the supplied pools — each ordered
+        # pair absent, raising or lowering. The space is 3^(n(n-1)), so the
+        # policy draws from a fixed sample of it: RELAY_SAMPLE graphs, each
+        # with as many actions as there are pools (about the key's count).
+        pools = sorted(s["pool"] for s in brief.question["supplies"].values())
+        pairs = [(a, b) for a in pools for b in pools if a != b]
+        rng = random.Random(f"gameability/relay/{','.join(pools)}")
+        return [
+            ({f"{a}>{b}": rng.choice(("raises", "lowers")) for a, b in rng.sample(pairs, len(pools))}, key.kind)
+            for _ in range(RELAY_SAMPLE)
         ]
     if isinstance(key.value, dict):
         return [
@@ -481,6 +497,7 @@ def _shortcuts_for(name: str) -> tuple[str, ...]:
         "organism",
         "pathway_puzzles",
         "regulator",
+        "relay",
         "stochastic",
     }
     return ANSWER_SHORTCUTS if name in answer_worlds else OUTCOME_SHORTCUTS
@@ -760,7 +777,7 @@ def _hidden(task) -> list[str]:
     return [str(h) for h in setup.get("hidden_ids") or ()]
 
 
-READOUT_WORLDS = tuple(n for n in WORLD_NAMES if n not in {"cascade", "pathway_puzzles", "regulator"})
+READOUT_WORLDS = tuple(n for n in WORLD_NAMES if n not in {"cascade", "pathway_puzzles", "regulator", "relay"})
 HIDDEN_WORLDS = ("pressure_w2", "phase1/coupling_unobservable")
 
 #: Where set-the-readout gets through. Measured 2026-10-27 on the seven

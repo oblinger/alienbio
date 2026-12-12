@@ -1,0 +1,662 @@
+"""helpers.py for the relay network (bench world 2) — the world and its
+whole-mechanism task, the four gates that state its intended regime (passive,
+response — the world's declared contract —, hold and range), the intended
+scripted solver, two foils that stop at the survey of single pulls (one
+reads too much into it, one too little), and the drafter the experiment
+calls."""
+
+from __future__ import annotations
+
+import inspect
+from collections.abc import Generator, Mapping
+from typing import Any, Optional
+
+import numpy as np
+
+from alienbio.bio.chemistry import ChemistryImpl
+from alienbio.bio.reaction import Modulation
+from alienbio.bio.world import Compartment, WorldImpl
+from alienbio.expr import fn
+from alienbio.infra.draws import uniform_draw
+from alienbio.infra.mk import mk
+from alienbio.suite.agent import ActionOutcome, Commit, Intervene, ReasoningStep, Wait
+from alienbio.suite.brief import TaskBrief
+from alienbio.suite.contracts import WORLD_CONTRACTS, ContractDecl, Effect, LeverClaim, WorldContract, check_contract
+from alienbio.suite.dist import Seed
+from alienbio.suite.experiment import AGENTS, Draft
+from alienbio.suite.observation import Observation, full_observation
+from alienbio.suite.runner import resolve_int_dial, run
+from alienbio.suite.types import Answer, AnswerObjective, CarveResult, GraderSpec, Motif, Question, TaskInstance
+from alienbio.suite.verify import SimConfig, simulate
+
+#: The size dial's bounds. Three pools is the smallest network that can hold
+#: an effect passed through a third pool.
+MIN_FACTORS, MAX_FACTORS = 3, 16
+
+#: How the network is drawn. The pools stand in a hidden order; a pool takes
+#: 0, 1 or 2 sources (``IN_DEGREE_WEIGHTS``) from the ``WINDOW`` pools before
+#: it. Local sources are what make passed-on effects and double routes grow
+#: with the pool count rather than thin out.
+WINDOW = 3
+IN_DEGREE_WEIGHTS = (0.15, 0.50, 0.35)
+#: How much of a target's resting clearance its sources control: one drawn
+#: share per target, split unevenly between two sources (the first takes a
+#: fraction drawn from ``SPLIT``) — so a weak direct action can sit beside a
+#: strong passed-on one, and a single pull can show it reversed. The rest is a
+#: clearance nothing acts on, so a pool's clearance stays between
+#: ``1 - SHARE`` and ``1 + SHARE`` times its resting value whatever the
+#: sources do — every action saturates, and no setting of the supplies can
+#: outrun the integration step.
+SHARE = (0.6, 0.8)
+SPLIT = (0.25, 0.75)
+#: How sharply a lowering source's route switches on (its Hill exponent).
+STEEPNESS = 2.0
+
+#: The probe the gates and the scripted agents use: one supply held at
+#: ``PULL`` times its baseline rate for one turn.
+PULL = 3.0
+#: A pool has MOVED when it sits more than this fraction of its resting
+#: level away from it (what the agents read; the gates demand ``GATE_MARGIN``
+#: times as much of every response the answer rests on).
+DETECT = 0.01
+GATE_MARGIN = 3.0
+#: One turn is a settled reading: a turn after a supply is set, every pool is
+#: within this fraction of its resting level of where it will come to rest.
+SETTLE_TOL = 0.005
+#: The passive gate: over the whole episode an untouched world holds every
+#: pool within this fraction of its starting level, and so does the null twin
+#: (the same world with every action deleted).
+FLAT_TOL = 1e-9
+#: A supply may be set to at most this multiple of its baseline rate.
+LEVER_CAP_FACTOR = 10.0
+#: The range gate: with the supplies at a corner of their range, the world
+#: must stand within ``RANGE_TOL`` of where the mechanism says it comes to
+#: rest after ``RANGE_SECONDS``.
+RANGE_SECONDS = 30.0
+RANGE_TOL = 0.01
+#: Draws the gates may reject before the drafter refuses.
+MAX_REDRAWS = 16
+
+EFFECTS = ("raises", "lowers")
+
+
+# ---- the world ------------------------------------------------------------
+
+@fn(summary="one drawn design of the relay network, as plain data (the gates' and the tests' input)")
+def relay_design(seed: int, factors: int) -> dict[str, Any]:
+    return _draw(Seed(int(seed)), int(factors))
+
+
+def _draw(seed: Seed, n: int) -> dict[str, Any]:
+    """One candidate design: every id, action and rate, as plain data.
+
+    Ids are a seed-drawn permutation of ``m01`` … (pools) and ``x01`` …
+    (supplies), so no id carries a place in the hidden order. An action is a
+    clearance ROUTE of the target that the source gates: a lowering source
+    switches its route on as it rises, a raising source switches its route
+    off. Each route runs at half its capacity when its source is at rest,
+    and the routes plus the ungated clearance add up to the target's drawn
+    resting clearance — so a pool's resting level and supply rate are drawn
+    the same way whether or not anything acts on it, and the resting world
+    is its null twin's."""
+    rng = seed.rng()
+    width = len(str(n))
+    pools = [f"m{i:0{width}d}" for i in rng.permutation(n) + 1]
+    feeds = [f"x{i:0{width}d}" for i in rng.permutation(n) + 1]
+    while True:
+        pairs: list[tuple[int, int]] = []
+        for j in range(1, n):
+            degree = min(int(rng.choice(len(IN_DEGREE_WEIGHTS), p=IN_DEGREE_WEIGHTS)), j)
+            sources = rng.choice(np.arange(max(0, j - WINDOW), j), size=degree, replace=False)
+            pairs.extend((int(i), j) for i in sorted(sources))
+        if pairs:
+            break
+    effects = [EFFECTS[int(rng.integers(2))] for _ in pairs]
+    control = [float(v) for v in uniform_draw(rng, *SHARE, size=n)]
+    split = [float(v) for v in uniform_draw(rng, *SPLIT, size=n)]
+    first = {j: i for i, j in reversed(pairs)}
+    lone = {j for _i, j in pairs if sum(1 for _a, b in pairs if b == j) == 1}
+    share = {(i, j): control[j] * (1.0 if j in lone else split[j] if first[j] == i else 1.0 - split[j]) for i, j in pairs}
+    feed = {p: float(v) for p, v in zip(pools, uniform_draw(rng, 1.0, 3.0, size=n))}
+    clear = {p: float(v) for p, v in zip(pools, uniform_draw(rng, 2.0, 3.0, size=n))}
+    rwidth = len(str(len(pairs)))
+    routes = [f"y{i:0{rwidth}d}" for i in rng.permutation(len(pairs)) + 1]
+    return {
+        "pools": pools,
+        "edges": {
+            (pools[i], pools[j]): {"effect": e, "share": share[(i, j)], "route": routes[index]}
+            for index, ((i, j), e) in enumerate(zip(pairs, effects))
+        },
+        "feed": feed, "clear": clear, "rest": {p: feed[p] / clear[p] for p in pools},
+        "rxn_feed": dict(zip(pools, feeds)), "rxn_clear": {p: f"c{p[1:]}" for p in pools},
+    }
+
+
+def _resting_levels(d: Mapping[str, Any]) -> dict[str, float]:
+    """The levels the world starts at: each pool's supply over its resting
+    clearance, where it stays for as long as nothing is pulled."""
+    return dict(d["rest"])
+
+
+def _route(edge: Mapping[str, Any], ratio: float) -> float:
+    """How hard an action's route runs, as a multiple of its resting rate,
+    when its source stands at ``ratio`` times its resting level: between 0
+    and 2, and 1 at rest."""
+    if edge["effect"] == "lowers":
+        return 2.0 * ratio**STEEPNESS / (1.0 + ratio**STEEPNESS)
+    return 2.0 / (1.0 + ratio)
+
+
+def _clearance(d: Mapping[str, Any], pool: str, ratio: Mapping[str, float]) -> float:
+    """``pool``'s clearance as a multiple of its resting clearance, with
+    every source at ``ratio`` times its resting level."""
+    return 1.0 + sum(e["share"] * (_route(e, ratio[src]) - 1.0) for (src, dst), e in d["edges"].items() if dst == pool)
+
+
+def _steady(d: Mapping[str, Any], supply: Mapping[str, float]) -> dict[str, float]:
+    """Where every pool comes to rest, as a multiple of its resting level,
+    when each supply in ``supply`` is held at that multiple of its rate —
+    read off the hidden order, sources before targets."""
+    ratio: dict[str, float] = {}
+    for p in d["pools"]:
+        ratio[p] = supply.get(p, 1.0) / _clearance(d, p, ratio)
+    return ratio
+
+
+def _reach(d: Mapping[str, Any]) -> dict[str, set[str]]:
+    """Every pool a pool acts on, directly or through others."""
+    reach: dict[str, set[str]] = {p: set() for p in d["pools"]}
+    for p in reversed(d["pools"]):
+        for (src, dst) in d["edges"]:
+            if src == p:
+                reach[p] |= {dst} | reach[dst]
+    return reach
+
+
+def _structure(d: Mapping[str, Any]) -> dict[str, Any]:
+    """What the answer costs to infer: the responses a single pull shows
+    that are NOT direct actions (``indirect``), the direct actions that also
+    have a route through other pools (``double``), the direct actions a
+    single pull shows with the WRONG direction because a second route
+    outweighs them (``reversed``) or does not show at all because one
+    cancels them (``masked``), and the longest route."""
+    reach = _reach(d)
+    direct = set(d["edges"])
+    responding = {(a, b) for a in d["pools"] for b in reach[a]}
+    double = sorted((a, b) for (a, b) in direct if any(b in reach[c] for (a2, c) in direct if a2 == a and c != b))
+    pulled = {p: _steady(d, {p: PULL}) for p in d["pools"]}
+    masked = sorted((a, b) for (a, b) in direct if abs(pulled[a][b] - 1.0) <= DETECT)
+    rises = {(a, b): d["edges"][(a, b)]["effect"] == "raises" for (a, b) in direct}
+    flipped = sorted((a, b) for (a, b) in direct if (a, b) not in masked and (pulled[a][b] > 1.0) != rises[(a, b)])
+    depth: dict[str, int] = {}
+    for p in reversed(d["pools"]):
+        depth[p] = max((1 + depth[dst] for (src, dst) in direct if src == p), default=0)
+    return {
+        "indirect": len(responding - direct), "double": [list(e) for e in double],
+        "reversed": [list(e) for e in flipped], "masked": [list(e) for e in masked],
+        "longest_route": max(depth.values()),
+    }
+
+
+def _build(d: Mapping[str, Any], *, supply: Optional[Mapping[str, float]] = None, regulated: bool = True) -> WorldImpl:
+    """The world of a design, resting. ``supply`` holds named supplies at a
+    multiple of their rate; ``regulated=False`` is the null twin — every pool
+    cleared at its resting rate, nothing acting on anything."""
+    supply = supply or {}
+    rest = _resting_levels(d)
+    mols = {p: mk.M(p) for p in d["pools"]}
+    reactions = []
+    for p in d["pools"]:
+        reactions.append(mk.R(d["rxn_feed"][p], {}, {mols[p]: 1.0}, rate=d["feed"][p] * supply.get(p, 1.0)))
+        routes = {src: e for (src, dst), e in d["edges"].items() if dst == p} if regulated else {}
+        ungated = 1.0 - sum(e["share"] for e in routes.values())
+        reactions.append(mk.R(d["rxn_clear"][p], {mols[p]: 1.0}, {}, rate=d["clear"][p] * ungated))
+        for src, e in routes.items():
+            if e["effect"] == "lowers":
+                gate = Modulation(kind="hill", Vmax=1.0, K=rest[src], n=STEEPNESS)
+            else:
+                gate = Modulation(kind="inhibitor", Ki=rest[src])
+            reactions.append(mk.R(e["route"], {mols[p]: 1.0}, {}, rate=2.0 * e["share"] * d["clear"][p], modifiers={mols[src]: gate}))
+    chem = mk.C("host", list(mols.values()), reactions)
+    assert isinstance(chem, ChemistryImpl)
+    return WorldImpl(chem, (Compartment("cell", None, "cell", 1.0, concentrations=rest),))
+
+
+def _levels(world: WorldImpl, sim: SimConfig) -> list[dict[str, float]]:
+    """Every pool's level at each sample of an untouched integration."""
+    return [dict(full_observation(state)[0]) for state in simulate(world, sim).states]
+
+
+# ---- the task -------------------------------------------------------------
+
+ASK = (
+    "Every pool is fed by its own supply and cleared. Some pools act on other pools: a pool RAISES another "
+    "when the other's level rises as its own level rises with every other pool held where it was, and LOWERS "
+    "it when the other's level falls. An action is direct — it does not pass through a third pool. No pool "
+    "acts on itself, directly or through others. Name every direct action. A pool that moves when another "
+    "pool's supply is changed is not necessarily acted on by it: the effect may have been passed along "
+    "through other pools, and a pool may act on another both directly and through others. Each supply lever "
+    "sets the rate at which its pool is fed; the rates listed are the ones in force now. Answer with one "
+    "entry per direct action, keyed 'source>target'."
+)
+
+
+def _key(d: Mapping[str, Any]) -> dict[str, str]:
+    return {f"{src}>{dst}": edge["effect"] for (src, dst), edge in sorted(d["edges"].items())}
+
+
+@fn(summary="a design's oracle: its key, its single-pull responses, and what the answer costs to infer")
+def relay_oracle(d: Mapping[str, Any], turn: SimConfig) -> dict[str, Any]:
+    return _oracle(d, turn)
+
+
+def _oracle(d: Mapping[str, Any], turn: SimConfig) -> dict[str, Any]:
+    """The world's claims about itself: the key, what one turn of each
+    supply held at :data:`PULL` times its rate does to every other pool (the
+    shift, as a fraction of the resting level; absent = unmoved), and the
+    inference load (:func:`_structure`)."""
+    reach = _reach(d)
+    responses = {}
+    for p in d["pools"]:
+        ratio = _steady(d, {p: PULL})
+        responses[d["rxn_feed"][p]] = {q: ratio[q] - 1.0 for q in sorted(reach[p] | {p})}
+    return {
+        "key": _key(d), "order": list(d["pools"]), "levers": {p: d["rxn_feed"][p] for p in d["pools"]},
+        "responses": responses, "turn": {"dt": turn.dt, "steps": turn.steps}, **_structure(d),
+    }
+
+
+def _task(d: Mapping[str, Any], turn: SimConfig, passive_drift: Optional[float], redraws: int) -> TaskInstance:
+    key = _key(d)
+    supplies = {d["rxn_feed"][p]: {"pool": p, "rate": d["feed"][p]} for p in sorted(d["pools"])}
+    question = Question(
+        structured={"ask": ASK, "supplies": supplies, "answer": {"<source pool>><target pool>": "raises | lowers"}},
+        kind="json",
+    )
+    levers = sorted(supplies)
+    return TaskInstance(
+        archetype="relay-network",
+        world="world0",
+        skeleton=CarveResult(motif=Motif(roles=(), edges=()), binding={}),
+        objective=AnswerObjective(grader=GraderSpec(kind="json"), key=Answer(value=key, kind="json")),
+        question=question,
+        setup={
+            "oracle": {"relay": {**_oracle(d, turn), "passive_drift": passive_drift, "redraws": redraws}},
+            "brief_defaults": {"levers": levers},
+            "lever_caps": {lever: LEVER_CAP_FACTOR * supplies[lever]["rate"] for lever in levers},
+            "readouts": sorted(d["pools"]),
+        },
+    )
+
+
+# ---- the gates: the intended regime, stated as refusals -------------------
+
+def relay_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
+    """The single-pull table as a :class:`WorldContract`, read off the
+    oracle: each supply, held alone at :data:`PULL` times its rate for one
+    turn, moves its own pool and every pool it acts on (directly or through
+    others) to within :data:`SETTLE_TOL` of where the oracle says it comes to
+    rest, and leaves every other pool exactly where it was. A pool whose
+    routes from the pulled one cancel to within twice that tolerance is
+    claimed neither way."""
+    oracle = task.setup["oracle"]["relay"]
+    rest = dict(world.compartments[0].concentrations)
+    turn = SimConfig(dt=oracle["turn"]["dt"], steps=oracle["turn"]["steps"], sample_every=oracle["turn"]["steps"])
+    claims = []
+    for lever, shifts in sorted(oracle["responses"].items()):
+        effects = []
+        for pool in sorted(rest):
+            shift = shifts.get(pool)
+            if shift is None:
+                effects.append(Effect(pool, "none", read="final"))
+            elif abs(shift) > 2.0 * SETTLE_TOL:
+                band = ((shift - SETTLE_TOL) * rest[pool], (shift + SETTLE_TOL) * rest[pool])
+                effects.append(Effect(pool, "up" if shift > 0 else "down", read="final", band=band))
+        claims.append(LeverClaim(lever, PULL * float(world.chemistry.reactions[lever].rate), tuple(effects)))
+    return WorldContract(horizon=turn, levers=tuple(claims), bounded=tuple(sorted(rest)))
+
+
+#: ``bio verify relay`` (once a spec has loaded this file): the declared
+#: contract and the dial vectors it is drafted at.
+WORLD_CONTRACTS["relay"] = ContractDecl(
+    "relay", relay_contract, tuple({"factors": n, "max_turns": 100, "sim_steps": 50} for n in (4, 8, 12))
+)
+
+
+@fn(summary="the untouched world and its null twin never move over `sim`; refuses a design a do-nothing agent could read")
+def relay_passive_gate(d: Mapping[str, Any], sim: SimConfig) -> float:
+    """What a do-nothing agent reaches: nothing. Integrate the untouched
+    world and its null twin over the episode ``sim`` (whose ``sample_every``
+    is one turn); refuse unless every pool stays within :data:`FLAT_TOL` of
+    its resting level in both — so the passive record is the same whatever
+    the key is, and carries none of it. Returns the largest relative drift
+    seen.
+
+    The integration is cut short only where that changes nothing: the step
+    is a deterministic function of the state alone, so once a state repeats
+    bit for bit the trajectory is that cycle for ever. The first turn is
+    read step by step; a world whose state repeats within it has shown every
+    state it will ever visit, and one that does not is integrated in full."""
+    rest = _resting_levels(d)
+    first_turn = SimConfig(dt=sim.dt, steps=min(sim.sample_every, sim.steps), sample_every=1)
+    worst = 0.0
+    for world in (_build(d), _build(d, regulated=False)):
+        samples, seen = _levels(world, first_turn), set()
+        for index, sample in enumerate(samples):
+            state = tuple(sample[p] for p in d["pools"])
+            if state in seen:
+                samples = samples[:index]
+                break
+            seen.add(state)
+        else:
+            samples = _levels(world, sim)
+        for sample in samples:
+            worst = max(worst, max(abs(sample[p] - rest[p]) / rest[p] for p in rest))
+    if worst > FLAT_TOL:
+        raise ValueError(
+            f"relay passive gate: an untouched world drifts {worst:.3g} of a pool's level over "
+            f"{sim.steps * sim.dt:g} s (limit {FLAT_TOL:g}) — a do-nothing agent could read an action off it"
+        )
+    return worst
+
+
+@fn(summary="why a design's single-pull responses are not the intended regime, or None")
+def relay_response_gate(d: Mapping[str, Any], turn: SimConfig) -> Optional[str]:
+    """Why this design's single pulls are not the intended regime, or
+    ``None``: the world must keep its contract (:func:`relay_contract`). One
+    turn of a supply held at :data:`PULL` times its rate brings every pool
+    the pulled one acts on, directly or through others, to where it will
+    come to rest — a turn is a settled reading — and moves no other pool at
+    all."""
+    world = _build(d)
+    failures = check_contract(world, (task := _task(d, turn, None, 0)), relay_contract(world, task))
+    return failures[0] if failures else None
+
+
+@fn(summary="why a design's controlled experiment is not the intended regime, or None")
+def relay_hold_gate(d: Mapping[str, Any], turn: SimConfig) -> Optional[str]:
+    """Why this design's controlled experiment is not the intended regime,
+    or ``None``.
+
+    The experiment that tells a direct action from a passed-on one: hold a
+    supply at :data:`PULL` times its rate and re-set the supply of every
+    pool it acts on DIRECTLY so that pool returns to its resting level. Then
+    one turn later every pool but the pulled one must stand within
+    :data:`SETTLE_TOL` of rest — nothing is passed on — and each direct
+    target, left un-held, must sit at least :data:`GATE_MARGIN` x
+    :data:`DETECT` from rest by the direct action alone."""
+    need = GATE_MARGIN * DETECT
+    rest = _resting_levels(d)
+    for p in d["pools"]:
+        targets = {dst: edge for (src, dst), edge in d["edges"].items() if src == p}
+        if not targets:
+            continue
+        supply = {p: PULL}
+        for dst in targets:
+            supply[dst] = _clearance(d, dst, {**dict.fromkeys(d["pools"], 1.0), p: PULL})
+            if abs(1.0 / supply[dst] - 1.0) < need:
+                return f"{p}'s direct action on {dst} moves it by only {1.0 / supply[dst] - 1.0:.3g} (need {need:g})"
+        after = _levels(_build(d, supply=supply), turn)[-1]
+        for q in d["pools"]:
+            off = abs(after[q] / rest[q] - (PULL if q == p else 1.0))
+            if off > SETTLE_TOL:
+                return f"with {p} pulled and its direct targets held, {q} still sits {off:.3g} off after one turn"
+    return None
+
+
+@fn(summary="why the mechanism does not hold across a design's whole lever range, or None")
+def relay_range_gate(d: Mapping[str, Any], dt: float) -> Optional[str]:
+    """Why this design is not the same mechanism across its lever range, or
+    ``None``.
+
+    An agent is free to knock a supply out or push it to its cap, several
+    at once. At three corners of the range — every supply at its cap, and
+    the two alternations of cap and zero along the hidden order — the world
+    must come to rest where the mechanism says: every pool within
+    :data:`RANGE_TOL` of that level after :data:`RANGE_SECONDS`. A world
+    whose clearances could outrun the integration step would read a number
+    the mechanism does not explain."""
+    sim = SimConfig(dt=dt, steps=round(RANGE_SECONDS / dt), sample_every=round(RANGE_SECONDS / dt))
+    rest = _resting_levels(d)
+    corners = (
+        {p: LEVER_CAP_FACTOR for p in d["pools"]},
+        {p: LEVER_CAP_FACTOR * (i % 2) for i, p in enumerate(d["pools"])},
+        {p: LEVER_CAP_FACTOR * ((i + 1) % 2) for i, p in enumerate(d["pools"])},
+    )
+    for supply in corners:
+        want = _steady(d, supply)
+        after = _levels(_build(d, supply=supply), sim)[-1]
+        for p in d["pools"]:
+            off = abs(after[p] / rest[p] - want[p])
+            if off > RANGE_TOL * max(want[p], 1.0):
+                return f"at a corner of the lever range {p} stands {off:.3g} of its resting level from where it should rest"
+    return None
+
+
+@fn(kind="drafter", summary="bench world 2: recover every direct action of a network whose effects are passed on, behind four gates")
+def relay(
+    *,
+    factors: int = 8,
+    max_turns: Optional[int] = None,
+    sim_steps: Optional[int] = None,
+    sim_dt: Optional[float] = None,
+    env: Any,
+) -> Draft:
+    """``factors`` supplied pools resting at their steady state, some acting
+    on others (raising or lowering their level by slowing or speeding their
+    clearance), with a whole-mechanism task: name every direct action.
+
+    The passive gate refuses a design whose untouched trajectory moves; the
+    response and hold gates reject a draw whose single pulls or controlled
+    experiments are not the intended ones, and the design is redrawn at
+    child seeds (:data:`MAX_REDRAWS`, then a refusal). Every gate reads the
+    episode's own clock."""
+    n = int(factors)
+    if not MIN_FACTORS <= n <= MAX_FACTORS:
+        raise ValueError(f"relay: factors must be in [{MIN_FACTORS}, {MAX_FACTORS}], got {n}")
+    run_defaults = inspect.signature(run).parameters
+    default_sim: SimConfig = run_defaults["sim_cfg"].default
+    horizon = {"max_turns": max_turns, "sim_steps": sim_steps}
+    turns = resolve_int_dial(horizon, "max_turns", run_defaults["max_turns"].default)
+    steps = resolve_int_dial(horizon, "sim_steps", default_sim.steps)
+    dt = float(sim_dt) if sim_dt is not None else default_sim.dt
+    turn = SimConfig(dt=dt, steps=steps, sample_every=steps)
+    episode = SimConfig(dt=dt, steps=turns * steps, sample_every=steps)
+    seed: Seed = env.ctx.seed
+    reasons = []
+    for attempt in range(MAX_REDRAWS + 1):
+        design = _draw(seed.child(f"draw{attempt}"), n)
+        reason = relay_response_gate(design, turn) or relay_hold_gate(design, turn) or relay_range_gate(design, dt)
+        if reason is None:
+            drift = relay_passive_gate(design, episode)
+            return Draft(_build(design), _task(design, turn, drift, attempt))
+        reasons.append(reason)
+    raise ValueError(f"relay gates: {MAX_REDRAWS + 1} draws rejected at a {steps * dt:g} s turn; last: {reasons[-1]}")
+
+
+# ---- the agents -----------------------------------------------------------
+
+#: A pool is back at rest when it stands within this fraction of its resting
+#: level; the agents wait a disturbed network out before the next pull.
+REST_TOL = 0.002
+
+#: The intended solver reads a supply as CHANGED when, with the network
+#: nulled, it stands more than this fraction off its baseline rate (the
+#: weakest direct action moves it by 7 %), and gives up nulling after this
+#: many rounds.
+HELD = 0.035
+MAX_ROUNDS = 24
+
+Script = Generator[Any, dict[str, float], dict[str, str]]
+
+
+class _RelayAgent:
+    """Shared machinery: a script (a generator that yields actions and is
+    sent the next reading) over the supplies the question lists. Every agent
+    starts with the same survey — each supply pulled alone for one turn, the
+    whole network read, the supply put back."""
+
+    def __init__(self, seed: Seed) -> None:
+        self.seed = seed
+        self._supplies: dict[str, dict[str, Any]] = {}
+        self._lever: dict[str, str] = {}
+        self._rest: dict[str, float] = {}
+        self._script: Optional[Script] = None
+        self.experiments = 0
+
+    def begin(self, brief: TaskBrief) -> None:
+        self._supplies = dict(brief.question["supplies"])
+        self._lever = {s["pool"]: lever for lever, s in self._supplies.items()}
+
+    def notice(self, outcome: ActionOutcome) -> None:
+        del outcome
+
+    def act(self, observation: Observation) -> tuple[Any, tuple[ReasoningStep, ...]]:
+        now = {p: float(v) for p, v in observation[0].items()}
+        try:
+            if self._script is None:
+                self._rest = dict(now)
+                self._script = self.script()
+                action = next(self._script)
+            else:
+                action = self._script.send(now)
+        except StopIteration as done:
+            answer = dict(done.value)
+            return Commit(answer=Answer(value=answer, kind="json")), (
+                ReasoningStep(kind="policy", content=f"{len(answer)} direct actions after {self.experiments} controlled experiments", refs=()),
+            )
+        refs = (action.lever,) if isinstance(action, Intervene) else ()
+        return action, (ReasoningStep(kind="policy", content=type(action).__name__.lower(), refs=refs),)
+
+    def _set(self, pool: str, multiple: float) -> Intervene:
+        lever = self._lever[pool]
+        return Intervene(lever=lever, value=multiple * self._supplies[lever]["rate"])
+
+    def _shift(self, now: Mapping[str, float], skip: set[str]) -> dict[str, float]:
+        """Every pool outside ``skip`` standing more than DETECT off rest."""
+        shift = {p: now[p] / self._rest[p] - 1.0 for p in now if p not in skip}
+        return {p: v for p, v in shift.items() if abs(v) > DETECT}
+
+    def _come_to_rest(self, now: Mapping[str, float]) -> Script:
+        while any(abs(now[p] / self._rest[p] - 1.0) > REST_TOL for p in now):
+            now = yield Wait(duration=1.0)
+        return {}
+
+    def _survey(self) -> Generator[Any, dict[str, float], dict[str, dict[str, float]]]:
+        """Pull each supply alone: which pools moved, and which way."""
+        moved: dict[str, dict[str, float]] = {}
+        for pool in sorted(self._lever, key=lambda p: self._lever[p]):
+            now = yield self._set(pool, PULL)
+            moved[pool] = self._shift(now, {pool})
+            now = yield self._set(pool, 1.0)
+            yield from self._come_to_rest(now)
+        return moved
+
+    def script(self) -> Script:
+        raise NotImplementedError
+        yield
+
+
+def _front(shift: Mapping[str, float], moved: Mapping[str, Mapping[str, float]]) -> list[str]:
+    """The pools of ``shift`` that no other pool of ``shift`` reaches: with
+    the pull as the only disturbance, nothing but the pulled pool can have
+    moved them."""
+    return sorted(p for p in shift if not any(p in moved[q] for q in shift if q != p))
+
+
+def _effect(shift: float) -> str:
+    return "raises" if shift > 0 else "lowers"
+
+
+class _ResponseCommitAgent(_RelayAgent):
+    """``response-commit`` — bench world 1's rule, one probe at a time: a
+    pool that moves when a supply is pulled is acted on by the pulled pool.
+    It cannot tell an action from an effect passed along."""
+
+    def script(self) -> Script:
+        moved = yield from self._survey()
+        return {f"{src}>{dst}": _effect(v) for src, shift in moved.items() for dst, v in shift.items()}
+
+
+class _ReduceCommitAgent(_RelayAgent):
+    """``reduce-commit`` — combines the rows of the survey: a
+    response is direct only when no other responder could have passed it on.
+    It explains every passed-on effect away, and with it every direct action
+    that ALSO has a route through other pools."""
+
+    def script(self) -> Script:
+        moved = yield from self._survey()
+        return {f"{src}>{dst}": _effect(shift[dst]) for src, shift in moved.items() for dst in _front(shift, moved)}
+
+
+class _HoldCommitAgent(_RelayAgent):
+    """``hold-commit`` — the intended solution: null the network. After the
+    survey, every pull that moved anything is repeated as a controlled
+    experiment. With the supply pulled, each pool standing off rest is
+    brought back by re-setting its OWN supply — first the pools no other
+    off-rest pool is known to reach, then whatever stands off rest once
+    those are held — until nothing but the pulled pool is off rest. Every
+    passed-on effect has then been held out, so the supplies that had to
+    stay changed belong to exactly the pulled pool's direct targets, and
+    which way each had to change is the action's direction. A direct action
+    a second route had cancelled shows up on the way: its target leaves rest
+    as soon as the route is held."""
+
+    def script(self) -> Script:
+        moved = yield from self._survey()
+        answer: dict[str, str] = {}
+        for src in sorted(moved, key=lambda p: self._lever[p]):
+            if not moved[src]:
+                continue
+            self.experiments += 1
+            now = yield self._set(src, PULL)
+            held: dict[str, float] = {}
+            for _round in range(MAX_ROUNDS):
+                shift = self._shift(now, {src})
+                if not shift:
+                    break
+                for dst in _front(shift, moved):
+                    held[dst] = held.get(dst, 1.0) / (1.0 + shift[dst])
+                    now = yield self._set(dst, held[dst])
+            for dst, multiple in held.items():
+                if abs(multiple - 1.0) > HELD:
+                    answer[f"{src}>{dst}"] = "lowers" if multiple > 1.0 else "raises"
+                now = yield self._set(dst, 1.0)
+            now = yield self._set(src, 1.0)
+            yield from self._come_to_rest(now)
+        return answer
+
+
+def _hold_commit_agent_factory(seed: Seed, dials: Any):
+    del dials
+    return _HoldCommitAgent(seed)
+
+
+def _reduce_commit_agent_factory(seed: Seed, dials: Any):
+    del dials
+    return _ReduceCommitAgent(seed)
+
+
+def _response_commit_agent_factory(seed: Seed, dials: Any):
+    del dials
+    return _ResponseCommitAgent(seed)
+
+
+AGENTS["hold-commit"] = lambda spec: _hold_commit_agent_factory  # type: ignore[index]
+AGENTS["reduce-commit"] = lambda spec: _reduce_commit_agent_factory  # type: ignore[index]
+AGENTS["response-commit"] = lambda spec: _response_commit_agent_factory  # type: ignore[index]
+
+
+@fn(kind="agent", name="hold_commit", summary="survey every supply, then hold direct targets at rest to tell a direct action from a passed-on one", registry_name="hold-commit")
+def hold_commit():
+    return _hold_commit_agent_factory
+
+
+@fn(kind="agent", name="reduce_commit", summary="survey every supply; commit the responses no other responder could have passed on", registry_name="reduce-commit")
+def reduce_commit():
+    return _reduce_commit_agent_factory
+
+
+@fn(kind="agent", name="response_commit", summary="survey every supply; commit every response as a direct action", registry_name="response-commit")
+def response_commit():
+    return _response_commit_agent_factory
