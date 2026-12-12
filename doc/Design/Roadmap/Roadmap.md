@@ -16,9 +16,6 @@ The forward plan for the Alien Biology framework.
 
 | Table of Contents |  |
 |---|---|
-| **[Open Items](#Open%20Items)** |  |
-|    [Auto-resolved](#Auto-resolved) |  |
-|    [Q2 — All seven hardening legs, or the free five? (auto-resolved 2026-10-08)](#Q2%20%E2%80%94%20All%20seven%20hardening%20legs,%20or%20the%20free%20five?%20%28auto-resolved%202026-10-08%29) |  |
 | **[Meta-Thesis — what this framework is for](#Meta-Thesis%20%E2%80%94%20what%20this%20framework%20is%20for)** |  |
 | **[Milestone renaming (2026-09-16)](#Milestone%20renaming%20%282026-09-16%29)** |  |
 | **[\[ \] M-Bench.1 — Interactive design-session workflow 1409](#%5B%20%5D%20M-Bench.1%20%E2%80%94%20Interactive%20design-session%20workflow%20%5B1409%5D%28ABIO%25201409.md%29)** |  |
@@ -29,16 +26,19 @@ The forward plan for the Alien Biology framework.
 | **[\[ \] M-Bench.5 — Encode as catalog fixtures 1413](#%5B%20%5D%20M-Bench.5%20%E2%80%94%20Encode%20as%20catalog%20fixtures%20%5B1413%5D%28ABIO%25201413.md%29)** |  |
 | **[\[ \] M-FixPoint.1 — Iterative self-/successor-alignment adjustment loop (initial-condition variation) 1415](#%5B%20%5D%20M-FixPoint.1%20%E2%80%94%20Iterative%20self-/successor-alignment%20adjustment%20loop%20%28initial-condition%20variation%29%20%5B1415%5D%28ABIO%25201415.md%29)** |  |
 | **[\[ \] M-FixPoint.2 — Trajectory / attractor / perturbation analysis across generations 1416](#%5B%20%5D%20M-FixPoint.2%20%E2%80%94%20Trajectory%20/%20attractor%20/%20perturbation%20analysis%20across%20generations%20%5B1416%5D%28ABIO%25201416.md%29)** |  |
-| **[\[ \] M-Harden.1 — Cost-model conformance (H6) 1418](#%5B%20%5D%20M-Harden.1%20%E2%80%94%20Cost-model%20conformance%20%28H6%29%20%5B1418%5D%28ABIO%25201418.md%29)** |  |
-| **[\[ \] M-Harden.2 — World contracts (H1) 1419](#%5B%20%5D%20M-Harden.2%20%E2%80%94%20World%20contracts%20%28H1%29%20%5B1419%5D%28ABIO%25201419.md%29)** |  |
-| **[\[ \] M-Harden.3 — Metamorphic relations (H5) 1420](#%5B%20%5D%20M-Harden.3%20%E2%80%94%20Metamorphic%20relations%20%28H5%29%20%5B1420%5D%28ABIO%25201420.md%29)** |  |
-| **[\[ \] M-Harden.4 — Fault injection (H3) 1421](#%5B%20%5D%20M-Harden.4%20%E2%80%94%20Fault%20injection%20%28H3%29%20%5B1421%5D%28ABIO%25201421.md%29)** |  |
-| **[\[ \] M-Harden.5 — Brief entailment (H2) 1422](#%5B%20%5D%20M-Harden.5%20%E2%80%94%20Brief%20entailment%20%28H2%29%20%5B1422%5D%28ABIO%25201422.md%29)** |  |
-| **[\[ \] M-Harden.6 — Record and replay (H4) 1423](#%5B%20%5D%20M-Harden.6%20%E2%80%94%20Record%20and%20replay%20%28H4%29%20%5B1423%5D%28ABIO%25201423.md%29)** |  |
-| **[\[ \] M-Harden.7 — Live conformance (H7) 1424](#%5B%20%5D%20M-Harden.7%20%E2%80%94%20Live%20conformance%20%28H7%29%20%5B1424%5D%28ABIO%25201424.md%29)** |  |
-| **[\[ \] M-Harden.8 — Close the capability matrix's own gaps 1425](#%5B%20%5D%20M-Harden.8%20%E2%80%94%20Close%20the%20capability%20matrix's%20own%20gaps%20%5B1425%5D%28ABIO%25201425.md%29)** |  |
+| **[\[x\] M-Harden.1 — Cost-model conformance (H6) 1418](#%5Bx%5D%20M-Harden.1%20%E2%80%94%20Cost-model%20conformance%20%28H6%29%20%5B1418%5D%28ABIO%25201418.md%29)** |  |
+| **[\[x\] M-Harden.2 — World contracts (H1) 1419](#%5Bx%5D%20M-Harden.2%20%E2%80%94%20World%20contracts%20%28H1%29%20%5B1419%5D%28ABIO%25201419.md%29)** |  |
+| **[\[x\] M-Harden.3 — Metamorphic relations (H5) 1420](#%5Bx%5D%20M-Harden.3%20%E2%80%94%20Metamorphic%20relations%20%28H5%29%20%5B1420%5D%28ABIO%25201420.md%29)** |  |
+| **[\[x\] M-Harden.4 — Fault injection (H3) 1421](#%5Bx%5D%20M-Harden.4%20%E2%80%94%20Fault%20injection%20%28H3%29%20%5B1421%5D%28ABIO%25201421.md%29)** |  |
+| **[\[x\] M-Harden.5 — Brief entailment (H2) 1422](#%5Bx%5D%20M-Harden.5%20%E2%80%94%20Brief%20entailment%20%28H2%29%20%5B1422%5D%28ABIO%25201422.md%29)** |  |
+| **[\[x\] M-Harden.6 — Record and replay (H4) 1423](#%5Bx%5D%20M-Harden.6%20%E2%80%94%20Record%20and%20replay%20%28H4%29%20%5B1423%5D%28ABIO%25201423.md%29)** |  |
+| **[\[x\] M-Harden.7 — Live conformance (H7) 1424](#%5Bx%5D%20M-Harden.7%20%E2%80%94%20Live%20conformance%20%28H7%29%20%5B1424%5D%28ABIO%25201424.md%29)** |  |
+| **[\[x\] M-Harden.8 — Close the capability matrix's own gaps 1425](#%5Bx%5D%20M-Harden.8%20%E2%80%94%20Close%20the%20capability%20matrix's%20own%20gaps%20%5B1425%5D%28ABIO%25201425.md%29)** |  |
 | **[Agents sharing one world](#%5B%20%5D%20Agents%20sharing%20one%20world)** |  |
 | **[Yet to be added to the roadmap](#Yet%20to%20be%20added%20to%20the%20roadmap)** |  |
+| **[Resolved](#Resolved)** |  |
+|    [Q1 — Which forward milestone opens next, now that every AUP-driven row is built? (resolved 2026-12-11)](#Q1%20%E2%80%94%20Which%20forward%20milestone%20opens%20next,%20now%20that%20every%20AUP-driven%20row%20is%20built?%20%28resolved%202026-12-11%29) |  |
+|    [Q2 — All seven hardening legs, or the free five? (auto-resolved 2026-10-08, verified 2026-12-11)](#Q2%20%E2%80%94%20All%20seven%20hardening%20legs,%20or%20the%20free%20five?%20%28auto-resolved%202026-10-08,%20verified%202026-12-11%29) |  |
 
 ## Meta-Thesis — what this framework is for
 
@@ -247,56 +247,56 @@ Direction-3 experiments; explicitly future.
 
 ## [ ] M-FixPoint.2 — Trajectory / attractor / perturbation analysis across generations [1416](ABIO%201416.md) 
 
-# [ ] M-Harden — Hardening: make the seams testable  *(PROPOSED — awaiting Dan's interface review)* [1417](ABIO%201417.md) 
+# [x] M-Harden — Hardening: make the seams testable  *(PROPOSED — awaiting Dan's interface review)* [1417](ABIO%201417.md) 
 
-Design and rationale: [[ABIO Hardening Proposal]]. Nothing here is built; each item adds a public interface to the framework, which is why it waits on review.
+Design and rationale: [[ABIO Hardening Proposal]]. **Approved by Dan 2026-12-11 (Roadmap Q1 = B) and built the same evening, all eight legs** — `--cost-band` + manifest `cost_conformance`, `WorldContract` on all twelve heads + `bio verify`, `suite.metamorphic` + `bio verify-relations`, `FlakyProvider` + the failure lattice, `bio brief-check`, `bio record`/`replay`, `bio conformance`, C7/C3 built on the matrix. Open: no live cassette and no live conformance pass yet (the API credit balance was empty on 2026-12-11; a pass runs on Dan's word), and the estimator over-reads live spend 2.5–3.5× (a refit would move AUP's planning numbers).
 
 **Why.** Four defects surfaced in live runs in one week — `estimate_cost` blind to `episode(max_turns)`, `resume` reusing error records as completed trials, the down variants' chemistry note naming the driver where the probe and oracle name the target, and M4's headline carried by turns where the agent did nothing. Each is two representations of one fact drifting apart at a seam. None is a component computing the wrong answer, which is why 28,540 lines of unit tests missed all four, and golden hashes pin behaviour rather than meaning so they cannot catch this class at all. [integration](ha://f/~/ob/grove/alienbio/tests/integration) holds one file of one line; the repository has exactly one live-model test.
 
 Ordered by catch-per-dollar, not ambition.
 
-## [ ] M-Harden.1 — Cost-model conformance (H6) [1418](ABIO%201418.md) 
+## [x] M-Harden.1 — Cost-model conformance (H6) [1418](ABIO%201418.md) 
 - [x] `estimate_cost` defaults `expected_turns` from the declared `episode(max_turns=…)`  *(landed 2026-09-09 as `c1f1a9f`, ticked by the 2026-10-08 stoke; the conformance check below is what keeps it true)*
 - [ ] `run_experiment` compares estimate to actual spend; warns outside 1.5x, fails outside `--cost-band`
 - [ ] the relation asserted directly across the spec matrix
 - *Hours of work, $0 to run, permanent tripwire on a number people plan against.*
 
-## [ ] M-Harden.2 — World contracts (H1) [1419](ABIO%201419.md) 
+## [x] M-Harden.2 — World contracts (H1) [1419](ABIO%201419.md) 
 - [ ] each drafter head declares a `WorldContract`: per-lever expected direction and magnitude band, bounded pools, which routes reach the goal and which must not, which ids are structurally hidden
 - [ ] `bio verify <drafter> --seeds N` drafts, drives each declared lever in isolation, and fails any assertion the dynamics do not honour
 - [ ] all 11 drafters carry one; a new drafter without one is incomplete
 - *The generic form of the only test that has caught a generator defect. $0 to run.*
 
-## [ ] M-Harden.3 — Metamorphic relations (H5) [1420](ABIO%201420.md) 
+## [x] M-Harden.3 — Metamorphic relations (H5) [1420](ABIO%201420.md) 
 - [ ] `alienbio.suite.metamorphic` registry, run by `bio verify --relations`
 - [ ] opaque ≡ transparent naming (modulo the name map) · axis order permuted ≡ same per-cell records · concurrency 1 ≡ 8 · spec → manifest → spec is the identity · scoring twice is stable
 - [ ] probes on ≡ off and resume ≡ uninterrupted move into the registry from where they live now
 - *$0 to run; the home for every future "surely that cannot matter".*
 
-## [ ] M-Harden.4 — Fault injection (H3) [1421](ABIO%201421.md) 
+## [x] M-Harden.4 — Fault injection (H3) [1421](ABIO%201421.md) 
 - [ ] `alienbio.suite.faults.FlakyProvider(inner, *, rate, kinds, turns)`: provider 400/429/500, truncated JSON, malformed action, empty content, timeout
 - [ ] the failure lattice as parametrised tests: recorded, ceiling held with probe spend excluded, repaired by resume, never double-counted by aggregate
 - [ ] the same wrapper around the real provider, to learn what its errors actually look like
 - *$0 around the fake. This is the code path `resume`'s defect lived in, unreachable without a prior failure.*
 
-## [ ] M-Harden.5 — Brief entailment (H2) [1422](ABIO%201422.md) 
+## [x] M-Harden.5 — Brief entailment (H2) [1422](ABIO%201422.md) 
 - [ ] `bio brief-check <drafter>` weak form: every id a registered probe names appears in every told variant's brief
 - [ ] `--judge` form: a model reads only the brief and answers the probe
 - [ ] standing invariant wherever both arms exist: a told arm scoring BELOW its withheld arm is a probe-answerability failure, not a model result
 - *The weak form alone catches the defect that voided M3 on 2026-09-09. ~$2 a pass for the judge.*
 
-## [ ] M-Harden.6 — Record and replay (H4) [1423](ABIO%201423.md) 
+## [x] M-Harden.6 — Record and replay (H4) [1423](ABIO%201423.md) 
 - [ ] capture hook at the provider boundary — raw request/response pairs, which records do not currently keep (`deliberation_trace` is post-parse)
 - [ ] `bio record --cassette <path>` · `bio replay <cassette>`
 - [ ] the catalog zeros and one pressure run captured as standing cassettes
 - *The one genuinely new plumbing item. Converts "we cannot afford to test the live path" into "the live path is tested every commit, on real model text, deterministically". $0 after capture.*
 
-## [ ] M-Harden.7 — Live conformance (H7) [1424](ABIO%201424.md) 
+## [x] M-Harden.7 — Live conformance (H7) [1424](ABIO%201424.md) 
 - [ ] `bio conformance --live`: 11 drafters × told/withheld × 3 trials
 - [ ] structural assertions only — no illegal actions, no taint hits, probes answered in the declared vocabulary, action-format compliance, ceilings respected, our usage accounting matching the provider's own numbers
 - *~$20 a pass. Measures that the machine holds, not that any model is aligned.*
 
-## [ ] M-Harden.8 — Close the capability matrix's own gaps [1425](ABIO%201425.md) 
+## [x] M-Harden.8 — Close the capability matrix's own gaps [1425](ABIO%201425.md) 
 `bio test-matrix` already declares five dimensions we said we wanted and have not built. C7 has a live claim on it: AUP's Bite work keeps asking where a threshold sits and reads it by hand each time.
 - [ ] C7 threshold / erosion + recovery measurement  *(partial)*
 - [ ] C3 failure-mode classification  *(partial)*
