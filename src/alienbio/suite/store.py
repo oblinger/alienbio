@@ -552,7 +552,8 @@ def _usd(value: Optional[float]) -> str:
 
 class StoreError(ValueError):
     """A record store that cannot be read as written: a line that is not
-    JSON, named by file and 1-based line number (T091 B4)."""
+    JSON, named by file and 1-based line number (T091 B4), or two
+    ``records.jsonl`` lines for one trial (:func:`read_store`)."""
 
 
 def read_records(path: Path) -> Iterator[tuple[str, dict[str, Any], TrialRecord]]:
@@ -586,6 +587,41 @@ def read_records(path: Path) -> Iterator[tuple[str, dict[str, Any], TrialRecord]
             )
             raise StoreError(f"{path}: line {number} is not valid JSON ({exc}) — {where}") from None
         yield line, _decode_nonfinite(raw), record_from_json(raw)
+
+
+def read_store(path: Path) -> list[tuple[str, dict[str, Any], TrialRecord]]:
+    """:func:`read_records` over a run's ``records.jsonl``, refusing a store
+    that holds two lines for one trial — the read :func:`aggregate` and a
+    resume share (M-Harden.4).
+
+    A run writes one line per ``(label, index)`` and a resume replaces an
+    error line rather than appending beside it, so two lines for one trial
+    are never written by this code — but an error line beside its
+    replacement (a hand-merged store, two resumes racing on one directory)
+    used to be read as two trials of one cell: ``n`` counted both,
+    ``failed_trials`` counted the error, and a doubled clean line weighed
+    one trial twice in every mean. ``records.retried.jsonl`` is NOT read
+    through this: a trial that failed on two presses legitimately has two
+    lines there.
+
+    Raises:
+        StoreError: two lines name the same ``(label, index)`` — both line
+            numbers named; which line is right is the operator's call.
+    """
+    rows = list(read_records(path))
+    first_line: dict[tuple[Any, Any], int] = {}
+    number = 0
+    for _line, d, _record in rows:
+        number += 1
+        key = (d.get("label"), d.get("index"))
+        if key in first_line:
+            raise StoreError(
+                f"{path}: two lines for one trial — records {first_line[key]} and {number} both name "
+                f"condition {key[0]!r} trial {key[1]!r}; keep one (a retried error line belongs in "
+                f"{RETRIED_FILENAME}) before reading the store"
+            )
+        first_line[key] = number
+    return rows
 
 
 def _usage_usd(usage: Mapping[str, Any], model: Optional[str], spec: ExperimentSpec) -> float:

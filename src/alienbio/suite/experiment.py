@@ -173,6 +173,7 @@ from .store import (  # noqa: F401
     _write_manifest,
     read_manifest,
     read_records,
+    read_store,
     record_from_json,
     record_to_json,
 )
@@ -291,7 +292,7 @@ def run_experiment(
         clean_lines: list[str] = []
         retried_lines: list[str] = []
         kept_taint = 0
-        for line, d, record in read_records(records_path):
+        for line, d, record in read_store(records_path):
             if record.error_class == "TaintError" and not retry_taint:
                 # T054 #2: a taint is framework-deterministic (same brief,
                 # same leak), so retrying it re-spends the whole tainted
@@ -582,7 +583,7 @@ def aggregate(out_dir: Union[str, Path], *, spec: Optional[ExperimentSpec] = Non
         spec = spec_from_manifest(manifest)
 
     records_path = base / "records.jsonl"
-    rows = [(d, record) for _line, d, record in read_records(records_path)] if records_path.exists() else []
+    rows = [(d, record) for _line, d, record in read_store(records_path)] if records_path.exists() else []
     # T088 (mass_trial 4): a resume keeps the lines it reuses and appends the
     # re-run ones, so file order is not run order; the live map aggregates in
     # run order (grid position, then trial index). Sort back to it, so a
