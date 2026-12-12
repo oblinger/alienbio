@@ -218,7 +218,8 @@ def test_generative1_a_goal_above_the_chain_mass_refuses_at_draft():
     # T091 A3: only on a surface with no molecule setpoint lever (a molecule
     # lever adds mass; the default surface offers m0 … m{n-2}).
     with pytest.raises(ValueError, match="exceeds the 100 units the chain holds"):
-        DRAFTERS["intervene"](Seed(2), {"n_nodes": 4, "target_margin": 0.2, "levers": ["m0_m1"]})  # 50 s default: reach ~100
+        # Row 1432: the 50 s chain is slowed to its horizon (reach ~59 on seed 2), so a 100 % margin.
+        DRAFTERS["intervene"](Seed(2), {"n_nodes": 4, "target_margin": 1.0, "levers": ["m0_m1"]})
 
 
 # ── archetype drafters 1: the diagnose answer is in the dynamics ───────────

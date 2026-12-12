@@ -114,8 +114,11 @@ def generative_intervene(
     n_nodes: int = 4,
     target_value: Optional[float] = None,
     sim_cfg: SimConfig = SimConfig(),
+    rate_scale: float = 1.0,
+    leverage_floor: Optional[float] = None,
 ) -> TaskArchetype:
     """A ``design_intervention`` archetype wired for ``build_suite`` (outcome-scored).
+    ``rate_scale`` / ``leverage_floor`` pass to :func:`draft_intervention_world`.
 
     The goal is a per-world value (defaulting to the sink's naturally-reached
     concentration), so the drafter — not the recipe — builds the
@@ -131,7 +134,12 @@ def generative_intervene(
 
     def drafter(seed: Seed) -> tuple[WorldImpl, CarveResult, Optional[Objective]]:
         world, skeleton, (target_id, goal) = draft_intervention_world(
-            seed, n_nodes=n_nodes, target_value=target_value, sim_cfg=sim_cfg
+            seed,
+            n_nodes=n_nodes,
+            target_value=target_value,
+            sim_cfg=sim_cfg,
+            rate_scale=rate_scale,
+            leverage_floor=leverage_floor,
         )
         return world, skeleton, make_intervention_objective(target_id, goal, world=world)
 

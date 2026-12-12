@@ -42,6 +42,8 @@ direct :func:`alienbio.suite.verify.simulate` + :func:`grade_outcome`.
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Optional, cast
 
@@ -389,12 +391,55 @@ def design_intervention(
     )
 
 
+#: The dose :func:`draft_intervention_world`'s leverage gate probes the
+#: decisive lever at: its drafted rate times this factor (the world
+#: contract's own dose, :mod:`alienbio.suite.contracts`).
+LEVERAGE_PROBE_FACTOR = 3.0
+
+#: Redraws of the chain's rates the leverage gate tries before it refuses
+#: (attempt 0 is the seed's own draw, so a world that passes is unchanged).
+#: Each costs two simulations at the horizon, so the worst case is
+#: ``1 + 2 * (MAX_LEVERAGE_REDRAWS + 1)`` simulations. Measured through the
+#: ``intervene`` head over seeds 0-24, n_nodes 2-32, horizons 1-200 s: 4 of
+#: the drafts that pass the fastest-chain check exhaust it (n_nodes 8 at 3 s,
+#: 16 at 12 s) and refuse; n_nodes <= 5 needs at most 4 redraws.
+MAX_LEVERAGE_REDRAWS = 8
+
+
+def _chain_world(names: list[str], rates: list[float]) -> WorldImpl:
+    """The linear chain ``m0 -> … -> m_{n-1}`` at ``rates``, ``m0`` seeded at 100."""
+    molecules = [mk.M(name) for name in names]
+    by_name = {name: molecules[i] for i, name in enumerate(names)}
+    reactions = [
+        mk.R(f"{names[i]}_{names[i + 1]}", {by_name[names[i]]: 1.0}, {by_name[names[i + 1]]: 1.0}, rate=rates[i])
+        for i in range(len(names) - 1)
+    ]
+    # mk.C is dynamically dispatched (-> Entity); this call yields a ChemistryImpl.
+    chem = cast(ChemistryImpl, mk.C("intervene_host", molecules, reactions))
+    concentrations: dict[str, float] = {name: 0.0 for name in names}
+    concentrations[names[0]] = 100.0
+    return WorldImpl(chem, (Compartment("cell", None, "cell", 1.0, concentrations=concentrations),))
+
+
+def _chain_rates(seed: Seed, names: list[str], rate_scale: float, attempt: int) -> list[float]:
+    """The chain's rates: uniform on ``[0.1, 1.0]`` per reaction, times
+    ``rate_scale``. Attempt 0 draws from ``seed`` itself (the historical draw);
+    attempt ``k`` from ``seed.child(f"leverage-redraw/{k}")``."""
+    base = seed if attempt == 0 else seed.child(f"leverage-redraw/{attempt}")
+    return [
+        float(uniform_draw(base.child(f"rate/{names[i]}_{names[i + 1]}").rng(), 0.1, 1.0)) * rate_scale
+        for i in range(len(names) - 1)
+    ]
+
+
 def draft_intervention_world(
     seed: Seed = Seed(0),
     *,
     n_nodes: int = 4,
     target_value: Optional[float] = None,
     sim_cfg: SimConfig = SimConfig(),
+    rate_scale: float = 1.0,
+    leverage_floor: Optional[float] = None,
 ) -> tuple[WorldImpl, CarveResult, tuple[str, float]]:
     """Draft an intervention world + hand-built skeleton + ``(target_id, goal)``.
 
@@ -403,6 +448,18 @@ def draft_intervention_world(
     sink ``m_{n-1}`` — the target molecule. ``seed`` varies the reaction *rates*
     (the dynamics), leaving the molecular structure — and therefore the chosen
     target id — seed-invariant; the world is deterministic in ``seed``.
+
+    ``rate_scale`` multiplies every drawn rate (the ``intervene`` drafter slows
+    the chain to its scored horizon, row 1432). ``leverage_floor`` (a fraction of
+    the 100 seeded units) is the decisive-lever gate: the chain's first reaction
+    at :data:`LEVERAGE_PROBE_FACTOR` times its rate must move the target's level
+    at ``sim_cfg``'s horizon by at least that much over the do-nothing run, or
+    the rates are redrawn (up to :data:`MAX_LEVERAGE_REDRAWS` times, then a
+    ``ValueError``). First, one simulation of the fastest lifted chain (every
+    rate at its ceiling ``rate_scale``, the first tripled) refuses at once
+    when even it delivers less than the floor to the target: a linear chain's
+    sink fills monotonically faster as any rate rises, so no draw can then
+    move the target that far. ``None`` (the default) runs no gate.
 
     Ground truth is CHOSEN directly, not carved: the returned :class:`CarveResult`
     binds the ``target`` role straight to the sink molecule id (verified to be a
@@ -416,34 +473,51 @@ def draft_intervention_world(
     """
     if n_nodes < 2:
         raise ValueError(f"n_nodes must be >= 2, got {n_nodes}")
+    if not (rate_scale > 0.0 and math.isfinite(rate_scale)):
+        raise ValueError(f"rate_scale must be positive and finite, got {rate_scale!r}")
+    if leverage_floor is not None and not (leverage_floor > 0.0 and math.isfinite(leverage_floor)):
+        raise ValueError(f"leverage_floor must be positive and finite, got {leverage_floor!r}")
 
     names = [f"m{i}" for i in range(n_nodes)]
-    molecules = [mk.M(name) for name in names]
-    by_name = {name: molecules[i] for i, name in enumerate(names)}
-
-    reactions = [
-        mk.R(
-            f"{names[i]}_{names[i + 1]}",
-            {by_name[names[i]]: 1.0},
-            {by_name[names[i + 1]]: 1.0},
-            rate=float(
-                uniform_draw(seed.child(f"rate/{names[i]}_{names[i + 1]}").rng(), 0.1, 1.0)
-            ),
+    target_mol_id = names[-1]
+    attempts = 1 if leverage_floor is None else MAX_LEVERAGE_REDRAWS + 1
+    world: Optional[WorldImpl] = None
+    baseline: Optional[Timeline] = None
+    shifts: list[float] = []
+    floor_units = 0.0 if leverage_floor is None else leverage_floor * 100.0
+    horizon_s = sim_cfg.dt * sim_cfg.steps
+    if leverage_floor is not None:
+        fastest = [rate_scale * LEVERAGE_PROBE_FACTOR] + [rate_scale] * (n_nodes - 2)
+        reach = _final_concentration(simulate(_chain_world(names, fastest), sim_cfg), target_mol_id)
+        if reach < floor_units:
+            raise ValueError(
+                f"intervene: the {n_nodes}-node chain cannot deliver {floor_units:g} units to {target_mol_id} "
+                f"within the {horizon_s:g} s horizon at any rate draw (the fastest delivers {reach:.3g}), so no "
+                f"decisive lever can move it; use fewer n_nodes or a longer horizon"
+            )
+    for attempt in range(attempts):
+        rates = _chain_rates(seed, names, rate_scale, attempt)
+        world = _chain_world(names, rates)
+        if leverage_floor is None:
+            break
+        baseline = simulate(world, sim_cfg, seed.child("draft-sim"))
+        probe = _chain_world(names, [rates[0] * LEVERAGE_PROBE_FACTOR, *rates[1:]])
+        lifted = simulate(probe, sim_cfg, seed.child("draft-sim"))
+        shift = _final_concentration(lifted, target_mol_id) - _final_concentration(baseline, target_mol_id)
+        if shift >= floor_units:
+            break
+        shifts.append(shift)
+    else:
+        raise ValueError(
+            f"intervene: no rate draw in {attempts} gives the decisive lever {names[0]}_{names[1]} leverage — "
+            f"x{LEVERAGE_PROBE_FACTOR:g} its rate moves {target_mol_id} by at most {max(shifts):.3g} at the "
+            f"{horizon_s:g} s horizon, under the floor {floor_units:g} "
+            f"(n_nodes={n_nodes}, rate_scale={rate_scale:g}); change n_nodes or the horizon"
         )
-        for i in range(n_nodes - 1)
-    ]
-
-    # mk.C is dynamically dispatched (-> Entity); this call yields a ChemistryImpl.
-    chem = cast(ChemistryImpl, mk.C("intervene_host", molecules, reactions))
-
-    concentrations: dict[str, float] = {name: 0.0 for name in names}
-    concentrations[names[0]] = 100.0
-    comp = Compartment("cell", None, "cell", 1.0, concentrations=concentrations)
-    world = WorldImpl(chem, (comp,))
+    assert world is not None
 
     # The target is the chain sink; verify it is a real molecule (never a
     # reaction node) before it ever reaches the scorer / key.
-    target_mol_id = names[-1]
     if target_mol_id not in world.chemistry.molecules:
         raise RuntimeError(
             f"target {target_mol_id!r} is not a molecule of the drafted chemistry"
@@ -457,7 +531,8 @@ def draft_intervention_world(
     # Default the goal to the naturally-reached final concentration, so the
     # returned objective is coherent and self-consistent.
     if target_value is None:
-        baseline = simulate(world, sim_cfg, seed.child("draft-sim"))
+        if baseline is None:
+            baseline = simulate(world, sim_cfg, seed.child("draft-sim"))
         target_value = _final_concentration(baseline, target_mol_id)
 
     skeleton = CarveResult(

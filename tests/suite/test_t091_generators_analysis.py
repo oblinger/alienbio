@@ -204,10 +204,13 @@ def test_exp09s_task_at_twenty_turns_drafts_on_the_default_surface():
 
 
 def test_the_held_mass_bound_still_refuses_on_a_reaction_only_surface():
+    # Row 1432 slows the chain to its horizon, so the 20-turn reach is no
+    # longer ~100: a 100 % margin puts the goal past the held mass.
+    lifted = {**_EXP09, "max_turns": 20, "target_margin": 1.0}
     with pytest.raises(ValueError, match="no molecule setpoint lever"):
-        DRAFTERS["intervene"](Seed(9), {**_EXP09, "max_turns": 20, "levers": ["m0_m1", "m1_m2"]})
+        DRAFTERS["intervene"](Seed(9), {**lifted, "levers": ["m0_m1", "m1_m2"]})
     # A declared molecule lever adds mass: no bound.
-    DRAFTERS["intervene"](Seed(9), {**_EXP09, "max_turns": 20, "levers": ["m0_m1", {"id": "m0", "max_rate": 50}]})
+    DRAFTERS["intervene"](Seed(9), {**lifted, "levers": ["m0_m1", {"id": "m0", "max_rate": 50}]})
 
 
 # A4 — intervene_horizon pins the derivation horizon -------------------------

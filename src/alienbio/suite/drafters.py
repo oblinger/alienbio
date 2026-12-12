@@ -1558,6 +1558,22 @@ def predict(*, n_nodes: int = 4, ill_posed: bool = False, max_turns: Optional[in
 #: horizon (T088 generative 1, the T055 shape).
 _INTERVENE_GEN_DT = SimConfig().dt
 
+#: The pace the intervene chain's rates (uniform on [0.1, 1.0] /s) are drawn
+#: for, in scored seconds per hop: EXP-9's 12 s over a five-node chain's four
+#: hops. A horizon longer than ``n_hops * INTERVENE_SECONDS_PER_HOP`` slows
+#: every rate by ``n_hops * INTERVENE_SECONDS_PER_HOP / scored_at_s`` so the
+#: chain is still moving when it is scored (row 1432: at the default 50 s the
+#: unscaled four-node chain had drained into the target and the decisive
+#: lever moved it by < 1e-7); a shorter one keeps the drawn rates (speeding
+#: them would push ``k * dt`` past the generator's step).
+INTERVENE_SECONDS_PER_HOP = 3.0
+
+#: The decisive-lever gate (row 1432): tripling the chain's first rate must
+#: move the target at the scored horizon by at least this fraction of the
+#: 100 held units, else the rates are redrawn
+#: (:func:`~alienbio.suite.arch_intervene.draft_intervention_world`).
+INTERVENE_LEVERAGE_FLOOR = 1e-3
+
 
 def _surface_molecule_levers(levers: Any, world: WorldImpl, task: TaskInstance) -> tuple[str, ...]:
     """The molecule ids the trial's control surface will offer as SETPOINT
@@ -1627,8 +1643,13 @@ def intervene(
     lever — no act can then reach it. A molecule lever SETS a concentration
     and so adds mass (T091 A3: the default surface offers every visible
     molecule but the target), and then no held-mass bound applies.
-    ``max_turns`` / ``sim_steps`` / ``sim_dt`` / ``levers`` are read for the
-    horizon and that bound only — the world itself never depends on them.
+    Row 1432 — the decisive lever has leverage at the scored horizon: the
+    chain's rates are drawn for :data:`INTERVENE_SECONDS_PER_HOP` and slowed
+    in proportion on a longer horizon, and a draw where tripling the first rate
+    moves the target by less than :data:`INTERVENE_LEVERAGE_FLOOR` of the held
+    mass is redrawn. So the world depends on the scored horizon (``max_turns``
+    / ``sim_steps`` / ``sim_dt`` / ``intervene_horizon``) as its goal already
+    did; ``levers`` is read for the held-mass bound only.
     """
     check_generator_sim_cfg("intervene", generator)
     from .arch_intervene import TARGET_ROLE, make_intervention_objective
@@ -1667,7 +1688,14 @@ def intervene(
     derivation_horizon_s = derivation_cfg.dt * derivation_cfg.steps
 
     world, task = _generative_suite(
-        generative_intervene(n_nodes=n_nodes, sim_cfg=derivation_cfg), env.ctx.seed, **generator
+        generative_intervene(
+            n_nodes=n_nodes,
+            sim_cfg=derivation_cfg,
+            rate_scale=min(1.0, (n_nodes - 1) * INTERVENE_SECONDS_PER_HOP / scored_at_s),
+            leverage_floor=INTERVENE_LEVERAGE_FLOOR,
+        ),
+        env.ctx.seed,
+        **generator,
     )
     # M36.8 — EXP-9's intervene oracle: the target, the goal, the passive
     # reach (the default goal IS the passive reach — `target_margin` lifts
