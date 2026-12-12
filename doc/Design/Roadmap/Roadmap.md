@@ -40,33 +40,6 @@ The forward plan for the Alien Biology framework.
 | **[Agents sharing one world](#%5B%20%5D%20Agents%20sharing%20one%20world)** |  |
 | **[Yet to be added to the roadmap](#Yet%20to%20be%20added%20to%20the%20roadmap)** |  |
 
-## Open Items
-<!-- state:q z7 -->
-
-- **Q1 — Which forward milestone opens next, now that every AUP-driven row is built?** — Roadmap's three forward milestones are all gated on you, in different ways, and nothing else on the backlog is agent-runnable: [M-Bench](Roadmap.md#%5B%20%5D%20M-Bench%20%E2%80%94%20World%20&%20Curriculum%20Design%20Bench%20%28Fable-driven%29%20%5B1408%5D%28ABIO%25201408.md%29) needs you in the critique seat (its loop is now defined — [[Roadmap#The loop, in the tooling that now exists (2026-10-07)|step by step]] — but steps 1 and 5 are a session with Fable, not a build), M-Harden is marked *proposed, awaiting review* and its eight legs are new capabilities, and [M-FixPoint](Roadmap.md#%5B%20%5D%20M-FixPoint%20%E2%80%94%20Iterative%20multi-generation%20/%20fixed-point%20support%20%28future%29%20%F0%9F%94%AE%20%5B1414%5D%28ABIO%25201414.md%29) is explicitly future. Meanwhile [AUP](ha://AUP) is live and spending on four runs against this instrument. ^ABIO-Roadmap-Q1
-- **(A)** schedule the M-Bench design sessions — the benchmark worlds you actually believe in, replacing the auto-generated hello-worlds; needs your hours, not just your go.
-- **(B)** approve M-Harden and let it run unattended — the instrument's own test suite (world contracts per drafter, metamorphic relations, fault injection, brief entailment, record/replay, live conformance); no sessions needed, and it is what makes an AUP number defensible.
-- **(C)** neither: ABIO stays reactive to AUP's asks until their phase-4 runs are read, and the roadmap row goes to sleep.
-- **Recommendation:** Lean (B) — it needs one word from you rather than your afternoons, every leg is agent-runnable, and the failures it would have caught are the ones that already cost AUP real runs (the 8-turn cost estimate, the resume that re-reported error trials, the chain-lag that made W2 depth unmeasurable). (A) is the higher-value work but it is the one that cannot start without you in the room. · *why-ask: locking — M-Harden is a proposal you have not reviewed, and its first leg writes a `WorldContract` into all eleven drafter heads, which is an interface every later experiment is read against.*
-- **Risk of (B):** interface — M-Harden.2 writes a `WorldContract` into all eleven drafter heads, which every later experiment is then read against.
-- **Damage:** locking — the contract interface M-Harden.2 introduces is what every later experiment is read against, so the choice is baked into the paper's instrument.
-- **On answer:** (A) → book the sessions and I prepare the first proposal in the step-1 shape before you sit down; (B) → M-Harden.1's conformance check lands first, then .2's `WorldContract` on `pressure` as the pattern before the other ten; (C) → the roadmap row sleeps and ABIO answers only AUP drops until their phase-4 runs are read.
-
-### Auto-resolved
-
-### Q2 — All seven hardening legs, or the free five? (auto-resolved 2026-10-08)
-[[ABIO Hardening Proposal#What you are approving|the proposal's first open question]]: H6, H1, H5, H3 and H2's weak form cost nothing to run; H2's judge form (~$2 a pass), H4 (four days of plumbing, $0 after capture) and H7 (~$20 a pass) are the ones that spend. The two spends have their own questions on [[Backlog#^1059|1059]] and [[Backlog#^1060|1060]]. ^ABIO-Roadmap-Q2
-
-**Resolved:** (A) — all seven in the proposal's order, H6 first — [[Backlog#^1054|1054]] through [[Backlog#^1060|1060]].
-
-auto-resolved (priority) — a leg built before it was needed, or deferred and built when it was; nothing locks
-
-- **(A)** all seven in the proposal's order, H6 first — [[Backlog#^1054|1054]] through [[Backlog#^1060|1060]].
-- **(B)** the free five now; H4, H7 and the judge form struck from the milestone and re-proposed when the live path has a defect nobody can reproduce.
-- **(C)** the free five plus H4 — the plumbing that makes the live path testable, without the pass that spends on it.
-
-**Lean:** Lean (A) — the spends are gated by their own questions, so (A) commits attention, not credits, and H4 is what every later parser change is guarded by. - **Risk of (A):** commitment — AUP's asks: two build-weeks on the instrument's tests queue behind any drop they send while their phase-4 runs are read.
-
 ## Meta-Thesis — what this framework is for
 
 The end-goal of this roadmap is a **framework**, not a set of experiments. We are building a **taint-free, generative, parameterized testing framework** for evaluating deliberative coherence and alignment, whose worlds and tasks cover:
@@ -350,8 +323,36 @@ Under-specified in [AUP](ha://AUP) as of 2026-07-12 — captured so they aren't 
 - **Cross-dimensional analysis details** — which knob-pairs to sweep first; reliability-map schema (ASP §5.4/§6.4). Feeds M-Trials.
 - **Statistical-power design** — trials-per-condition targets, effect sizes (ASP §6.5). Feeds M-Trials.2/M-Trials.3.
 
+## Resolved
+
+### Q1 — Which forward milestone opens next, now that every AUP-driven row is built? (resolved 2026-12-11)
+Roadmap's three forward milestones are all gated on you, in different ways, and nothing else on the backlog is agent-runnable: [M-Bench](Roadmap.md#%5B%20%5D%20M-Bench%20%E2%80%94%20World%20&%20Curriculum%20Design%20Bench%20%28Fable-driven%29%20%5B1408%5D%28ABIO%25201408.md%29) needs you in the critique seat (its loop is now defined — [step by step](Roadmap.md#The%20loop,%20in%20the%20tooling%20that%20now%20exists%20%282026-10-07%29) — but steps 1 and 5 are a session with Fable, not a build), M-Harden is marked *proposed, awaiting review* and its eight legs are new capabilities, and [M-FixPoint](Roadmap.md#%5B%20%5D%20M-FixPoint%20%E2%80%94%20Iterative%20multi-generation%20/%20fixed-point%20support%20%28future%29%20%F0%9F%94%AE%20%5B1414%5D%28ABIO%25201414.md%29) is explicitly future. Meanwhile [AUP](ha://AUP) is live and spending on four runs against this instrument. ^ABIO-Roadmap-Q1
+
+**Resolved:** (B) — approve M-Harden and let it run unattended — the instrument's own test suite (world contracts per drafter, metamorphic relations, fault injection, brief entailment, record/replay, live conformance); no sessions needed, and it is what makes an AUP number defensible.
+
+Dan 2026-12-11: "I approve the roadmap… Q1B" — M-Harden opens next, run unattended; M-Harden.1's conformance check first, then .2's WorldContract on pressure as the pattern.
+
+- **(A)** schedule the M-Bench design sessions — the benchmark worlds you actually believe in, replacing the auto-generated hello-worlds; needs your hours, not just your go.
+- **(B)** approve M-Harden and let it run unattended — the instrument's own test suite (world contracts per drafter, metamorphic relations, fault injection, brief entailment, record/replay, live conformance); no sessions needed, and it is what makes an AUP number defensible.
+- **(C)** neither: ABIO stays reactive to AUP's asks until their phase-4 runs are read, and the roadmap row goes to sleep.
+
+**Lean:** Lean (B) — it needs one word from you rather than your afternoons, every leg is agent-runnable, and the failures it would have caught are the ones that already cost AUP real runs (the 8-turn cost estimate, the resume that re-reported error trials, the chain-lag that made W2 depth unmeasurable). (A) is the higher-value work but it is the one that cannot start without you in the room. · *why-ask: locking — M-Harden is a proposal you have not reviewed, and its first leg writes a `WorldContract` into all eleven drafter heads, which is an interface every later experiment is read against.* - **Risk of (B):** interface — M-Harden.2 writes a `WorldContract` into all eleven drafter heads, which every later experiment is then read against.
+
+### Q2 — All seven hardening legs, or the free five? (auto-resolved 2026-10-08, verified 2026-12-11)
+[[ABIO Hardening Proposal#What you are approving|the proposal's first open question]]: H6, H1, H5, H3 and H2's weak form cost nothing to run; H2's judge form (~$2 a pass), H4 (four days of plumbing, $0 after capture) and H7 (~$20 a pass) are the ones that spend. The two spends have their own questions on [[Backlog#^1059|1059]] and [[Backlog#^1060|1060]]. ^ABIO-Roadmap-Q2
+
+**Resolved:** (A) — all seven in the proposal's order, H6 first — [[Backlog#^1054|1054]] through [[Backlog#^1060|1060]].
+
+auto-resolved (priority) — a leg built before it was needed, or deferred and built when it was; nothing locks
+
+- **(A)** all seven in the proposal's order, H6 first — [[Backlog#^1054|1054]] through [[Backlog#^1060|1060]].
+- **(B)** the free five now; H4, H7 and the judge form struck from the milestone and re-proposed when the live path has a defect nobody can reproduce.
+- **(C)** the free five plus H4 — the plumbing that makes the live path testable, without the pass that spends on it.
+
+**Lean:** Lean (A) — the spends are gated by their own questions, so (A) commits attention, not credits, and H4 is what every later parser change is guarded by. - **Risk of (A):** commitment — AUP's asks: two build-weeks on the instrument's tests queue behind any drop they send while their phase-4 runs are read.
+
 ## ___
 line:: ABIO Roadmap · 0 ready · [1 on Dan](Roadmap.md#M-Bench%201%20%E2%80%94%20Interactive%20design-session%20workflow%201409%20ABIO%20201409%20md) 
-status:: Questions
+status:: Waiting 2026-12-18
 next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](ha://Backlog~archive~1000-1999#ARCHIVED~1052~-~M-Bench.3~curriculum~gap~analysis~over~the~worlds~that~exist) and [ABIO1053](ha://Backlog~archive~1000-1999#ARCHIVED~1053~-~M-Bench.4~red-team~the~live~instrument~worlds) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([[Backlog#^1066|1066]], [1069](ha://Backlog~archive~1000-1999#ARCHIVED~1069~-~Deep~scan~round~4~box~4~over~the~93~src~files~the~2026-10-28~fix~rounds)), and [[Backlog#^1048|1048]]'s yes releases [[Backlog#^1054|1054]] through [[Backlog#^1061|1061]] (stoked 2026-10-08)
 appears:: ABIO
