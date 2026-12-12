@@ -1507,17 +1507,24 @@ def default_anthropic_llm_fn(
         RuntimeError: no Anthropic API key is set in the environment.
     """
     from .. import config
+    from .cassette import active_session
 
-    api_key = config.get_api_key("anthropic")
-    if not api_key:
-        raise RuntimeError(
-            "LLMAgent: no Anthropic API key found — set ANTHROPIC_API_KEY "
-            "(Keychain -> env via ~/.zshrc); no .env is ever read"
-        )
+    # M-Harden.6 (H4) — a cassette session active when this fn is built
+    # routes every SDK call through it: recording wraps the real call,
+    # replaying answers from the cassette with no client and no key.
+    session = active_session()
+    client: Any = None
+    if session is None or not session.replaying:
+        api_key = config.get_api_key("anthropic")
+        if not api_key:
+            raise RuntimeError(
+                "LLMAgent: no Anthropic API key found — set ANTHROPIC_API_KEY "
+                "(Keychain -> env via ~/.zshrc); no .env is ever read"
+            )
 
-    import anthropic  # type: ignore[import-not-found]
+        import anthropic  # type: ignore[import-not-found]
 
-    client = anthropic.Anthropic(api_key=api_key)
+        client = anthropic.Anthropic(api_key=api_key)
 
     tool_kwargs: dict[str, Any] = {}
     if structured:
@@ -1542,7 +1549,9 @@ def default_anthropic_llm_fn(
         sampling_kwargs["top_p"] = float(top_p)
 
     def llm_fn(directive: Directive, context: Any, seed: Seed) -> Any:
-        del seed  # accepted for LLMFn shape; Claude has no literal-seed control
+        # Claude has no literal-seed control: the seed is never sent, only
+        # keys a cassette entry (M-Harden.6).
+        seed_value = seed.value
         attempt_count = [0]
         # T059 — the turn's output budget, if the agent carries one, else
         # this fn's max_tokens; the model never sees the key.
@@ -1560,16 +1569,21 @@ def default_anthropic_llm_fn(
         def create() -> Any:
             attempt_count[0] += 1
             start = time.perf_counter()
-            response = client.messages.create(
-                model=model,
-                max_tokens=call_max_tokens,
-                system=system,
-                messages=[
+            request: dict[str, Any] = {
+                "model": model,
+                "max_tokens": call_max_tokens,
+                "system": system,
+                "messages": [
                     {"role": "user", "content": json.dumps(context, sort_keys=True)}
                 ],
                 **sampling_kwargs,
                 **({} if probe_mode else tool_kwargs),
-            )
+            }
+            if session is None:
+                response = client.messages.create(**request)
+            else:
+                live = None if session.replaying else (lambda req: client.messages.create(**req))
+                response = session.call(request, seed=seed_value, context=context, live=live)
             latency_s = time.perf_counter() - start
             if meter is not None:
                 usage = response.usage
