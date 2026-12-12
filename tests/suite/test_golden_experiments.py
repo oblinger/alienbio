@@ -184,7 +184,11 @@ def test_every_scripted_catalog_experiment_is_pinned():
 def test_catalog_zero_matches_its_golden_hash(name, tmp_path):
     spec = load_spec(CATALOG / f"{name}.yaml")
     out = tmp_path / name
-    run_experiment(spec, out_dir=str(out))
+    # M-Harden.1 (H6): the cost-model matrix over the experiments rides this
+    # run — a scripted zero is estimated $0 and must spend exactly $0
+    # (band 1.0 refuses anything else). The manifest is not hashed.
+    run_experiment(spec, out_dir=str(out), cost_band=1.0)
+    assert json.loads((out / "manifest.json").read_text())["cost_conformance"]["verdict"] == "zero"
     digest = canonical_digest(out / "records.jsonl")
     if os.environ.get("GOLDEN_UPDATE"):
         print(f'    "{name}": "{digest}",')

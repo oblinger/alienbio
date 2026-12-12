@@ -189,6 +189,7 @@ from .guards import (  # noqa: F401
     sampling_violation,
     unknown_dials_violation,
 )
+from .cost_conformance import CostBandError, store_conformance, validate_cost_band
 from .report_text import (  # noqa: F401
     _condition_label,
     idle_baseline_comparison,
@@ -206,6 +207,7 @@ def run_experiment(
     progress: Optional[Callable[[str], None]] = None,
     retry_taint: bool = False,
     notes: Optional[Callable[[str], None]] = None,
+    cost_band: Optional[float] = None,
 ) -> ReliabilityMap:
     """Run (or resume) ``spec`` into ``out_dir``, persisting as it goes.
 
@@ -233,6 +235,15 @@ def run_experiment(
     dry-run ``cost_estimate`` (pinned at the start) and the actual
     ``cost_usd_spent``/``usage_totals`` (written at the end).
 
+    M-Harden.1 (H6) — a finished run also stamps ``cost_conformance``
+    (:func:`~alienbio.suite.cost_conformance.store_conformance`: the
+    estimate per llm trial against the store's actual spend per clean llm
+    trial; an all-scripted run is an exact ``$0 == $0``). Outside
+    :data:`~alienbio.suite.cost_conformance.WARN_RATIO` the message goes to
+    ``notes``; outside ``cost_band`` the run raises
+    :class:`~alienbio.suite.cost_conformance.CostBandError` after every
+    output is on disk.
+
     Raises:
         ValueError: any :func:`~alienbio.suite.guards.preflight` check
             refuses (the first, in :data:`~alienbio.suite.guards.PREFLIGHT_CHECKS`
@@ -244,7 +255,12 @@ def run_experiment(
             anything is drafted for the run or spent.
         FileExistsError: ``out_dir`` already holds ``records.jsonl`` and
             ``resume`` is ``False`` (never silently overwrite a paid run).
+        CostBandError: the finished run's actual spend per llm trial lies
+            outside ``cost_band`` of the estimate (raised last; a bad
+            ``cost_band`` itself is a ``ValueError`` before anything runs).
     """
+    if cost_band is not None:
+        cost_band = validate_cost_band(cost_band)
     # T057 — every guard in one place, in one order, shared with `--dry`.
     flight = preflight(spec, out_dir=out_dir, resume=resume)
     if flight.refusal is not None:
@@ -455,6 +471,11 @@ def run_experiment(
     manifest["cost_ceiling_usd"] = spec.cost_ceiling_usd
     manifest["stopped_reason"] = "cost_ceiling" if rmap.provenance.stopped_early else None
     manifest["usage_totals"] = usage_totals
+    # M-Harden.1 (H6) — the estimate the run planned against, checked
+    # against what the store on disk actually spent (a resume's reused lines
+    # included) — the same estimate the manifest pinned at the start.
+    conformance = store_conformance(records_path, spec, estimate_cost(spec), band=cost_band)
+    manifest["cost_conformance"] = conformance.to_dict()
     _write_manifest(manifest_path, manifest)
 
     (resolved_out / "report.txt").write_text(render_report(rmap, manifest))
@@ -462,6 +483,15 @@ def run_experiment(
 
     write_key_figure(rmap, resolved_out, readout=spec.key_readout)
 
+    if conformance.verdict == "fail":
+        raise CostBandError(
+            f"{conformance.message} — the run finished and its outputs are in {resolved_out} "
+            "(manifest.json cost_conformance); the cost model is off for this spec: set "
+            "expected_prompt_tokens / expected_output_tokens / expected_cache_hit_rate from these "
+            "records, or widen --cost-band"
+        )
+    if conformance.verdict == "warn" and say_note is not None:
+        say_note(conformance.message)
     return rmap
 
 

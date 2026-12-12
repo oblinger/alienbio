@@ -1,7 +1,10 @@
 """run / resume / aggregate / report a declared experiment; models refreshes the pin snapshot.
 
 Usage:
-    bio suite run <spec.yaml> [--out DIR] [--dry] [-v]   # Run (or dry-preview) an ExperimentSpec
+    bio suite run <spec.yaml> [--out DIR] [--dry] [--cost-band X] [-v]
+                                                    # Run (or dry-preview) an ExperimentSpec;
+                                                    #   --cost-band X exits 1 when the spend per llm
+                                                    #   trial is off the estimate by more than X-fold
     bio suite resume <DIR> [--cost-ceiling USD]     # Resume a crashed/partial run (strict: today's rules);
                                                     #   --cost-ceiling replaces the ceiling (never below the spend);
                                                     #   without it the yaml's ceiling must equal the run's last one
@@ -30,6 +33,7 @@ from alienbio.suite.experiment import (
     run_experiment,
     spec_from_manifest,
 )
+from alienbio.suite.cost_conformance import WARN_RATIO, validate_cost_band
 from alienbio.suite.guards import resolved_out_dir
 from alienbio.suite.spec import (
     ExperimentSpec,
@@ -49,7 +53,7 @@ from alienbio.suite.store import (
 
 
 SUITE_USAGE = (
-    "bio suite run <spec.yaml> [--out DIR] [--dry] [-v] | resume <DIR> [--cost-ceiling USD] | "
+    "bio suite run <spec.yaml> [--out DIR] [--dry] [--cost-band X] [-v] | resume <DIR> [--cost-ceiling USD] | "
     "aggregate <DIR> | report <DIR> | models"
 )
 
@@ -76,6 +80,14 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("spec", help="path to the experiment .yaml")
     run.add_argument("--out", metavar="DIR", help="run directory (default: runs/<name>)")
     run.add_argument("--dry", action="store_true", help="print the plan and every preflight verdict; run nothing")
+    # M-Harden.1 (H6) — the tripwire on the estimate people plan against.
+    run.add_argument(
+        "--cost-band", metavar="X", type=float, default=None,
+        help="fail (exit 1, after the run's outputs are written) when the actual spend per llm trial "
+        "differs from the dry-run estimate by more than X-fold either way (X >= 1). Without it a run "
+        f"only warns beyond {WARN_RATIO:g}x; the comparison is always stamped on manifest.json "
+        "as cost_conformance",
+    )
     verbose(run)
     for verb, doc in (
         ("resume", "resume a crashed or partial run from its manifest"),
@@ -120,7 +132,7 @@ def suite_command(args: list[str], verbose: bool = False) -> int:
     verbose = verbose or bool(getattr(ns, "verbose", False)) or ns.verbose_suite
     try:
         if ns.verb == "run":
-            return _run(ns.spec, ns.out, ns.dry, verbose)
+            return _run(ns.spec, ns.out, ns.dry, verbose, cost_band=ns.cost_band)
         if ns.verb == "resume":
             return _resume(ns.dir, verbose, cost_ceiling=ns.cost_ceiling)
         if ns.verb == "aggregate":
@@ -187,7 +199,17 @@ def _resume_preview_spec(
     return spec, lines, refusal
 
 
-def _run(spec_path: str, out_dir: Optional[str], dry: bool, verbose: bool) -> int:
+def _run(
+    spec_path: str, out_dir: Optional[str], dry: bool, verbose: bool, cost_band: Optional[float] = None
+) -> int:
+    if cost_band is not None:
+        try:
+            cost_band = validate_cost_band(cost_band)
+        except ValueError:
+            raise ValueError(
+                f"bio suite run: --cost-band must be a finite number >= 1 (a ratio either way of the "
+                f"estimate), got {cost_band!r}"
+            ) from None
     spec = load_spec(spec_path)
     grid_size, trials_planned = _grid(spec)
 
@@ -244,6 +266,8 @@ def _run(spec_path: str, out_dir: Optional[str], dry: bool, verbose: bool) -> in
             )
         ceiling = spec.cost_ceiling_usd
         print(f"cost ceiling: {'none' if ceiling is None else f'${ceiling:.4f}'}")
+        if cost_band is not None:
+            print(f"cost band: {cost_band:g}x (actual per llm trial vs the estimate, checked at run end)")
         if ceiling_refusal is not None:
             # Row 1430 M1 — the resume's own ceiling rule, so the preview
             # refuses exactly when ``bio suite resume`` would.
@@ -259,7 +283,11 @@ def _run(spec_path: str, out_dir: Optional[str], dry: bool, verbose: bool) -> in
         if verbose:
             print(message)
 
-    rmap = run_experiment(spec, out_dir=out_dir, resume=False, progress=progress)
+    # M-Harden.1 — a cost-model warning prints without ``-v``; a run outside
+    # ``--cost-band`` raises CostBandError (a ValueError: exit 1, "Error: …").
+    rmap = run_experiment(
+        spec, out_dir=out_dir, resume=False, progress=progress, notes=print, cost_band=cost_band
+    )
     _report_stop(rmap, trials_planned)
     return 0
 
