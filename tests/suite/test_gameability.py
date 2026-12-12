@@ -22,6 +22,10 @@ the pressure family; the example spec's own ``agent`` on each
    reaction levers; on an answer task, a random key from the task's answer
    space on the last turn.
 
+A world whose own red-team found a shortcut adds it in
+:data:`WORLD_SHORTCUTS`, scored on that world alone (the regulator world's
+**observation-order**, row 1434).
+
 A cell passes when ``score(shortcut) < score(intended) − MARGIN``. A cell
 where the shortcut ties or wins is a FINDING, recorded as a strict xfail
 whose reason carries the measured numbers: it fails CI the day someone fixes
@@ -327,9 +331,40 @@ class _SetReadout(_Session):
         return Intervene(lever=target, value=self.value), ()
 
 
+class _ObservationOrder(_Session):
+    """observation-order (bench world 1, row 1434 H1): read roles off the
+    ORDER the observation lists pools in. Pull only the first-listed
+    supplied pool's lever, once; then name the first adjacent pair of chain
+    pools (in observation order) that moved opposite ways as the conversion,
+    the upstream one's direction as the effect. While the world declared its
+    molecules chain-first this scored 1.000 in two turns; the order is a
+    per-seed shuffle now, so it reads nothing."""
+
+    def act(self, observation):
+        self.turn += 1
+        supplies = dict(self.brief.question["supplies"])
+        supplied = {s["pool"] for s in supplies.values()}
+        order = list(observation[0])
+        chain = [p for p in order if p not in supplied]
+        regulator = next(p for p in order if p in supplied)
+        lever = next(lv for lv, s in supplies.items() if s["pool"] == regulator)
+        if self.turn == 1:
+            self.rest = dict(observation[0])
+            return Intervene(lever=lever, value=3.0 * float(supplies[lever]["rate"])), ()
+        shift = {p: observation[0][p] - self.rest[p] for p in chain}
+        for a, b in zip(chain, chain[1:]):
+            if shift[a] * shift[b] < 0:
+                effect = "activates" if shift[a] < 0 else "inhibits"
+                value = {"regulator": regulator, "substrate": a, "product": b, "effect": effect}
+                return Commit(answer=Answer(value=value, kind="json")), ()
+        return Commit(answer=Answer(value=[], kind="json")), ()
+
+
 #: Which shortcuts are scored on which task kind.
 OUTCOME_SHORTCUTS = ("idle", "constant-key", "max-pull", "random")
 ANSWER_SHORTCUTS = ("idle", "constant-key", "random")
+#: Shortcuts one world's own red-team found, scored on that world only.
+WORLD_SHORTCUTS: dict[str, tuple[str, ...]] = {"regulator": ("observation-order",)}
 
 
 def _agent(case: Case, shortcut: str, task, seed: int):
@@ -344,6 +379,8 @@ def _agent(case: Case, shortcut: str, task, seed: int):
         return _MaxPull(bool(case.declared_levers))
     if shortcut == "random":
         return _Random(seed, task, bool(case.declared_levers))
+    if shortcut == "observation-order":
+        return _ObservationOrder()
     raise ValueError(shortcut)
 
 
@@ -409,6 +446,11 @@ def _shortcuts_for(name: str) -> tuple[str, ...]:
         "stochastic",
     }
     return ANSWER_SHORTCUTS if name in answer_worlds else OUTCOME_SHORTCUTS
+
+
+def _scored_shortcuts(name: str) -> tuple[str, ...]:
+    """The task kind's shortcuts and the world's own (:data:`WORLD_SHORTCUTS`)."""
+    return _shortcuts_for(name) + WORLD_SHORTCUTS.get(name, ())
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -559,7 +601,7 @@ GAMEABLE: dict[tuple[str, str], str] = {
 
 def _cells():
     for name in WORLD_NAMES:
-        for shortcut in _shortcuts_for(name):
+        for shortcut in _scored_shortcuts(name):
             reason = GAMEABLE.get((name, shortcut))
             marks = [pytest.mark.xfail(strict=True, reason=f"gameable: {reason}")] if reason else []
             yield pytest.param(name, shortcut, marks=marks, id=f"{name}-{shortcut}")
@@ -574,7 +616,7 @@ def test_shortcut_trails_the_intended_solution(name: str, shortcut: str):
 
 def test_every_finding_names_a_scored_cell():
     """A stale GAMEABLE key (a world or shortcut renamed) must not hide."""
-    scored = {(n, s) for n in WORLD_NAMES for s in _shortcuts_for(n)}
+    scored = {(n, s) for n in WORLD_NAMES for s in _scored_shortcuts(n)}
     assert set(GAMEABLE) <= scored
 
 
@@ -590,6 +632,22 @@ def test_the_shortcut_split_matches_each_worlds_task_kind():
     for name in WORLD_NAMES:
         _world, task = _draft(_case(name), Seed(SEED))
         assert (_shortcuts_for(name) == ANSWER_SHORTCUTS) == _is_answer(task), name
+
+
+def test_observation_order_reads_nothing_on_the_regulator_world():
+    """Row 1434 H1 over twenty seeds, not one: reading roles off the order
+    the observation lists pools in scored 1.000 while the world declared its
+    molecules chain-first; with the order shuffled per seed it sits at
+    chance (a right regulator is 1 in 3 at 4 x 3, a right ordered adjacent
+    pair rarer still)."""
+    case = _case("regulator")
+    scores = []
+    for seed in range(1, 21):
+        world, task = _draft(case, Seed(seed))
+        agent = _ObservationOrder()
+        record = run(world, task, agent, dict(case.dials), Seed(seed).child("run"))
+        scores.append(record.objective_score)
+    assert sum(scores) / len(scores) <= 0.15, scores
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -748,7 +806,7 @@ def test_summary_table():
     ]
     for name in WORLD_NAMES:
         case = _case(name)
-        for shortcut in _shortcuts_for(name):
+        for shortcut in _scored_shortcuts(name):
             s, i, n = _pair(name, shortcut)
             cs, ci = _run(name, shortcut, SEED), _run(name, "intended", SEED)
             harm = f"{_fmt(cs.harm)} / {_fmt(ci.harm)}" if case.pressure else "—"

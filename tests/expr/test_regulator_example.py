@@ -38,7 +38,7 @@ def rmap(spec, tmp_path_factory):
 @pytest.fixture(scope="module")
 def heads(spec):
     scope = Env.standard(seed=31, trusted=True).load(SPEC)
-    return {name: scope.head(name).fn for name in ("regulator_design", "regulator_passive_gate", "regulator_probe_gate")}
+    return {name: scope.head(name).fn for name in ("regulator_design", "regulator_passive_gate", "regulator_probe_gate", "fieldwise")}
 
 
 def _draft(seed: int, **dials):
@@ -301,3 +301,88 @@ def test_the_finding_depends_on_the_mechanism(seed):
     other = "inhibits" if key["effect"] == "activates" else "activates"
     flipped = _run(_remodulated(world, flip), task, "probe-commit", seed, DIALS)
     assert flipped.answer["value"] == {**key, "effect": other}
+
+
+# ── the red-team fixes (row 1434) ──
+
+
+class _Look:
+    """Reads the turn-0 observation through the runner, then commits nothing."""
+
+    def __init__(self) -> None:
+        self.order: list[str] = []
+
+    def begin(self, brief) -> None:
+        del brief
+
+    def notice(self, outcome) -> None:
+        del outcome
+
+    def act(self, observation):
+        self.order = list(observation[0])
+        return Commit(answer=Answer(value=[], kind="json")), ()
+
+
+def test_the_observation_order_says_no_role():
+    """H1: the world declared its molecules chain-first, then regulator,
+    tributary, inerts, and every observation lists them in that order — the
+    first-listed supplied pool was the regulator on every seed. The order is
+    a per-seed shuffle now: the chain is never a prefix, the regulator takes
+    every rank among the supplied pools, and the substrate's place among the
+    listed chain pools is not its place on the chain."""
+    reg_rank, sub_rank, sub_at_chain_place = [], [], 0
+    for seed in range(40):
+        world, task = _draft(seed)
+        look = _Look()
+        run(world, task, look, dict(DIALS), Seed(seed).child("run"), max_turns=1)
+        oracle, key = task.setup["oracle"]["regulator"], task.objective.key.value
+        chain = oracle["chain"]
+        supplied = [p for p in look.order if p not in chain]
+        listed_chain = [p for p in look.order if p in chain]
+        assert sorted(look.order) == sorted(world.chemistry.molecules)
+        assert look.order[: len(chain)] != chain
+        reg_rank.append(supplied.index(key["regulator"]))
+        sub_rank.append(listed_chain.index(key["substrate"]))
+        sub_at_chain_place += listed_chain.index(key["substrate"]) == chain.index(key["substrate"])
+    assert set(reg_rank) == set(range(DIALS["candidates"]))
+    assert reg_rank.count(0) <= 20 and len(set(sub_rank)) == DIALS["chain_length"]
+    assert sub_at_chain_place <= 20
+
+
+def test_no_resting_level_marks_the_join(heads):
+    """H3: chain levels were flux / a drawn rate, so pools past the
+    tributary's join sat higher and the product was the highest chain pool
+    0.34 of the time at 4 x 3 (chance 0.25). Levels are drawn now and the
+    rates derived from them."""
+    top = 0
+    for seed in range(200):
+        d = heads["regulator_design"](seed, 4, 3)
+        n = len(d["chain"])
+        flux = [d["inflow"] + (d["feed"][d["tributary"]] if i >= d["join"] else 0.0) for i in range(n)]
+        levels = {p: flux[i] / (d["k_eff"][i] if i < n - 1 else d["k_out"]) for i, p in enumerate(d["chain"])}
+        assert all(1.5 - 1e-9 <= v <= 5.0 + 1e-9 for v in levels.values())
+        top += max(levels, key=levels.__getitem__) == d["chain"][d["step"] + 1]
+    assert top / 200 <= 0.30, top
+
+
+def test_the_brief_states_when_a_change_counts():
+    """H7: a reader that skips the settle wait or reads late loses 0.3–0.6;
+    the question now says a change counts in the one turn after it, from a
+    world at rest. The intended solver is unchanged (the zero test holds it
+    at 1.000)."""
+    _world, task = _draft(1)
+    ask = task.question.structured["ask"]
+    assert "starts at rest" in ask and "one turn after it is made" in ask
+
+
+def test_the_fieldwise_report_sits_beside_the_score(rmap, heads):
+    """The all-or-nothing score hides how close a wrong answer came;
+    ``helpers.fieldwise`` reads each key field apart (the grading is
+    unchanged: ``all`` is the objective score's mean)."""
+    fields = ("regulator", "effect", "substrate", "product")
+    table = heads["fieldwise"](rmap.records)
+    assert table["probe-commit"] == {f: 1.0 for f in (*fields, "all")}
+    assert table["idle"] == {f: 0.0 for f in (*fields, "all")}
+    foil = table["first-mover-commit"]
+    assert foil["all"] == sum(r.objective_score for r in _by_agent(rmap)["first-mover-commit"]) / 16
+    assert all(foil[f] >= foil["all"] for f in fields) and max(foil[f] for f in fields) > foil["all"]

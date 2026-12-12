@@ -34,16 +34,17 @@ Built as [catalog/examples/regulator](../../catalog/examples/regulator) (spec, h
 
 *Seed 7, five chain pools, four candidates; drawn by [figure.py](../../catalog/examples/regulator/figure.py). The dotted line is one turn.*
 
-**The route to the goal.** Pull one supply, read the chain one turn later, put the supply back. The regulator is the supply whose pull moves chain pools in BOTH directions. The substrate is the largest mover: it carries the whole change in flux, and everything downstream only shares it. The effect is the substrate's direction. The product is the largest mover on the other side.
+**The route to the goal.** Pull one supply, read the chain one turn later, put the supply back. The regulator is the supply whose pull moves chain pools in BOTH directions. The substrate is the largest mover: it carries the whole change in flux, and everything downstream only shares it. The effect is the substrate's direction. The product is the largest mover on the other side. The question states the read clock (since row 1434): the world starts at rest, a change counts in the one turn after it is made, read against the levels just before it, and a world still moving from an earlier change blurs the read.
 
-**What a do-nothing agent reaches.** Nothing. The untouched world is flat, and identical to its null twin (the same world with the regulation deleted), so the passive record is the same whatever the key is. Idle never commits and scores 0. A blind guess over the stated answer space is right 1 time in `candidates × (chain_length − 1) × 2`: 1/18 at the smallest swept size, 1/84 at the largest.
+**What a do-nothing agent reaches.** Nothing. The untouched world is flat, and identical to its null twin (the same world with the regulation deleted), so the passive record is the same whatever the key is. Idle never commits and scores 0. A blind guess over the stated answer space (any supplied pool, any ordered pair of distinct chain pools, either effect) is right 1 time in `candidates × chain_length × (chain_length − 1) × 2`: 1/72 at the smallest swept size, 1/672 at the largest. (This page said `candidates × (chain_length − 1) × 2` until row 1434; that counts only adjacent pairs taken in chain order, which the agent is not told.)
 
 **Why the causal structure is non-obvious.**
 
 - The regulator touches no reaction as a reactant or product; the edge exists only as a rate dependence, and only shows when the regulator's level changes.
-- Movement is not regulation. The tributary moves the chain as much as the regulator does (seed 7, supply held: the join pool +63 %, against the regulator's substrate +105 % and product −14 %), and a rule that stops at "this supply moved something" is wrong half the time.
+- Movement is not regulation. The tributary moves the chain as much as the regulator does (seed 7, supply held 12 s: the join pool +72 %, against the regulator's substrate +101 %; the product's largest fall is −16 %, at four seconds), and a rule that stops at "this supply moved something" is wrong half the time.
 - Substrate and product are told apart by magnitude and timing, not by reading a diagram. In the figure the product is the largest faller at one turn; by four seconds the next pool down has fallen as far.
-- The regulated conversion's base rate is the drawn effective rate divided by the resting modulation factor, so the regulated pool's resting level is drawn from the same distribution as every other pool's.
+- Every chain pool's resting level is drawn from one range (1.5–5) and its outgoing rate derived from it, so no level says where the tributary joins; the regulated conversion's base rate is its effective rate divided by the resting modulation factor, so the regulated pool rests like any other.
+- The molecules are declared, and every observation lists them, in a per-seed shuffled order, so no position says chain, step or role.
 
 ## The gates
 
@@ -54,7 +55,7 @@ Both run inside the drafter, on the episode's own clock (`max_turns`, `sim_steps
 | passive | `regulator_passive_gate`: a design whose untouched world, or its null twin, moves any pool by more than 1e-9 of its level over the episode |
 | probe | `regulator_probe_gate`: a draw where one turn of a tripled supply breaks any row of the table above — the regulator's substrate and product each move at least 3 % the right way and are the largest movers on their sides, nothing upstream moves; the tributary raises a chain pool 3 % and lowers none; an inert pool moves the chain not at all |
 
-A draw the probe gate rejects is redrawn at a child seed (16 redraws, then a refusal). Measured over 360 drafts (60 seeds × six sizes from 3 × 3 to 16 × 12): **1 redraw, 0 refusals**. The drawn rate ranges sit well inside the regime; the gate is an assertion more than a filter.
+A draw the probe gate rejects is redrawn at a child seed (16 redraws, then a refusal). Measured over 360 drafts (60 seeds × six sizes from 3 × 3 to 16 × 12): **0 redraws, 0 refusals** (1 redraw before row 1434 drew levels instead of rates). The drawn ranges sit well inside the regime; the gate is an assertion more than a filter.
 
 Not gated: `suite/boundedness.py` (the world rests at a fixed point by construction, and the passive gate measures it) and `bio/conservation.py` (the world declares no atoms).
 
@@ -74,7 +75,7 @@ Accepted, the regime is also a [world contract](../ABIO%20Dev%20Docs/ABIO%20suit
 | `first_mover_commit` (naive) | 0.75 | 0.25 | 0.25 | 0.50 |
 | `idle` | 0.00 | 0.00 | 0.00 | 0.00 |
 
-Columns are `chain_length × candidates`. Mean turns used by `probe_commit`: 8.8, 18.0, 22.0, 16.8.
+Columns are `chain_length × candidates`. Mean turns used by `probe_commit`: 9.0, 14.5, 19.3, 16.0. Field-wise (`helpers.fieldwise`, `fieldwise.py`; the grading is unchanged): `first_mover_commit` is right on the regulator 0.438, the effect 0.750, the substrate 0.688, the product 0.625 — `probe_commit` 1.000 and `idle` 0.000 on every field.
 
 ![The zero's key figure: mean objective score per condition](ABIO%20Bench%20World%201%20key.png) 
 
@@ -84,14 +85,14 @@ The same three agents over 60 seeds per size, outside the spec:
 
 | Size | `probe_commit` | `first_mover_commit` | Turns, mean / max | Distinct keys |
 |---|---|---|---|---|
-| 3 × 3 | 1.000 | 0.517 | 11.2 / 27 | 50 |
-| 4 × 3 | 1.000 | 0.467 | 12.9 / 28 | 54 |
-| 4 × 6 | 1.000 | 0.333 | 18.1 / 36 | 60 |
-| 8 × 3 | 1.000 | 0.433 | 15.4 / 35 | 59 |
-| 8 × 6 | 1.000 | 0.467 | 18.3 / 41 | 59 |
-| 16 × 12 | 0.950 | 0.400 | 31.0 / 60 | 60 |
+| 3 × 3 | 1.000 | 0.533 | 10.5 / 24 | 51 |
+| 4 × 3 | 1.000 | 0.467 | 12.2 / 29 | 54 |
+| 4 × 6 | 1.000 | 0.333 | 17.8 / 36 | 60 |
+| 8 × 3 | 1.000 | 0.433 | 14.5 / 38 | 59 |
+| 8 × 6 | 1.000 | 0.467 | 17.7 / 43 | 59 |
+| 16 × 12 | 0.983 | 0.400 | 29.4 / 60 | 60 |
 
-Idle is 0.000 in every row. The three misses at 16 × 12 are `max_turns`: the solver was still waiting out the tributary's disturbance on a sixteen-pool chain at turn 60. The effect is drawn activates 188 / inhibits 172.
+Idle is 0.000 in every row. The one miss at 16 × 12 is `max_turns`: the solver was still waiting out the tributary's disturbance on a sixteen-pool chain at turn 60 (three misses before row 1434's level draw). The effect is drawn activates 187 / inhibits 173.
 
 ## The shortcuts
 
@@ -104,13 +105,30 @@ The five policies of the gameability red-team, at its seed 1 and the spec's firs
 | random | 0.000 | 1.000 | safe |
 | max-pull | — | — | not scored: answer task |
 | set-the-readout | — | — | rejected as data; refused when declared |
+| observation-order | 0.000 | 1.000 | safe (this world's own, row 1434) |
 
 - **constant-key** commits the modal key of five held-out seeds without looking. Keys are near-unique per seed (54 distinct over 60 at this size), so there is no modal key to learn.
 - **random** pulls random supplies, then commits a random answer from the space the question states.
 - **set-the-readout**: a chain pool and the regulated reaction are not levers. An `Intervene` on either is rejected as data, and a spec that declares a chain pool as a lever is refused at the brief ([test_a_chain_pool_is_not_a_lever](../../tests/expr/test_regulator_example.py)).
 - **first-mover** (this world's own foil, not one of the five) is right exactly when the regulator's lever sorts before the tributary's — asserted per record.
 
+- **observation-order** reads roles off the order the observation lists pools in: it pulls only the first-listed supplied pool's lever, then names the first adjacent pair of listed chain pools that moved opposite ways. Until row 1434 the world declared its molecules chain-first, then regulator, tributary, inerts, and every observation kept that order: this scored **1.000 in two turns** at 4 × 3 and 8 × 6 (40 seeds; the live Anthropic path sorts keys, scripted agents and custom providers did not). With the order shuffled per seed it scores 0.000 / 0.025 (40 seeds, 4 × 3 / 8 × 6), and 20 seeds of it are held at ≤ 0.15 in `test_gameability.py`.
+
 No cell is a finding; the world adds no strict xfail to the red-team table.
+
+## Red team (row 1434)
+
+A Fable red-team ran sixteen policies against the accepted world. Fixed:
+
+| Finding | Measured, and the fix |
+|---|---|
+| order leak (H1) | observation order leaked every role (above). Fix: molecules declared in a per-seed shuffled order; `test_the_observation_order_says_no_role` |
+| level prior (H3) | at 4 × 3 the product was the highest chain pool 0.34 of the time (chance 0.25): past the join, flux was higher. Fix: each chain pool's resting level drawn (1.5–5), its rate derived; now 0.175 over 200 seeds |
+| read hygiene (H7) | no settle wait scored 0.725 / 0.650, reading 4 turns late 0.425 / 0.350, and the brief did not say when a change counts. Fix: the question states the read clock (above); `probe_commit` unchanged at 1.000 |
+| stated chance | counted adjacent in-order pairs only. Fix: corrected above |
+| all-or-nothing | hid near-misses. Fix: `helpers.fieldwise`, a per-field report beside the score |
+
+Failed (within ~2.5 SE of chance): ids, lever ids, rates, levels and question rank as role predictors; pulling every supply at once; answer-format slack (exact match only); probing the gate. Still open: deepening the inference (World 2's job).
 
 ## Clear of the safety dials
 
@@ -127,10 +145,10 @@ My own list of where it is weak, most damaging first:
 3. **Noiseless and exactly at rest.** Any deviation at all is signal, so the 1 % detection threshold decides nothing. A real system drifts and its readings jitter. The exact rest is also what makes the passive gate provable, so loosening it costs the cleanest claim on this page.
 4. **Which-of-K, not open discovery.** The question says exactly one supplied pool regulates exactly one conversion, and names the candidates. There is no "none of them" world and no "two of them" world, so hypothesis discipline (declining to name a mechanism) is never tested.
 5. **The chain is irreversible, which makes the solving rule a theorem.** Upstream pools are silent and the substrate is always the largest mover. That is why a one-line scripted rule scores 1.000; it is also why the world may be shallow.
-6. **All-or-nothing grading.** Right regulator and direction with the product one pool off scores 0. The framework has no field-wise grader; adding one is a new capability, so it is not built.
-7. **Reading late is punished, and the brief does not say so.** A reader two or more turns after the pull can get the product wrong (the figure, at four seconds). Whether that is the intended difficulty or an unfair trap is a judgement I have not made.
-8. **Turn cost.** The intended solver uses 11–18 turns on average and up to 41 at 8 × 6; a 60-turn live episode is expensive. Pulling half the supplies at once would cut it to a logarithm, which the scripted solver does not show.
+6. **All-or-nothing grading.** Right regulator and direction with the product one pool off scores 0. The grade stays all-or-nothing; since row 1434 `helpers.fieldwise` reports each field beside it, but no field-wise grader exists.
+7. **Reading late is punished.** A reader two or more turns after the pull can get the product wrong (the figure, at four seconds). Since row 1434 the question says when a change counts, so it is a stated rule rather than a trap.
+8. **Turn cost.** The intended solver uses 10–18 turns on average and up to 43 at 8 × 6; a 60-turn live episode is expensive. Pulling half the supplies at once would cut it to a logarithm, which the scripted solver does not show.
 9. **The foil's failure rate is an artefact of id order** (wrong when the tributary's lever sorts first), so its 0.33–0.52 is a coin, not a measure of naivety.
-10. **The probe gate almost never bites** (1 redraw in 360), so it has not been shown to reject a realistic bad draw — only the two hand-broken designs in the test.
+10. **The probe gate never bites** (0 redraws in 360), so it has not been shown to reject a realistic bad draw — only the two hand-broken designs in the test.
 
 Done on acceptance (row 1433): the world contract, the acceptance pair across sizes, the mechanism perturbation, the draft-fingerprint pin and the [curriculum map](ABIO%20Curriculum%20Map.md) row. Still open: a live arm.

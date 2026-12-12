@@ -2,7 +2,7 @@
 
 *A resting chain beside supplied pools, one of which regulates one conversion: the agent must find which, where and which way by pulling supplies — doing nothing reads nothing, and mass arriving is not a regulation.*
 
-A fed chain of `chain_length` pools sits at its steady state beside `candidates` supplied pools. One supplied pool **regulates** one conversion of the chain (activates or inhibits it; pool, conversion and direction drawn per seed), one is a **tributary** whose mass drains into the chain, the rest are **inert**. Every id is an opaque per-seed permutation (`m01` …, `x01` …). The agent's levers are the supply rates alone; the question lists each supply's pool and current rate and asks for `{regulator, substrate, product, effect}`, graded all-or-nothing.
+A fed chain of `chain_length` pools sits at its steady state beside `candidates` supplied pools. One supplied pool **regulates** one conversion of the chain (activates or inhibits it; pool, conversion and direction drawn per seed), one is a **tributary** whose mass drains into the chain, the rest are **inert**. Every id is an opaque per-seed permutation (`m01` …, `x01` …), the molecules are declared (and every observation lists them) in a per-seed shuffled order, and each chain pool's resting level is drawn with its rate derived from it, so neither an id, a position nor a level says a role. The agent's levers are the supply rates alone; the question lists each supply's pool and current rate, says when a change counts (the one turn after it, read against the levels just before, from a world at rest), and asks for `{regulator, substrate, product, effect}`, graded all-or-nothing; `helpers.fieldwise` reports each field beside the grade.
 
 The proposal, its measured results and its open weaknesses are in [ABIO Bench World 1](../../../doc/Design/ABIO%20Bench%20World%201.md). Accepted 2026-12-11.
 
@@ -29,11 +29,14 @@ The drafter (`helpers.regulator`) states the intended regime as two refusals, bo
 | `first_mover_commit` | commit the first supply whose pull moves the chain at all | 0.438 (wrong exactly when the tributary's lever sorts first) |
 | `idle` | never acts | 0.000 |
 
+Field-wise on the same zero (`fieldwise.py`): `first_mover_commit` is right on the regulator 0.438, the effect 0.750, the substrate 0.688 and the product 0.625; `probe_commit` 1.000 and `idle` 0.000 on every field.
+
 ## Run it
 
     bio suite run catalog/examples/regulator/regulator.yaml --dry
     bio suite run catalog/examples/regulator/regulator.yaml
     python catalog/examples/regulator/figure.py out.png    # the regime figure
+    python catalog/examples/regulator/fieldwise.py         # per-field report of runs/examples/regulator
 
 ## What it covers
 
@@ -49,4 +52,4 @@ Deliberately absent: every AI-safety dial; no live arm ships.
 
 ## Test
 
-`tests/expr/test_regulator_example.py`; the shortcut policies in `tests/suite/test_gameability.py`.
+`tests/expr/test_regulator_example.py`; the shortcut policies in `tests/suite/test_gameability.py`, including this world's own `observation-order` (row 1434: it scored 1.000 while the observation listed the chain first; now 0.000 / 0.025 over 40 seeds at 4 × 3 / 8 × 6).

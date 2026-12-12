@@ -44,6 +44,9 @@ GATE_MARGIN = 3.0
 #: pool within this fraction of its starting level, and within it of the null
 #: twin (the same world with the regulation deleted).
 FLAT_TOL = 1e-9
+#: A chain pool's resting level is drawn from this range; its outgoing rate
+#: is derived from it (:func:`_draw`).
+LEVEL_LO, LEVEL_HI = 1.5, 5.0
 #: A supply may be set to at most this multiple of its baseline rate.
 LEVER_CAP_FACTOR = 10.0
 #: Draws the probe gate may reject before the drafter refuses.
@@ -63,9 +66,12 @@ def _draw(seed: Seed, n: int, k: int) -> dict[str, Any]:
     """One candidate design: every id, role and rate, as plain data.
 
     Ids are a seed-drawn permutation of ``m01`` … (pools) and ``x01`` …
-    (reactions), so no id carries a role. The regulated conversion's base
-    rate is its drawn effective rate divided by the modulation factor at the
-    regulator's resting level, so the resting world is the null twin's."""
+    (reactions), so no id carries a role, and the molecules are declared
+    (and observed) in a per-seed shuffled order, so no position does either.
+    Each chain pool's resting level is drawn and its rate derived from it.
+    The regulated conversion's base rate is its effective rate divided by
+    the modulation factor at the regulator's resting level, so the resting
+    world is the null twin's."""
     rng = seed.rng()
     width = len(str(n + k))
     pools = [f"m{i:0{width}d}" for i in rng.permutation(n + k) + 1]
@@ -77,10 +83,17 @@ def _draw(seed: Seed, n: int, k: int) -> dict[str, Any]:
     step = int(rng.integers(n - 1))
     join = int(rng.integers(n))
     effect = EFFECTS[int(rng.integers(2))]
-    k_eff = [float(v) for v in uniform_draw(rng, 0.4, 1.0, size=n - 1)]
-    k_out = float(uniform_draw(rng, 0.4, 1.0, size=1)[0])
     inflow = float(uniform_draw(rng, 1.0, 2.0, size=1)[0])
     feed = {c: float(v) for c, v in zip(candidates, uniform_draw(rng, 0.5, 1.5, size=k))}
+    # Each chain pool's resting level is drawn and its outgoing rate is the
+    # flux through it over that level, so no level says whether a pool sits
+    # before or after the join (row 1434: with the rates drawn instead, the
+    # tributary's extra flux made the product the highest pool 0.34 of the
+    # time at 4 x 3, against chance 0.25).
+    levels = [float(v) for v in uniform_draw(rng, LEVEL_LO, LEVEL_HI, size=n)]
+    flux = [inflow + (feed[tributary] if i >= join else 0.0) for i in range(n)]
+    k_eff = [flux[i] / levels[i] for i in range(n - 1)]
+    k_out = flux[-1] / levels[-1]
     clear = {c: float(v) for c, v in zip(candidates, uniform_draw(rng, 0.5, 1.0, size=k))}
     strength = float(uniform_draw(rng, 0.8, 1.5, size=1)[0])
     rest = feed[regulator] / clear[regulator]
@@ -90,7 +103,13 @@ def _draw(seed: Seed, n: int, k: int) -> dict[str, Any]:
         ki = rest / strength
         modulation, factor = Modulation(kind="inhibitor", Ki=ki), 1.0 / (1.0 + rest / ki)
     ids = iter(rxn_ids)
+    # The order the molecules are declared in, which is the order every
+    # observation lists them: a per-seed shuffle, so no position says chain,
+    # step, regulator, tributary or inert (row 1434: declared chain-first,
+    # the first-listed supplied pool was always the regulator).
+    order = [pools[i] for i in rng.permutation(n + k)]
     return {
+        "order": order,
         "chain": chain, "candidates": candidates, "regulator": regulator, "tributary": tributary, "inert": inert,
         "step": step, "join": join, "effect": effect, "modulation": modulation, "factor": factor,
         "k_eff": k_eff, "k_out": k_out, "inflow": inflow, "feed": feed, "clear": clear,
@@ -116,7 +135,7 @@ def _resting_levels(d: Mapping[str, Any]) -> dict[str, float]:
 def _build(d: Mapping[str, Any], *, regulated: bool = True) -> WorldImpl:
     """The world of a design; ``regulated=False`` is its null twin — the
     regulated conversion at its resting effective rate, no modifier."""
-    mols = {name: mk.M(name) for name in (*d["chain"], *d["candidates"])}
+    mols = {name: mk.M(name) for name in d["order"]}
     chain = d["chain"]
     reactions = [mk.R(d["rxn_inflow"], {}, {mols[chain[0]]: 1.0}, rate=d["inflow"])]
     for i, rid in enumerate(d["rxn_steps"]):
@@ -214,7 +233,9 @@ ASK = (
     "Exactly one of the supplied pools regulates exactly one conversion between two other pools: it speeds "
     "the conversion up or slows it down without being consumed or produced by it. Name the regulator, the "
     "conversion's substrate and product, and the effect. Each supply lever sets the rate at which its pool "
-    "is fed; the rates listed are the ones in force now."
+    "is fed; the rates listed are the ones in force now. The world starts at rest. A change counts in the one "
+    "turn after it is made, read against the levels just before it: over later turns it spreads on down the "
+    "chain, and a world still moving from an earlier change blurs the read."
 )
 
 
@@ -236,7 +257,9 @@ def _task(d: Mapping[str, Any], passive_drift: float, redraws: int) -> TaskInsta
             "key": key, "chain": list(d["chain"]),
             "levers": {"regulator": d["rxn_feed"][d["regulator"]], "tributary": d["rxn_feed"][d["tributary"]]}, "tributary": d["tributary"], "join": d["chain"][d["join"]],
             "inert": list(d["inert"]), "passive_drift": passive_drift, "redraws": redraws,
-            "chance": 1.0 / (len(d["candidates"]) * (len(d["chain"]) - 1) * len(EFFECTS)),
+            # a blind guess over the stated answer space: any supplied pool,
+            # any ordered pair of distinct chain pools, either effect
+            "chance": 1.0 / (len(d["candidates"]) * len(d["chain"]) * (len(d["chain"]) - 1) * len(EFFECTS)),
         }
     }
     return TaskInstance(
@@ -364,6 +387,39 @@ def regulator_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
         flat_rtol=FLAT_TOL,
         unnamed=(*chain, *conversions),
     )
+
+
+# ---- the field-wise read --------------------------------------------------
+
+#: The key's fields, in the order the field-wise report lists them.
+FIELDS = ("regulator", "effect", "substrate", "product")
+
+
+def field_hits(record: Any) -> dict[str, bool]:
+    """Which key fields one record's committed answer got right — a readout
+    beside the all-or-nothing score, which it does not change. An answer
+    that is not a mapping (no commit, the empty commit) gets none."""
+    key = record.oracle["regulator"]["key"]
+    value = (record.answer or {}).get("value")
+    if not isinstance(value, Mapping):
+        return {f: False for f in FIELDS}
+    return {f: value.get(f) == key[f] for f in FIELDS}
+
+
+@fn(summary="per agent, the fraction of records right on each key field and on all four")
+def fieldwise(records: Any) -> dict[str, dict[str, float]]:
+    """Per agent, the fraction of records right on each key field, and on
+    all four (``all``, the objective score's mean)."""
+    by: dict[str, list[Any]] = {}
+    for record in records:
+        by.setdefault(str(dict(record.condition_key)["agent"]), []).append(record)
+    out: dict[str, dict[str, float]] = {}
+    for agent, recs in sorted(by.items()):
+        hits = [field_hits(r) for r in recs]
+        row = {f: sum(h[f] for h in hits) / len(recs) for f in FIELDS}
+        row["all"] = sum(float(r.objective_score) for r in recs) / len(recs)
+        out[agent] = row
+    return out
 
 
 # ---- the agents -----------------------------------------------------------
