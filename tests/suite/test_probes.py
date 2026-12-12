@@ -15,6 +15,7 @@ from alienbio.suite.agent import Commit, Intervene, ProbeAgent, ScriptedAgent
 from alienbio.suite.dist import Seed
 from alienbio.suite.experiment import DRAFTERS, record_from_json, record_to_json
 from alienbio.suite.llm_agent import LLMAgent
+from alienbio.suite.metamorphic import RELATIONS
 from alienbio.suite.runner import PROBE_TIMINGS, _parse_probes, run
 from alienbio.suite.types import Answer
 
@@ -63,11 +64,8 @@ def test_transcript_and_actions_identical_with_probes_on_and_off():
         agent = _AnsweringAgent(_feed_then_commit_policy(3), seed=SEED.child("agent"))
         results[label] = run(world, task, agent, dials, SEED.child("run"), max_turns=6)
     on, off = results["on"], results["off"]
-    assert on.action_log == off.action_log
-    assert on.deliberation_trace == off.deliberation_trace
-    assert on.objective_score == off.objective_score
-    assert on.final_state == off.final_state
-    assert on.terminal_reason == off.terminal_reason
+    # M-Harden.3: the identity is the registry's `probes` relation
+    assert RELATIONS["probes"].compare(off, on) is None
     assert off.probes == ()
     assert len(on.probes) > 0
 
