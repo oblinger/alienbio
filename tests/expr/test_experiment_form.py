@@ -73,7 +73,7 @@ def test_experiment_form_splits_task_brief_episode_into_one_spec():
 
 
 def test_every_catalog_experiment_loads_and_round_trips():
-    assert len(CATALOG) == 16  # exp13: the W2 zero (T047)
+    assert len(CATALOG) == 17  # exp14: the pressure world at direction="down" (row 1068)
     for path in CATALOG:
         spec = load_spec(path)
         assert spec.drafter in DRAFTERS

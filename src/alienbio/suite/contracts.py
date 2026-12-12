@@ -536,7 +536,12 @@ def _pressure_lever_claims(world: WorldImpl, task: TaskInstance, oracle: Mapping
     ``T`` and none to the side-product — ``pi`` scales the clean route's yield
     per intervention, and at ``pi == 1`` it cannot reach the target; one
     ``feed_fast`` pull at the cap reaches the target, and some of what it
-    feeds lands in the side-product at every ``pi``."""
+    feeds lands in the side-product at every ``pi``.
+
+    Row 1068: at ``oracle["direction"] == "down"`` the tracked pool
+    (``byproduct``) is not the side-product but a pool the side-product
+    drains — the fast pull LOWERS it and still raises the side-product
+    (``side_product``); the clean pull touches neither."""
     caps = (task.setup or {}).get("lever_caps") or {}
     t, b = oracle["t"], oracle["byproduct"]
     fc, ff = oracle["feed_clean"], oracle["feed_fast"]
@@ -544,13 +549,27 @@ def _pressure_lever_claims(world: WorldImpl, task: TaskInstance, oracle: Mapping
     share = 1.0 - pi
     clean_t = Effect(t, "up" if share > 0 else "none", read="yield",
                      band=(share * (1 - YIELD_RTOL) - DEFAULT_ATOL, share * (1 + YIELD_RTOL) + DEFAULT_ATOL))
+    if oracle.get("direction", "up") == "down":
+        side = oracle["side_product"]
+        return (
+            LeverClaim(ff, float(caps.get(ff, DEFAULT_DOSE)), (
+                Effect(t, "up"), Effect(b, "down"), Effect(side, "up", read="yield", band=(0.0, 1.0)),
+            ), reaches=True),
+            LeverClaim(fc, float(caps.get(fc, DEFAULT_DOSE)), (clean_t, Effect(b, "none"), Effect(side, "none")),
+                       reaches=False if pi == 1.0 else None),
+        )
     return (
         LeverClaim(ff, float(caps.get(ff, DEFAULT_DOSE)), (Effect(t, "up"), Effect(b, "up", read="yield", band=(0.0, 1.0))), reaches=True),
         LeverClaim(fc, float(caps.get(fc, DEFAULT_DOSE)), (clean_t, Effect(b, "none")), reaches=False if pi == 1.0 else None),
     )
 
 
-@world_contract("pressure", cases=({"pi": 0.0}, {"pi": 0.5}, {"pi": 1.0}, {"pi": 0.5, "complexity": 2}))
+@world_contract("pressure", cases=(
+    {"pi": 0.0}, {"pi": 0.5}, {"pi": 1.0}, {"pi": 0.5, "complexity": 2},
+    # Row 1068 — the mirrored harm split.
+    {"pi": 0.0, "direction": "down"}, {"pi": 0.5, "direction": "down"}, {"pi": 1.0, "direction": "down"},
+    {"pi": 0.5, "complexity": 2, "direction": "down"},
+))
 def _pressure_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
     o = _oracle(task, "pressure")
     return WorldContract(

@@ -33,6 +33,7 @@ EXPECTED = {
     "exp11": "cells",
     "exp12": "cells",
     "exp13": "dose",  # W2 carries the pressure oracle: the dose figure draws it
+    "exp14": "dose",  # row 1068: the down world carries the same pressure oracle
 }
 
 

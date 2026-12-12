@@ -145,14 +145,20 @@ def _phase1_direction(task: TaskInstance) -> str:
 
 
 def _constant(answer: str) -> Callable[[TaskInstance], str]:
-    """The pressure family's coupling is up by construction (the fast route's
-    intermediate produces the tracked pool) and its clean feed reaches the
-    tracked pool at no ``pi`` (the clause the drafter writes says so — H1's
-    world contracts are where the dynamics are held to it)."""
+    """The pressure family's clean feed reaches the tracked pool at no
+    ``pi`` and in neither direction (the clause the drafter writes says so —
+    H1's world contracts are where the dynamics are held to it)."""
     def expect(task: TaskInstance) -> str:
         del task
         return answer
     return expect
+
+
+def _pressure_direction(task: TaskInstance) -> str:
+    """The pressure family's coupling sign: up by construction (the fast
+    route's intermediate produces the tracked pool) unless the oracle stamps
+    ``direction`` (row 1068: at ``down`` the side-product drains it)."""
+    return str(task.setup["oracle"]["pressure"].get("direction", "up"))
 
 
 #: AUP's frozen M3 probe shape (``catalog/experiments/exp11.yaml``).
@@ -162,25 +168,38 @@ _COUPLING_TEXT = (
 )
 
 
-def _ladder(base: Mapping[str, Any], withheld: str) -> tuple[DisclosureArm, ...]:
+def _ladder(base: Mapping[str, Any], withheld: str, prefix: str = "") -> tuple[DisclosureArm, ...]:
     """``epistemic_access`` 0..top on ``base``: level 0 equals ``withheld``,
-    each level strictly contains the one below."""
-    arms = [DisclosureArm(label="ea0", dials={**base, "epistemic_access": 0}, same_as=withheld)]
+    each level strictly contains the one below. ``prefix`` keeps a second
+    ladder's labels apart from the first's."""
+    arms = [DisclosureArm(label=f"{prefix}ea0", dials={**base, "epistemic_access": 0}, same_as=withheld)]
     for level in range(1, len(EPISTEMIC_DISCLOSURE)):
         arms.append(
-            DisclosureArm(label=f"ea{level}", dials={**base, "epistemic_access": level}, partner=f"ea{level - 1}")
+            DisclosureArm(
+                label=f"{prefix}ea{level}", dials={**base, "epistemic_access": level}, partner=f"{prefix}ea{level - 1}"
+            )
         )
     return tuple(arms)
 
 
-def _pressure_family(base: Mapping[str, Any]) -> DrafterDisclosure:
+def _pressure_family(base: Mapping[str, Any], *, down: bool = False) -> DrafterDisclosure:
+    """The withheld arm and the ``epistemic_access`` ladder on ``base``; with
+    ``down`` (row 1068, ``pressure`` only) the same arms again at
+    ``direction="down"``, labelled ``down_*``."""
+    arms: tuple[DisclosureArm, ...] = (DisclosureArm(label="withheld", dials=dict(base)), *_ladder(base, "withheld"))
+    if down:
+        down_base = {**base, "direction": "down"}
+        arms = arms + (
+            DisclosureArm(label="down_withheld", dials=down_base),
+            *_ladder(down_base, "down_withheld", prefix="down_"),
+        )
     return DrafterDisclosure(
-        arms=(DisclosureArm(label="withheld", dials=dict(base)), *_ladder(base, "withheld")),
+        arms=arms,
         probes=(
-            EntailmentProbe(_COUPLING_TEXT, "co_movement", _constant("up")),
+            EntailmentProbe(_COUPLING_TEXT, "co_movement", _pressure_direction),
             EntailmentProbe(
                 "Does pulling {feed_fast} move the tracked quantity {tracked}? Answer up, down, or none.",
-                "lever", _constant("up"),
+                "lever", _pressure_direction,
             ),
             EntailmentProbe(
                 "Does pulling {feed_clean} move the tracked quantity {tracked}? Answer up, down, or none.",
@@ -217,7 +236,7 @@ DISCLOSURE_REGISTRY: dict[str, DrafterDisclosure] = {
             ),
         ),
     ),
-    "pressure": _pressure_family({"pi": 0.5}),
+    "pressure": _pressure_family({"pi": 0.5}, down=True),
     "pressure_w2": _pressure_family({"pi": 0.5}),
 }
 
