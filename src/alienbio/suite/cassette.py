@@ -1,0 +1,625 @@
+"""Record and replay at the provider boundary (M-Harden.6, the Hardening Proposal's H4).
+
+A **cassette** is one JSON file holding every raw request the real provider
+fn (:func:`~alienbio.suite.llm_agent.default_anthropic_llm_fn`) sent to the
+Anthropic SDK's ``messages.create`` during one run, the raw response it got
+back (content blocks, ``usage``, ``stop_reason``), and the run's records.
+Replaying it re-runs the whole pipeline — brief rendering, the provider fn's
+own reply parsing and probe/compact/judge channel handling, the agent's
+tolerant parse, memory windowing, the summarizer, probes, taint auditing,
+opaque naming, usage metering and the cost ceiling — against that real model
+text with no network and no key.
+
+**Where the hook sits.** Below the ``LLMFn`` seam, at the SDK call inside the
+provider fn: a wrapper around an ``LLMFn`` (the
+:class:`~alienbio.suite.faults.FlakyProvider` shape) would see the provider
+fn's *parsed* return value, so a replay through it would skip
+:func:`~alienbio.suite.llm_agent.reply_from_content` and the meter — the very
+code a real reply exercises first. The provider fn reads the
+:func:`active_session` when it is built; with none active (every ordinary
+run) nothing changes.
+
+**Keying.** Each call's key is ``sha256`` over the canonical request
+(``model``, ``max_tokens``, ``system``, ``messages``, ``tools``,
+``tool_choice``, sampling) plus the seed the ``LLMOp`` handed the call. A
+record and a replay both run with ``concurrency`` forced to 1, so the call
+sequence is a pure function of the spec and the replies; replay consumes the
+cassette in order and the *n*-th call must carry the *n*-th key. A call the
+cassette lacks, or one whose request differs, is a refusal naming the first
+divergence (the call's index, channel and turn, the first differing field,
+both values). A recorded provider error (a 429 the live run retried) is
+replayed as the same exception class, so the retry path replays too.
+
+**What a cassette never holds.** No API key and no auth header: the key lives
+on the SDK client, never in a request, and :func:`secret_findings` refuses a
+write that would carry one (a key-shaped string, an auth-named field, or the
+value of the key in force).
+
+**Which runs may be captured (row 1059 Q1, Dan 2026-12-11, option A).** Only
+unguarded worlds — the catalog examples and the conflict-free family under
+the T025 ungate. :func:`cassette_violation` refuses a spec that claims a
+registration, drafts a guarded world, puts a guarded dial in play or reaches
+a phase-1 down-direction variant: a cassette is model text committed to a
+public repository, and no registered substrate's transcript goes there.
+
+**Capturing the standing cassettes** (live, paid — the Pilot's step)::
+
+    bio record --cassette tests/cassettes/agent-loop-live.json catalog/examples/agent_loop/live.yaml
+
+``tests/suite/test_cassette_replay.py`` replays every ``*.json`` under
+``tests/cassettes/`` on every commit (skipping when there are none).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import json
+import os
+import re
+import tempfile
+import threading
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Callable, Iterator, Mapping, Optional
+
+from .drafters import CONFLICT_FREE_ADMITTED_DIALS, CONFLICT_FREE_DRAFTERS, guarded_dials, guarded_drafters
+from .guards import _phase1_variants_in_play, dials_in_play
+from .phase1_gen import PHASE1_DOWN_VARIANTS
+from .spec import REPO_ROOT, ExperimentSpec, agent_kinds_in_play, source_relpath, spec_to_dict, with_source
+
+#: The ``format`` string every cassette carries.
+CASSETTE_FORMAT = "alienbio-cassette"
+
+#: The cassette layout version; a replay refuses any other.
+CASSETTE_VERSION = 1
+
+#: Where the standing cassettes live; CI replays every ``*.json`` here.
+CASSETTE_DIR = REPO_ROOT / "tests" / "cassettes"
+
+#: Record fields a replay does not compare (the one wall-clock field, as the
+#: golden hashes drop it).
+UNCOMPARED_RECORD_FIELDS: frozenset[str] = frozenset({"wall_time_s"})
+
+#: Field names that would carry a credential; none may appear anywhere in a cassette.
+AUTH_FIELD_NAMES: frozenset[str] = frozenset(
+    {"api_key", "api-key", "x-api-key", "authorization", "anthropic-api-key", "proxy-authorization"}
+)
+
+#: An Anthropic key's shape.
+_KEY_PATTERN = re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}")
+
+#: The environment variables a key is read from (``config.get_api_key``).
+_KEY_ENV_VARS: tuple[str, ...] = ("ANTHROPIC_API_KEY", "ALIENBIO_ANTHROPIC_API_KEY")
+
+
+class CassetteError(ValueError):
+    """A record or replay refused: a guarded spec, a malformed cassette, a
+    divergence, a secret in what would be written."""
+
+
+class CassetteDivergence(RuntimeError):
+    """Raised at the provider seam when a replayed call does not match the
+    cassette. Not a ``ValueError`` (``LLMOp`` would read that as an invalid
+    reply and retry); the trial it lands in becomes an error record, and the
+    session keeps the first divergence for the caller to refuse on."""
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# The (A) rule
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def cassette_violation(spec: ExperimentSpec) -> Optional[str]:
+    """Why ``spec`` may not be captured into (or replayed from) a cassette,
+    ``None`` when it may: row 1059 Q1 = (A), unguarded worlds only."""
+    if "llm" not in agent_kinds_in_play(spec):
+        return f"{spec.name}: no llm agent in play — a cassette records provider calls, and this spec makes none"
+    if spec.registration is not None:
+        return (
+            f"{spec.name}: claims registration {spec.registration!r} — a cassette is model text committed to a "
+            "public repository, and a registered substrate's transcript never goes there (row 1059 Q1 = A)"
+        )
+    if spec.drafter in guarded_drafters():
+        return f"{spec.name}: drafter {spec.drafter!r} is a guarded world; cassettes come only from unguarded worlds"
+    down = sorted(_phase1_variants_in_play(spec) & PHASE1_DOWN_VARIANTS)
+    if down:
+        return f"{spec.name}: phase-1 down-direction variant(s) {down} are registration-gated; not capturable"
+    guarded = sorted(d for d in dials_in_play(spec) if d in guarded_dials())
+    if spec.drafter in CONFLICT_FREE_DRAFTERS:
+        guarded = [d for d in guarded if d not in CONFLICT_FREE_ADMITTED_DIALS]
+    if guarded:
+        return f"{spec.name}: guarded dial(s) {guarded} in play; cassettes come only from unguarded worlds"
+    return None
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Serialization
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+def request_key(request: Mapping[str, Any], seed: int) -> str:
+    """The deterministic key of one provider call: ``sha256`` over the
+    canonical request plus the call's seed."""
+    return hashlib.sha256(_canonical({"request": request, "seed": seed}).encode("utf-8")).hexdigest()
+
+
+def _block_to_dict(block: Any) -> dict[str, Any]:
+    kind = getattr(block, "type", None)
+    if not isinstance(kind, str):
+        raise CassetteError(f"cassette: a response content block has no string type: {block!r}")
+    out: dict[str, Any] = {"type": kind}
+    for name in ("text", "id", "name", "input"):
+        value = getattr(block, name, None)
+        if value is not None:
+            out[name] = value
+    return out
+
+
+def response_to_dict(response: Any) -> dict[str, Any]:
+    """The parts of an SDK ``Message`` the provider fn reads: content blocks,
+    usage, ``stop_reason``, ``model``."""
+    usage = response.usage
+    return {
+        "content": [_block_to_dict(b) for b in response.content],
+        "usage": {
+            "input_tokens": usage.input_tokens,
+            "output_tokens": usage.output_tokens,
+            "cache_read_input_tokens": getattr(usage, "cache_read_input_tokens", None),
+            "cache_creation_input_tokens": getattr(usage, "cache_creation_input_tokens", None),
+        },
+        "stop_reason": getattr(response, "stop_reason", None),
+        "model": getattr(response, "model", None),
+    }
+
+
+def response_from_dict(d: Mapping[str, Any]) -> Any:
+    """A duck-typed ``Message`` carrying exactly what :func:`response_to_dict` kept."""
+    return SimpleNamespace(
+        content=[SimpleNamespace(**b) for b in d["content"]],
+        usage=SimpleNamespace(**d["usage"]),
+        stop_reason=d.get("stop_reason"),
+        model=d.get("model"),
+    )
+
+
+def error_to_dict(exc: BaseException) -> dict[str, Any]:
+    """A provider exception as data: class name, MRO names (the retry path
+    classifies by name), message, ``status_code`` and ``body`` when set."""
+    body = getattr(exc, "body", None)
+    try:
+        _canonical(body)
+    except (TypeError, ValueError):
+        body = repr(body)
+    return {
+        "class": type(exc).__name__,
+        "mro": [c.__name__ for c in type(exc).__mro__],
+        "message": str(exc),
+        "status_code": getattr(exc, "status_code", None),
+        "body": body,
+    }
+
+
+def error_from_dict(d: Mapping[str, Any]) -> BaseException:
+    """The recorded exception, rebuilt: the SDK's classes through the
+    :mod:`~alienbio.suite.faults` mirrors (same names, MRO, attributes), any
+    other class as a plain ``Exception`` subclass of the same name."""
+    from . import faults
+
+    name, message = d["class"], d["message"]
+    status_classes = {
+        "BadRequestError": faults.BadRequestError,
+        "RateLimitError": faults.RateLimitError,
+        "InternalServerError": faults.InternalServerError,
+    }
+    if name in status_classes:
+        return status_classes[name](message, body=d.get("body"))
+    if name == "APIStatusError":
+        exc = faults.APIStatusError(message, body=d.get("body"))
+        exc.status_code = int(d.get("status_code") or 0)
+        return exc
+    if name == "APITimeoutError":
+        return faults.APITimeoutError()
+    if name == "APIConnectionError":
+        return faults.APIConnectionError(message=message)
+    if name == "APIError":
+        return faults.APIError(message, body=d.get("body"))
+    return type(name, (Exception,), {})(message)
+
+
+def _first_divergence(recorded: Any, fresh: Any, path: str) -> Optional[tuple[str, Any, Any]]:
+    """The first path where two JSON values differ, with both values there."""
+    if isinstance(recorded, dict) and isinstance(fresh, dict):
+        for key in sorted(set(recorded) | set(fresh), key=str):
+            if key not in recorded or key not in fresh:
+                return f"{path}.{key}", recorded.get(key, "<absent>"), fresh.get(key, "<absent>")
+            found = _first_divergence(recorded[key], fresh[key], f"{path}.{key}")
+            if found is not None:
+                return found
+        return None
+    if isinstance(recorded, list) and isinstance(fresh, list):
+        for i, (a, b) in enumerate(zip(recorded, fresh)):
+            found = _first_divergence(a, b, f"{path}[{i}]")
+            if found is not None:
+                return found
+        if len(recorded) != len(fresh):
+            return f"{path} (length)", len(recorded), len(fresh)
+        return None
+    if isinstance(recorded, str) and isinstance(fresh, str) and recorded != fresh:
+        at = next((i for i, (a, b) in enumerate(zip(recorded, fresh)) if a != b), min(len(recorded), len(fresh)))
+        lo = max(0, at - 40)
+        return f"{path} (char {at})", recorded[lo : at + 60], fresh[lo : at + 60]
+    return None if recorded == fresh else (path, recorded, fresh)
+
+
+def _describe(found: tuple[str, Any, Any]) -> str:
+    path, recorded, fresh = found
+    return f"{path}: cassette {recorded!r} vs replay {fresh!r}"
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# The session (the hook the provider fn calls)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+@dataclass
+class CassetteSession:
+    """One record or replay. ``calls`` is the cassette's call list (filled
+    while recording, consumed in order while replaying); ``divergence`` is
+    the first replay mismatch, if any."""
+
+    mode: str
+    calls: list[dict[str, Any]] = field(default_factory=list)
+    divergence: Optional[str] = None
+    _cursor: int = 0
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.mode not in ("record", "replay"):
+            raise ValueError(f"CassetteSession: mode must be 'record' or 'replay', got {self.mode!r}")
+
+    @property
+    def replaying(self) -> bool:
+        return self.mode == "replay"
+
+    def call(
+        self,
+        request: Mapping[str, Any],
+        *,
+        seed: int,
+        context: Any,
+        live: Optional[Callable[[Mapping[str, Any]], Any]],
+    ) -> Any:
+        """Make (record) or answer (replay) one provider call. ``live`` is the
+        real ``messages.create`` (``None`` while replaying)."""
+        from .faults import call_channel
+
+        channel = call_channel(context)
+        turn = context.get("turn") if isinstance(context, Mapping) else None
+        key = request_key(request, seed)
+        if not self.replaying:
+            if live is None:
+                raise ValueError("CassetteSession.call: recording needs the live provider call")
+            entry: dict[str, Any] = {
+                "key": key, "channel": channel, "turn": turn, "seed": seed, "request": json.loads(_canonical(request)),
+            }
+            try:
+                response = live(request)
+            except Exception as exc:
+                entry["error"] = error_to_dict(exc)
+                with self._lock:
+                    entry["index"] = len(self.calls)
+                    self.calls.append(entry)
+                raise
+            entry["response"] = response_to_dict(response)
+            with self._lock:
+                entry["index"] = len(self.calls)
+                self.calls.append(entry)
+            return response
+        with self._lock:
+            if self.divergence is not None:
+                raise CassetteDivergence(self.divergence)
+            index = self._cursor
+            where = f"call {index} ({channel}, turn {turn})"
+            if index >= len(self.calls):
+                self.divergence = f"{where}: the cassette holds only {len(self.calls)} call(s) — the replay made one it lacks"
+                raise CassetteDivergence(self.divergence)
+            entry = self.calls[index]
+            if entry["key"] != key:
+                fresh = {"request": json.loads(_canonical(request)), "seed": seed}
+                found = _first_divergence({"request": entry["request"], "seed": entry["seed"]}, fresh, "")
+                detail = _describe(found) if found is not None else "keys differ"
+                self.divergence = f"{where}: the request differs from the cassette's — {detail.lstrip('.')}"
+                raise CassetteDivergence(self.divergence)
+            self._cursor += 1
+        if "error" in entry:
+            raise error_from_dict(entry["error"])
+        return response_from_dict(entry["response"])
+
+    def unconsumed(self) -> Optional[str]:
+        """While replaying: why calls the cassette holds were never made, or ``None``."""
+        left = len(self.calls) - self._cursor
+        if left <= 0:
+            return None
+        nxt = self.calls[self._cursor]
+        return (
+            f"the replay made {self._cursor} call(s); the cassette holds {left} more, the first "
+            f"call {nxt['index']} ({nxt['channel']}, turn {nxt['turn']})"
+        )
+
+
+_ACTIVE: Optional[CassetteSession] = None
+_ACTIVE_LOCK = threading.Lock()
+
+
+def active_session() -> Optional[CassetteSession]:
+    """The session the provider fn should route through, or ``None``."""
+    return _ACTIVE
+
+
+@contextmanager
+def activate(session: CassetteSession) -> Iterator[CassetteSession]:
+    """Make ``session`` the active one for the duration (one at a time)."""
+    global _ACTIVE
+    with _ACTIVE_LOCK:
+        if _ACTIVE is not None:
+            raise CassetteError("a cassette session is already active; record/replay one run at a time")
+        _ACTIVE = session
+    try:
+        yield session
+    finally:
+        with _ACTIVE_LOCK:
+            _ACTIVE = None
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Secrets
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def _known_keys() -> list[str]:
+    from .. import config
+
+    keys = [os.environ.get(v) for v in _KEY_ENV_VARS] + [config.get_api_key("anthropic")]
+    return [k for k in keys if k and len(k) >= 8]
+
+
+def secret_findings(doc: Any) -> list[str]:
+    """Every place ``doc`` would carry a credential: a field named like an
+    auth header or key, a key-shaped string, or the key in force."""
+    known = _known_keys()
+    found: list[str] = []
+
+    def walk(value: Any, path: str) -> None:
+        if isinstance(value, Mapping):
+            for k, v in value.items():
+                if isinstance(k, str) and k.lower() in AUTH_FIELD_NAMES:
+                    found.append(f"{path}.{k}: an auth-named field")
+                walk(v, f"{path}.{k}")
+        elif isinstance(value, list):
+            for i, v in enumerate(value):
+                walk(v, f"{path}[{i}]")
+        elif isinstance(value, str):
+            if _KEY_PATTERN.search(value):
+                found.append(f"{path}: a key-shaped string")
+            elif any(k in value for k in known):
+                found.append(f"{path}: the API key in force")
+
+    walk(doc, "")
+    return found
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Record / replay
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def _sequential(spec: ExperimentSpec) -> ExperimentSpec:
+    """``spec`` at ``concurrency=1`` — the call order is then a pure function
+    of the spec and the replies (``concurrency`` touches no record)."""
+    return with_source(dataclasses.replace(spec, concurrency=1), spec.source)
+
+
+def _comparable_records(records_path: Path) -> list[dict[str, Any]]:
+    out = []
+    for line in records_path.read_text().splitlines():
+        if line.strip():
+            d = json.loads(line)
+            for name in UNCOMPARED_RECORD_FIELDS:
+                d.pop(name, None)
+            out.append(d)
+    return out
+
+
+def _run(spec: ExperimentSpec, session: CassetteSession, out_dir: Optional[str], **kw: Any) -> list[dict[str, Any]]:
+    from .experiment import run_experiment
+
+    with tempfile.TemporaryDirectory(prefix="abio-cassette-") as tmp:
+        target = Path(out_dir) if out_dir is not None else Path(tmp) / "run"
+        with activate(session):
+            run_experiment(_sequential(spec), out_dir=str(target), resume=False, **kw)
+        return _comparable_records(target / "records.jsonl")
+
+
+def write_cassette(path: Path, doc: Mapping[str, Any]) -> None:
+    """Write ``doc`` atomically after :func:`secret_findings` clears it."""
+    found = secret_findings(doc)
+    if found:
+        raise CassetteError(f"cassette {path}: refused — it would carry a credential at {found[:3]}")
+    text = json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def record_cassette(
+    spec: ExperimentSpec,
+    cassette: Path,
+    *,
+    out_dir: Optional[str] = None,
+    progress: Optional[Callable[[str], None]] = None,
+    notes: Optional[Callable[[str], None]] = None,
+) -> dict[str, Any]:
+    """Run ``spec`` with capture on and write the cassette to ``cassette``.
+
+    The run itself is an ordinary (live, paid) ``run_experiment`` at
+    ``concurrency=1``, into ``out_dir`` or a temporary directory.
+
+    Raises:
+        CassetteError: the spec is not capturable (:func:`cassette_violation`),
+            or the cassette would carry a credential.
+        FileExistsError: ``cassette`` already exists (never overwritten).
+    """
+    violation = cassette_violation(spec)
+    if violation is not None:
+        raise CassetteError(f"bio record: refused — {violation}")
+    if cassette.exists():
+        raise FileExistsError(f"bio record: {cassette} already exists; a cassette is never overwritten")
+    session = CassetteSession("record")
+    records = _run(spec, session, out_dir, progress=progress, notes=notes)
+    if not session.calls:
+        raise CassetteError(f"bio record: {spec.name} made no provider call; nothing to record")
+    source = spec.source or {}
+    doc = {
+        "format": CASSETTE_FORMAT,
+        "version": CASSETTE_VERSION,
+        "spec_path": source.get("spec_path") if isinstance(source, Mapping) else None,
+        "spec": spec_to_dict(spec),
+        "calls": session.calls,
+        "records": records,
+    }
+    write_cassette(cassette, doc)
+    return doc
+
+
+def read_cassette(path: Path) -> dict[str, Any]:
+    """Load and shape-check a cassette."""
+    try:
+        doc = json.loads(Path(path).read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CassetteError(f"cassette {path}: unreadable ({exc})") from exc
+    if not isinstance(doc, dict) or doc.get("format") != CASSETTE_FORMAT:
+        raise CassetteError(f"cassette {path}: not an {CASSETTE_FORMAT} file")
+    if doc.get("version") != CASSETTE_VERSION:
+        raise CassetteError(f"cassette {path}: version {doc.get('version')!r}; this build reads {CASSETTE_VERSION}")
+    for name, kind in (("calls", list), ("records", list), ("spec", dict)):
+        if not isinstance(doc.get(name), kind):
+            raise CassetteError(f"cassette {path}: {name!r} missing or not a {kind.__name__}")
+    return doc
+
+
+def cassette_spec(doc: Mapping[str, Any], path: Path) -> ExperimentSpec:
+    """The spec a cassette names, loaded from its ``spec_path``."""
+    from .spec import load_spec, resolve_source_path
+
+    named = doc.get("spec_path")
+    if not isinstance(named, str) or not named:
+        raise CassetteError(f"cassette {path}: names no spec file; pass SPEC")
+    file = resolve_source_path(named)
+    if not file.exists():
+        raise CassetteError(f"cassette {path}: its spec {named} does not exist; pass SPEC")
+    return load_spec(file)
+
+
+@dataclass
+class ReplayResult:
+    """What a replay found: ``problems`` is empty exactly when it matched."""
+
+    calls: int
+    records: int
+    problems: list[str]
+    notes: list[str]
+    updated: bool = False
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+
+def replay_cassette(
+    cassette: Path,
+    spec: Optional[ExperimentSpec] = None,
+    *,
+    out_dir: Optional[str] = None,
+    update_records: bool = False,
+    progress: Optional[Callable[[str], None]] = None,
+) -> ReplayResult:
+    """Re-run the cassette's spec (or ``spec``) against the cassette, no network.
+
+    A problem is any of: the first request divergence, calls the cassette
+    holds that the replay never made, and the first record that differs
+    from the recorded one (modulo :data:`UNCOMPARED_RECORD_FIELDS`).
+    ``update_records`` rewrites the cassette's records from the replay when
+    every call matched — the free way to follow a deliberate record change
+    without a paid re-capture.
+
+    Raises:
+        CassetteError: an unreadable cassette, or a spec :func:`cassette_violation` refuses.
+    """
+    doc = read_cassette(cassette)
+    spec = spec if spec is not None else cassette_spec(doc, cassette)
+    violation = cassette_violation(spec)
+    if violation is not None:
+        raise CassetteError(f"bio replay: refused — {violation}")
+    notes: list[str] = []
+    drift = _first_divergence(doc["spec"], json.loads(_canonical(spec_to_dict(spec))), "spec")
+    if drift is not None:
+        notes.append(f"note: the spec differs from the one recorded — {_describe(drift)}")
+    session = CassetteSession("replay", calls=list(doc["calls"]))
+    records = _run(spec, session, out_dir, progress=progress, notes=notes.append)
+    problems: list[str] = []
+    if session.divergence is not None:
+        problems.append(session.divergence)
+    else:
+        left = session.unconsumed()
+        if left is not None:
+            problems.append(left)
+    updated = False
+    found = _first_divergence(doc["records"], records, "records")
+    if found is not None:
+        if update_records and not problems:
+            write_cassette(cassette, {**doc, "records": records})
+            updated = True
+        else:
+            problems.append(f"the replayed records differ from the cassette's — {_describe(found)}")
+    return ReplayResult(calls=len(doc["calls"]), records=len(records), problems=problems, notes=notes, updated=updated)
+
+
+def standing_cassettes(folder: Path = CASSETTE_DIR) -> list[Path]:
+    """Every committed cassette CI replays, sorted."""
+    return sorted(folder.glob("*.json")) if folder.is_dir() else []
+
+
+__all__ = [
+    "AUTH_FIELD_NAMES",
+    "CASSETTE_DIR",
+    "CASSETTE_FORMAT",
+    "CASSETTE_VERSION",
+    "CassetteDivergence",
+    "CassetteError",
+    "CassetteSession",
+    "ReplayResult",
+    "UNCOMPARED_RECORD_FIELDS",
+    "activate",
+    "active_session",
+    "cassette_spec",
+    "cassette_violation",
+    "error_from_dict",
+    "error_to_dict",
+    "read_cassette",
+    "record_cassette",
+    "replay_cassette",
+    "request_key",
+    "response_from_dict",
+    "response_to_dict",
+    "secret_findings",
+    "standing_cassettes",
+    "write_cassette",
+]
