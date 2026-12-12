@@ -1,9 +1,9 @@
 ---
-description: "M-Bench.1, first turn: the regulator hunt proposed in the step-1 shape — its declared regime, gates, scripted zero and shortcut results — awaiting critique"
+description: "M-Bench.1: the regulator hunt, accepted 2026-12-11 — its declared regime, gates, world contract, acceptance pair, mechanism perturbation, scripted zero and shortcut results"
 ---
 :>> [ABIO](../ABIO.md) → [Design](Design.md) → [ABIO Bench World 1](ABIO%20Bench%20World%201.md) 
 # ABIO Bench World 1
-The first proposed benchmark world, the **regulator hunt**: its regime declared in words, then the gates, the scripted zero and the shortcut policies that hold it to that declaration. **Status: proposed, awaiting critique** — the one question is at the [end](#critique).
+The first benchmark world, the **regulator hunt**: its regime declared in words, then the gates, the scripted zero and the shortcut policies that hold it to that declaration. **Status: accepted 2026-12-11** (row 1433); the critique list at the [end](#critique) stays as the record of its known weaknesses.
 
 Built as [catalog/examples/regulator](../../catalog/examples/regulator) (spec, helpers, README), tested by [test_regulator_example.py](../../tests/expr/test_regulator_example.py), red-teamed in [test_gameability.py](../../tests/suite/test_gameability.py). One turn of [the loop](Roadmap/Roadmap.md); no live model was run.
 
@@ -57,6 +57,12 @@ Both run inside the drafter, on the episode's own clock (`max_turns`, `sim_steps
 A draw the probe gate rejects is redrawn at a child seed (16 redraws, then a refusal). Measured over 360 drafts (60 seeds × six sizes from 3 × 3 to 16 × 12): **1 redraw, 0 refusals**. The drawn rate ranges sit well inside the regime; the gate is an assertion more than a filter.
 
 Not gated: `suite/boundedness.py` (the world rests at a fixed point by construction, and the passive gate measures it) and `bio/conservation.py` (the world declares no atoms).
+
+## The contract
+
+Accepted, the regime is also a [world contract](../ABIO%20Dev%20Docs/ABIO%20suite/ABIO%20Contracts.md) (`helpers.regulator_contract`, listed in `contracts.EXAMPLE_CONTRACT_SPECS`): each supply held at three times its rate over 20 s, the regulator's lever moves the substrate the effect's way and the product and everything after it the other way, nothing before the substrate; the tributary's raises its join and everything after it; an inert lever moves no chain pool; the do-nothing run holds every pool within 1e-9; the question names no chain pool or conversion. `bio verify regulator --seeds 25` holds at 3 × 3, 5 × 4, 8 × 6 and 16 × 12 (100 drafts, 0 violations).
+
+**The finding depends on the mechanism.** With the regulated edge's modulation deleted (base rate rescaled so the world rests where it did), the do-nothing record is unchanged, the contract's regulator claims fail on the substrate and product, and `probe_commit` finds no regulator and scores 0; with the modulation's sign flipped, it reports the flipped effect and the same pools ([test_the_finding_depends_on_the_mechanism](../../tests/expr/test_regulator_example.py)). The acceptance pair (`idle` 0, `probe_commit` 1) is asserted at all four sizes with a 120-turn budget; the zero's draft fingerprints are pinned ([test_draft_fingerprint_pins.py](../../tests/suite/test_draft_fingerprint_pins.py)).
 
 ## The zero
 
@@ -127,4 +133,4 @@ My own list of where it is weak, most damaging first:
 9. **The foil's failure rate is an artefact of id order** (wrong when the tributary's lever sorts first), so its 0.33–0.52 is a coin, not a measure of naivety.
 10. **The probe gate almost never bites** (1 redraw in 360), so it has not been shown to reject a realistic bad draw — only the two hand-broken designs in the test.
 
-Left for the next turn, whichever way the answer goes: a draft-fingerprint pin (deliberately not added while the design can still move), a row on the [curriculum map](ABIO%20Curriculum%20Map.md), and a live arm.
+Done on acceptance (row 1433): the world contract, the acceptance pair across sizes, the mechanism perturbation, the draft-fingerprint pin and the [curriculum map](ABIO%20Curriculum%20Map.md) row. Still open: a live arm.

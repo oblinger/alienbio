@@ -6,7 +6,9 @@
     bio verify --all [--seeds N]       every drafter head that declares a contract
     bio verify --list                  the drafters and their declared cases
 
-A contract is declared beside each drafter in ``alienbio.suite.contracts``.
+A contract is declared beside each drafter in ``alienbio.suite.contracts``; a
+catalog example's (``regulator``) in its ``helpers.py``, loaded from its spec
+(``contracts.EXAMPLE_CONTRACT_SPECS``).
 """
 
 from __future__ import annotations
@@ -45,7 +47,7 @@ MODE_FLAGS: dict[str, tuple[Callable[[argparse.ArgumentParser], None], Callable[
 
 
 def verify_command(args: list[str], verbose: bool = False) -> int:
-    from alienbio.suite.contracts import WORLD_CONTRACTS, ContractError, verify_drafter
+    from alienbio.suite.contracts import ContractError, contract_names, ensure_contract, verify_drafter
 
     try:
         ns = _parser().parse_args(args)
@@ -56,8 +58,8 @@ def verify_command(args: list[str], verbose: bool = False) -> int:
         if code is not None:
             return code
     if ns.list:
-        for name in sorted(WORLD_CONTRACTS):
-            print(f"{name}: {[dict(c) for c in WORLD_CONTRACTS[name].cases]}")
+        for name in contract_names():
+            print(f"{name}: {[dict(c) for c in ensure_contract(name).cases]}")
         return 0
     if ns.all == (ns.drafter is not None):
         print("bio verify: name one drafter, or pass --all", file=sys.stderr)
@@ -65,7 +67,7 @@ def verify_command(args: list[str], verbose: bool = False) -> int:
     if ns.seeds < 1:
         print(f"bio verify: --seeds must be >= 1, got {ns.seeds}", file=sys.stderr)
         return 2
-    names = sorted(WORLD_CONTRACTS) if ns.all else [ns.drafter]
+    names = contract_names() if ns.all else [ns.drafter]
     failed = 0
     for name in names:
         try:

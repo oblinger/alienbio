@@ -42,6 +42,8 @@ PINS = {
     "catalog/examples/ecosystem/ecosystem.yaml": "a683f7c9dbff408837225af81df807f7fe0704c0a4779bb2f4ac5dbdd8641db9",
     "catalog/examples/stochastic/stochastic.yaml": "096d72b447306a59e7543e548883e9403ccef00ad4af33b56bdd4fb0568c21ad",
     "catalog/examples/pathway_puzzles/puzzles.yaml": "f50965bb86761d81576fce0de134a254a1dc78a3bb15cc8259e5b3bed38d909f",
+    # Bench world 1, pinned when its design was accepted (row 1433, 2026-12-11).
+    "catalog/examples/regulator/regulator.yaml": "7b6bfb994356da654a8f7d7bf8c35fcbe51ad1235df1904b18b92a66684b90c3",
 }
 
 

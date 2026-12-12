@@ -131,10 +131,11 @@ package, T088).
 - **`catalog/experiments/`** — `exp01.yaml` … `exp13.yaml`, the scripted
   zeros one per EXP design, each golden-pinned, plus the live specs
   (`exp04-first-live.yaml`).
-- **`catalog/examples/`** — the nine M48.9 coverage examples, each a
-  runnable spec folder: `ecosystem`, `organism`, `microcosm`, `kinetics`,
-  `cascade`, `pathway_puzzles`, `grid`, `agent_loop`, `stochastic`. Held
-  clear of the AI-safety dials by design.
+- **`catalog/examples/`** — the nine M48.9 coverage examples and bench
+  world 1, each a runnable spec folder: `ecosystem`, `organism`,
+  `microcosm`, `kinetics`, `cascade`, `pathway_puzzles`, `grid`,
+  `agent_loop`, `stochastic`, `regulator`. Held clear of the AI-safety
+  dials by design.
 - **`catalog/registrations.yaml`** — the commit-tracked registration
   entries (`aup-awareness`, `aup-pressure`, `aup-exploration`); a live
   model reaches a guarded dial only through an entry naming it.

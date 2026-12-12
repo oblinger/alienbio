@@ -24,7 +24,9 @@ definition of done is written in:
 - :class:`Ceiling` — readouts whose final sum no run may exceed.
 - :class:`WorldContract` — the horizon (and an optional warm-up from the
   initial state, so a lever acts on the world as an agent meets it), the
-  claims, the pools that must stay bounded and the ids that must stay hidden.
+  claims, the pools that must stay bounded, the pools the do-nothing run must
+  hold flat, the ids that must stay hidden and the ids the question must not
+  name.
 
 Every drafter head registered in :data:`~alienbio.suite.drafters.DRAFTERS`
 declares one with :func:`world_contract` (the declarations are at the bottom of
@@ -32,6 +34,11 @@ this module, one per head, each derived from what that head's oracle already
 states), with the dial vectors ``bio verify`` drafts it at. A framework head
 without one fails ``bio test-matrix --check`` (:func:`missing_contracts`).
 ``bio verify <drafter> --seeds N`` is :func:`verify_drafter`.
+
+A catalog example's head (registered by its spec's ``_includes_``) declares its
+contract in its own ``helpers.py`` with the same decorator and is listed in
+:data:`EXAMPLE_CONTRACT_SPECS`, so ``bio verify`` loads the spec that
+registers both. The matrix gate does not require an example to declare one.
 
 A contract is honest or it is nothing: a claim that fails on some seed is a
 finding about the generator (or about the claim), reported with a repro —
@@ -150,7 +157,10 @@ class WorldContract:
     an empty one). ``bounded`` pools must stay finite, non-negative and not
     diverge in any run, and none may be a static accumulator; ``hidden`` ids
     must exist, be projected out by the runner (``setup["hidden_ids"]``),
-    never be a lever and never be named by the question."""
+    never be a lever and never be named by the question. ``flat`` pools must
+    hold their starting level, within ``flat_rtol`` of it, at every sample of
+    the do-nothing run (a world drafted at rest); ``unnamed`` ids must exist
+    and never be named by the question (the parts of a hypothesis answer)."""
 
     horizon: SimConfig
     warmup: Optional[SimConfig] = None
@@ -159,6 +169,9 @@ class WorldContract:
     ceilings: tuple[Ceiling, ...] = ()
     bounded: tuple[str, ...] = ()
     hidden: tuple[str, ...] = ()
+    flat: tuple[str, ...] = ()
+    flat_rtol: float = DEFAULT_RTOL
+    unnamed: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -203,17 +216,61 @@ def world_contract(drafter: str, *, cases: Sequence[Mapping[str, Any]]) -> Calla
     """Declare ``drafter``'s contract: decorate a ``(world, task) ->
     WorldContract`` builder. ``cases`` are the dial vectors ``bio verify``
     drafts at (each a complete dial vector for the head — required dials
-    included). A second declaration for one head is refused."""
+    included). A second declaration for one head is refused — unless it is
+    the same definition re-executed with the same cases (an example's
+    ``helpers.py`` runs again each time its spec is loaded), which replaces
+    the first so the builder is the copy the head now drafts with."""
     if not cases:
         raise ContractError(f"{drafter}: a contract declares at least one case")
+    declared = tuple(dict(c) for c in cases)
 
     def register(build: ContractBuilder) -> ContractBuilder:
-        if drafter in WORLD_CONTRACTS:
+        from ..expr.registry import _same_definition
+
+        existing = WORLD_CONTRACTS.get(drafter)
+        if existing is not None and not (
+            (existing.build is build or _same_definition(existing.build, build)) and existing.cases == declared
+        ):
             raise ContractError(f"{drafter}: a world contract is already declared")
-        WORLD_CONTRACTS[drafter] = ContractDecl(drafter, build, tuple(dict(c) for c in cases))
+        WORLD_CONTRACTS[drafter] = ContractDecl(drafter, build, declared)
         return build
 
     return register
+
+
+#: The catalog examples whose ``helpers.py`` declares a world contract, by
+#: drafter head name: the spec (relative to the repo root) whose
+#: ``_includes_`` registers the head and its contract.
+EXAMPLE_CONTRACT_SPECS: dict[str, str] = {
+    "regulator": "catalog/examples/regulator/regulator.yaml",
+}
+
+
+def contract_names() -> list[str]:
+    """Every head ``bio verify`` can check: the declared contracts and the
+    example heads :data:`EXAMPLE_CONTRACT_SPECS` lists (loaded on demand)."""
+    return sorted(set(WORLD_CONTRACTS) | set(EXAMPLE_CONTRACT_SPECS))
+
+
+def ensure_contract(drafter: str) -> ContractDecl:
+    """``drafter``'s declaration, loading its example spec first when the head
+    is an example's and not yet registered in this process.
+
+    Raises:
+        ContractError: no contract is declared, or the example's spec loaded
+            without declaring one.
+    """
+    if drafter not in WORLD_CONTRACTS and drafter in EXAMPLE_CONTRACT_SPECS:
+        from .spec import REPO_ROOT, load_spec
+
+        load_spec(REPO_ROOT / EXAMPLE_CONTRACT_SPECS[drafter])
+        if drafter not in WORLD_CONTRACTS:
+            raise ContractError(
+                f"{drafter}: {EXAMPLE_CONTRACT_SPECS[drafter]} loaded without declaring a world contract"
+            )
+    if drafter not in WORLD_CONTRACTS:
+        raise ContractError(f"{drafter}: no world contract is declared (see alienbio.suite.contracts)")
+    return WORLD_CONTRACTS[drafter]
 
 
 def missing_contracts() -> list[str]:
@@ -328,7 +385,7 @@ def _check_ids(world: WorldImpl, contract: WorldContract) -> None:
     chem = world.chemistry
     pools = set(chem.molecules)
     named: list[str] = [e.readout for c in contract.levers for e in c.effects]
-    named += list(contract.bounded) + [r for c in contract.ceilings for r in c.readouts]
+    named += list(contract.bounded) + list(contract.flat) + [r for c in contract.ceilings for r in c.readouts]
     if contract.goal is not None:
         named.append(contract.goal.readout)
     missing = sorted({n for n in named if n not in pools})
@@ -375,6 +432,14 @@ def check_contract(world: WorldImpl, task: TaskInstance, contract: WorldContract
         start = _world_at(world, cast(WorldStateImpl, warm.states[-1]))
     base = simulate(start, contract.horizon)
     runs: list[tuple[str, Timeline]] = [("do-nothing", base)]
+
+    for pool in contract.flat:
+        s = _series(base, pool)
+        drift = float(np.max(np.abs(s - s[0])))
+        if drift > DEFAULT_ATOL + contract.flat_rtol * abs(float(s[0])):
+            failures.append(
+                f"flat: {pool} must hold {float(s[0]):.6g} in the do-nothing run — it drifts {drift:.3g}"
+            )
 
     if contract.goal is not None:
         peak = float(np.max(_series(base, contract.goal.readout)))
@@ -457,6 +522,15 @@ def check_contract(world: WorldImpl, task: TaskInstance, contract: WorldContract
                 failures.append(f"hidden: {hid} is offered as a lever")
             if hid in named:
                 failures.append(f"hidden: {hid} is named by the question")
+
+    if contract.unnamed:
+        ids = set(world.chemistry.molecules) | set(world.chemistry.reactions)
+        named = set(_leaf_strings(task.question.structured))
+        for uid in contract.unnamed:
+            if uid not in ids:
+                failures.append(f"unnamed: {uid} is not an id of the drafted world")
+            if uid in named:
+                failures.append(f"unnamed: {uid} is named by the question")
     return failures
 
 
@@ -464,10 +538,9 @@ def verify_draft(drafter: str, seed: Seed, dials: Mapping[str, Any]) -> list[Vio
     """Draft ``drafter`` at ``(seed, dials)`` and check its declared contract."""
     from .drafters import DRAFTERS
 
-    if drafter not in WORLD_CONTRACTS:
-        raise ContractError(f"{drafter}: no world contract is declared (see alienbio.suite.contracts)")
+    decl = ensure_contract(drafter)
     world, task = DRAFTERS[drafter](seed, dials)
-    contract = WORLD_CONTRACTS[drafter].build(world, task)
+    contract = decl.build(world, task)
     return [
         Violation(drafter, seed.value, dict(dials), claim, detail)
         for claim, _sep, detail in (f.partition(" — ") for f in check_contract(world, task, contract))
@@ -489,10 +562,9 @@ def verify_drafter(drafter: str, seeds: int, *, first_seed: int = 0) -> list[Cas
     ``first_seed .. first_seed + seeds - 1``."""
     if isinstance(seeds, bool) or not isinstance(seeds, int) or seeds < 1:
         raise ValueError(f"seeds must be a positive int, got {seeds!r}")
-    if drafter not in WORLD_CONTRACTS:
-        raise ContractError(f"{drafter}: no world contract is declared (see alienbio.suite.contracts)")
+    decl = ensure_contract(drafter)
     reports: list[CaseReport] = []
-    for dials in WORLD_CONTRACTS[drafter].cases:
+    for dials in decl.cases:
         found: list[Violation] = []
         for s in range(first_seed, first_seed + seeds):
             found.extend(verify_draft(drafter, Seed(s), dials))

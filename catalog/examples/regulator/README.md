@@ -4,7 +4,7 @@
 
 A fed chain of `chain_length` pools sits at its steady state beside `candidates` supplied pools. One supplied pool **regulates** one conversion of the chain (activates or inhibits it; pool, conversion and direction drawn per seed), one is a **tributary** whose mass drains into the chain, the rest are **inert**. Every id is an opaque per-seed permutation (`m01` …, `x01` …). The agent's levers are the supply rates alone; the question lists each supply's pool and current rate and asks for `{regulator, substrate, product, effect}`, graded all-or-nothing.
 
-The proposal, its measured results and its open weaknesses are in [ABIO Bench World 1](../../../doc/Design/ABIO%20Bench%20World%201.md). This is a proposal awaiting critique, not an accepted design.
+The proposal, its measured results and its open weaknesses are in [ABIO Bench World 1](../../../doc/Design/ABIO%20Bench%20World%201.md). Accepted 2026-12-11.
 
 ## The gates
 
@@ -14,6 +14,12 @@ The drafter (`helpers.regulator`) states the intended regime as two refusals, bo
 |---|---|
 | `regulator_passive_gate` | a design whose untouched world, or its null twin (the regulation deleted), moves any pool by more than 1e-9 of its level over the episode — so a do-nothing agent's record is the same whatever the key is |
 | `regulator_probe_gate` | a draw where one turn of a tripled supply does not move the chain both ways for the regulator (substrate the largest mover, product the largest on the other side, nothing upstream), up only for the tributary, and not at all for an inert pool; rejected draws are redrawn at child seeds (16, then a refusal) |
+
+## The contract
+
+`regulator_contract` (in `helpers.py`, listed in `alienbio.suite.contracts.EXAMPLE_CONTRACT_SPECS`) states the regime as a world contract: each supply held at three times its rate, the regulator moves the chain both ways from its substrate on and nothing before it, the tributary raises its join and everything after, an inert pool moves nothing, the untouched world holds every pool within 1e-9, and the question names no chain pool or conversion.
+
+    bio verify regulator --seeds 25
 
 ## Agents
 

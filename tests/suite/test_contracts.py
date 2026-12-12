@@ -42,7 +42,10 @@ def test_every_registered_drafter_head_declares_a_contract():
     assert framework <= set(WORLD_CONTRACTS)
 
 
-@pytest.mark.parametrize("drafter", sorted(WORLD_CONTRACTS))
+#: Every head ``bio verify`` checks — the framework's and the catalog
+#: examples' (``EXAMPLE_CONTRACT_SPECS``, loaded on demand) — so the
+#: parameter list does not depend on which test loaded an example first.
+@pytest.mark.parametrize("drafter", contracts.contract_names())
 def test_every_drafter_keeps_its_contract(drafter):
     violations = [v for report in verify_drafter(drafter, CI_SEEDS) for v in report.violations]
     assert not violations, "\n".join(f"{v}\n  repro: {v.repro()}" for v in violations)

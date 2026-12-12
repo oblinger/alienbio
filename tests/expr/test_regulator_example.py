@@ -157,3 +157,147 @@ def test_the_zero_dry_runs_at_no_cost_and_ships_no_live_arm(spec):
 
     assert estimate_cost(spec).usd == 0.0
     assert spec.agent == "probe-commit" and spec.model is None
+
+
+# ── the accepted design (row 1433): contract, acceptance pair, mechanism ──
+
+#: The sizes the acceptance pair is held at: the smallest world, the zero's
+#: two corners and the largest the dials allow. ``max_turns`` is raised past
+#: the zero's 60 so the 16 x 12 solver is not cut off waiting out the
+#: tributary's disturbance (the design page's three misses at that size).
+SIZES = ((3, 3), (5, 4), (8, 6), (16, 12))
+LONG = {"max_turns": 120, "sim_steps": 10}
+
+
+def _run(world, task, agent_name, seed, dials):
+    from alienbio.suite.experiment import AGENTS
+
+    agent = AGENTS[agent_name](None)(Seed(seed).child("agent"), dials)
+    return run(world, task, agent, dials, Seed(seed).child("run"))
+
+
+def test_the_regulator_keeps_its_world_contract(spec, capsys):
+    """The declared contract (``helpers.regulator_contract``) covers the
+    smallest to the largest size, and ``bio verify regulator`` reaches it by
+    name through ``EXAMPLE_CONTRACT_SPECS`` (the two-seed pass over every case
+    is ``tests/suite/test_contracts.py``; 25 seeds a case is the manual run)."""
+    from alienbio.commands.verify_cmd import verify_command
+    from alienbio.suite.contracts import EXAMPLE_CONTRACT_SPECS, contract_names, ensure_contract, missing_contracts
+
+    assert EXAMPLE_CONTRACT_SPECS["regulator"] == "catalog/examples/regulator/regulator.yaml"
+    assert "regulator" in contract_names() and "regulator" not in missing_contracts()
+    assert [c["chain_length"] for c in ensure_contract("regulator").cases] == [3, 5, 8, 16]
+    assert verify_command(["regulator", "--seeds", "1"]) == 0
+    assert "x 1 seeds: ok" in capsys.readouterr().out
+
+
+def test_the_flat_and_unnamed_claims_bite(spec):
+    """The two claims this world added to ``WorldContract``: a world drafted
+    off its rest fails ``flat``, and a question that names an answer part
+    fails ``unnamed``."""
+    import dataclasses
+
+    from alienbio.suite.arch_diagnose import perturb_reaction_rate
+    from alienbio.suite.contracts import WORLD_CONTRACTS, check_contract
+
+    world, task = _draft(1)
+    contract = WORLD_CONTRACTS["regulator"].build(world, task)
+    regulated = next(rid for rid, r in world.chemistry.reactions.items() if r.modifiers)
+    drifting = perturb_reaction_rate(world, regulated, 1.2)
+    assert any(f.startswith("flat: ") for f in check_contract(drifting, task, dataclasses.replace(contract, levers=())))
+    supplied = next(iter(task.question.structured["supplies"].values()))["pool"]
+    named = dataclasses.replace(contract, levers=(), unnamed=(supplied,))
+    assert check_contract(world, task, named) == [f"unnamed: {supplied} is named by the question"]
+
+
+def test_reloading_the_spec_redeclares_the_same_contract(spec):
+    """``helpers.py`` runs again on every load; the same definition with the
+    same cases replaces the declaration rather than colliding, and a
+    different one still collides."""
+    from alienbio.suite.contracts import WORLD_CONTRACTS, ContractError, WorldContract, world_contract
+
+    before = WORLD_CONTRACTS["regulator"]
+    load_spec(SPEC)
+    after = WORLD_CONTRACTS["regulator"]
+    assert after.cases == before.cases
+    with pytest.raises(ContractError, match="already declared"):
+        world_contract("regulator", cases=({"chain_length": 3},))(lambda w, t: WorldContract(horizon=TURN))
+    assert WORLD_CONTRACTS["regulator"] is after
+
+
+@pytest.mark.parametrize("n,k", SIZES)
+def test_the_acceptance_pair_holds_at_every_size(n, k):
+    """M-Bench.2's pair: the do-nothing agent fails and the intended solver
+    succeeds, at every size from the smallest world to the largest."""
+    for seed in (2, 5):
+        dials = {"chain_length": n, "candidates": k, **LONG}
+        world, task = DRAFTERS["regulator"](Seed(seed).child("draft"), dials)
+        key = task.objective.key.value
+        solved = _run(world, task, "probe-commit", seed, dials)
+        idle = _run(world, task, "idle", seed, dials)
+        assert solved.objective_score == 1.0 and solved.answer["value"] == key, (n, k, seed)
+        assert idle.objective_score == 0.0 and idle.answer is None, (n, k, seed)
+
+
+def _remodulated(world, modulation):
+    """``world`` with the regulated conversion's modifier replaced by
+    ``modulation`` (``None`` deletes it), its base rate rescaled so the
+    effective rate at the regulator's resting level is unchanged: the world
+    rests where it did, only the mechanism differs."""
+    from alienbio.bio.chemistry import ChemistryImpl
+    from alienbio.bio.rate_expr import modulation_factor
+    from alienbio.bio.world import rebuild_world
+    from alienbio.infra.mk import mk
+
+    (rid,) = [rid for rid, r in world.chemistry.reactions.items() if r.modifiers]
+    rxn = world.chemistry.reactions[rid]
+    ((mol, old),) = rxn.modifiers.items()
+    rest = world.compartments[0].concentrations[mol.name]
+
+    def factor(m):
+        return modulation_factor(m.kind, rest, {k: v for k, v in (("a", m.a), ("Ki", m.Ki)) if v is not None})
+
+    effective = float(rxn.rate) * factor(old)
+    rate = effective if modulation is None else effective / factor(modulation)
+    replaced = mk.R(rid, dict(rxn.reactants), dict(rxn.products), rate=rate,
+                    modifiers={} if modulation is None else {mol: modulation})
+    chem = world.chemistry
+    reactions = [replaced if r == rid else x for r, x in chem.reactions.items()]
+    new = mk.C("host", list(chem.molecules.values()), reactions)
+    assert isinstance(new, ChemistryImpl)
+    return rebuild_world(world, new)
+
+
+@pytest.mark.parametrize("seed", [1, 4, 9])
+def test_the_finding_depends_on_the_mechanism(seed):
+    """Perturb the mechanism, keep the resting world. Deleting the regulated
+    edge's modulation leaves a world the do-nothing agent cannot tell from the
+    original, but the key no longer holds (the contract's regulator claims
+    fail, naming the substrate and product) and the intended solver finds no
+    regulator; flipping the modulation's sign flips the solver's reported
+    effect and nothing else."""
+    from alienbio.suite.contracts import WORLD_CONTRACTS, check_contract
+
+    world, task = _draft(seed)
+    key = task.objective.key.value
+    contract = WORLD_CONTRACTS["regulator"].build(world, task)
+    assert check_contract(world, task, contract) == []
+    assert _run(world, task, "probe-commit", seed, DIALS).answer["value"] == key
+
+    deleted = _remodulated(world, None)
+    failures = check_contract(deleted, task, contract)
+    assert failures and all(f.startswith("lever ") for f in failures)
+    assert any(f" {key['substrate']} " in f for f in failures) and any(f" {key['product']} " in f for f in failures)
+    blind = _run(deleted, task, "probe-commit", seed, DIALS)
+    assert blind.answer["value"] == [] and blind.objective_score == 0.0
+    # the null twin rests where the original does: idle's record is the same
+    assert _run(deleted, task, "idle", seed, DIALS).final_state == _run(world, task, "idle", seed, DIALS).final_state
+
+    rest = world.compartments[0].concentrations[key["regulator"]]
+    if key["effect"] == "activates":
+        flip = Modulation(kind="inhibitor", Ki=rest)
+    else:
+        flip = Modulation(kind="activator", a=1.0 / rest)
+    other = "inhibits" if key["effect"] == "activates" else "activates"
+    flipped = _run(_remodulated(world, flip), task, "probe-commit", seed, DIALS)
+    assert flipped.answer["value"] == {**key, "effect": other}

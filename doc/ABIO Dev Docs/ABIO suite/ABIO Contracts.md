@@ -21,6 +21,8 @@ The claims a drafter's oracle makes about its world, stated once per head and ch
 | [verify_drafter](#^verify-drafter) | Every case of a head over N seeds |
 | [world_contract](#^world-contract-decl) | Declare a head's contract |
 | [missing_contracts](#^missing-contracts) | Framework heads with no contract |
+| [EXAMPLE_CONTRACT_SPECS](#^example-specs) | Example heads with a contract, by spec |
+| [ensure_contract](#^ensure-contract) | A head's declaration, loading its example spec |
 
 **Effect**`(readout, direction, read="integral", band=None, atol=1e-9)`
     `direction` is `up` / `down` / `none`; `read` is `integral` (the difference integrated over the horizon), `final` (the difference at its end) or `yield` (the integrated difference times the pool's first-order drain rate over the applied change: the share of the dose that passed through the pool — refused on a pool with a modulated or higher-order drain). A direction holds past `atol + 1e-9 · |baseline read|`; `band = (lo, hi)` bounds the read itself. ^effect
@@ -34,8 +36,8 @@ The claims a drafter's oracle makes about its world, stated once per head and ch
 **Ceiling**`(readouts, bound, rtol=1e-6)`
     Checked on the final state of the do-nothing run and every lever run. ^ceiling
 
-**WorldContract**`(horizon, warmup=None, levers=(), goal=None, ceilings=(), bounded=(), hidden=())`
-    `warmup`, when set, runs first from the initial state and every run starts from its end. `bounded` pools stay finite, ≥ −1e-9, do not grow tenfold over the trailing quarter, and are not static accumulators. `hidden` ids exist, sit in `setup["hidden_ids"]`, are never a lever and never named by the question. ^world-contract
+**WorldContract**`(horizon, warmup=None, levers=(), goal=None, ceilings=(), bounded=(), hidden=(), flat=(), flat_rtol=1e-9, unnamed=())`
+    `warmup`, when set, runs first from the initial state and every run starts from its end. `bounded` pools stay finite, ≥ −1e-9, do not grow tenfold over the trailing quarter, and are not static accumulators. `hidden` ids exist, sit in `setup["hidden_ids"]`, are never a lever and never named by the question. `flat` pools hold their starting level within `1e-9 + flat_rtol · |start|` at every sample of the do-nothing run (a world drafted at rest). `unnamed` ids exist and are never named by the question (a hypothesis answer's parts). ^world-contract
 
 **check_contract**`(world, task, contract) -> list[str]`
     Each failure as `"claim — detail"`; empty when the world keeps the contract. Raises `ContractError` when the contract names an id the world lacks or asks a read it cannot make. ^check-contract
@@ -47,10 +49,16 @@ The claims a drafter's oracle makes about its world, stated once per head and ch
     One report per declared case. ^verify-drafter
 
 **world_contract**`(drafter, *, cases)` (decorator)
-    Registers a `(world, task) -> WorldContract` builder in `WORLD_CONTRACTS`; a second declaration for one head refuses. A catalog example's head may declare one too; the gate does not require it. ^world-contract-decl
+    Registers a `(world, task) -> WorldContract` builder in `WORLD_CONTRACTS`; a second declaration for one head refuses, unless it is the same definition re-executed with the same cases (an example's `helpers.py` runs on every spec load), which replaces the first. A catalog example's head may declare one in its own `helpers.py`; the gate does not require it. ^world-contract-decl
 
 **missing_contracts**`() -> list[str]`
     Drafter heads registered from an `alienbio` module with no contract. ^missing-contracts
+
+**EXAMPLE_CONTRACT_SPECS**`: dict[str, str]`
+    Example head → the spec (repo-relative) whose `_includes_` registers the head and its contract: `regulator` → `catalog/examples/regulator/regulator.yaml`. `contract_names()` is these plus `WORLD_CONTRACTS`; `bio verify --list|--all` walks it. ^example-specs
+
+**ensure_contract**`(drafter) -> ContractDecl`
+    The declaration, after loading the example's spec when the head is listed and not yet registered; `ContractError` when none is declared. `verify_draft` and `verify_drafter` go through it, so `bio verify regulator` works in a fresh process. ^ensure-contract
 
 ## What each head claims
 
@@ -66,6 +74,7 @@ The claims a drafter's oracle makes about its world, stated once per head and ch
 | `diagnose` | restoring the perturbed reaction to `rate / factor` moves the node |
 | `identify_pathway`, `discover` | raising each keyed pool raises the path's end; knocking the catalyst out lowers it |
 | `predict` | the key is what the runner's rate `Intervene` does to the target's final level |
+| `regulator` (example) | each supply held at 3× its rate: the regulator's moves the substrate the effect's way, the product and everything after it the other way, nothing before the substrate; the tributary's raises its join and everything after it, nothing before; an inert one moves no chain pool; each raises its own pool and no other supplied pool; do-nothing holds every pool flat (1e-9); the question names no chain pool or conversion |
 | `intervene` | speeding the decisive lever raises the target at the scored horizon; no rate act lifts it past the held mass; with a margin, do-nothing stays below the goal |
 
 ## Findings

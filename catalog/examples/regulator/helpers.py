@@ -18,6 +18,7 @@ from alienbio.infra.mk import mk
 from alienbio.suite.agent import ActionOutcome, Commit, Intervene, ReasoningStep, Wait
 from alienbio.suite.arch_diagnose import perturb_reaction_rate
 from alienbio.suite.brief import TaskBrief
+from alienbio.suite.contracts import Effect, LeverClaim, WorldContract, world_contract
 from alienbio.suite.dist import Seed
 from alienbio.suite.experiment import AGENTS, Draft
 from alienbio.suite.observation import Observation, full_observation
@@ -296,6 +297,73 @@ def regulator(
             return Draft(_build(design), _task(design, drift, attempt))
         reasons.append(reason)
     raise ValueError(f"regulator probe gate: {MAX_REDRAWS + 1} draws rejected at a {steps * dt:g} s turn; last: {reasons[-1]}")
+
+
+# ---- the world contract ---------------------------------------------------
+
+#: The contract's read: 20 s (two hundred steps of the default 0.1 s clock),
+#: every step sampled — long enough for a pull to reach the end of a
+#: sixteen-pool chain, so "everything after it follows" is a claim on every
+#: pool rather than on the few one turn reaches.
+CONTRACT_HORIZON = SimConfig(dt=0.1, steps=200, sample_every=1)
+
+
+@world_contract("regulator", cases=(
+    {"chain_length": 3, "candidates": 3, "max_turns": 60, "sim_steps": 10},
+    {"chain_length": 5, "candidates": 4, "max_turns": 60, "sim_steps": 10},
+    {"chain_length": 8, "candidates": 6, "max_turns": 60, "sim_steps": 10},
+    {"chain_length": 16, "candidates": 12, "max_turns": 60, "sim_steps": 10},
+))
+def regulator_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
+    """The declaration, read off the oracle and the question, each supply
+    lever held at :data:`PULL` times its rate:
+
+    - the regulator's lever moves the substrate the effect's way (down when
+      activated), the product and every pool after it the other way, and
+      leaves every pool before the substrate untouched;
+    - the tributary's lever raises the pool it joins and every pool after it,
+      and leaves every pool before the join untouched;
+    - an inert lever moves no chain pool;
+    - every lever raises its own supplied pool and no other;
+    - the untouched world holds every pool at its resting level (the passive
+      gate's claim) and every pool stays bounded;
+    - the question names no chain pool, no chain conversion and not the
+      regulated one: the agent sees every pool, but nothing it is told says
+      which form the chain or which conversion is regulated."""
+    oracle = task.setup["oracle"]["regulator"]
+    key, chain = oracle["key"], list(oracle["chain"])
+    supplies = task.question.structured["supplies"]
+    pools = [s["pool"] for s in supplies.values()]
+    sub_i = chain.index(key["substrate"])
+    join_i = chain.index(oracle["join"])
+    toward = "down" if key["effect"] == "activates" else "up"
+    away = "up" if toward == "down" else "down"
+    claims = []
+    for lever, supply in sorted(supplies.items()):
+        pool = supply["pool"]
+        own = tuple(Effect(p, "up" if p == pool else "none") for p in pools)
+        if pool == key["regulator"]:
+            on_chain = tuple(
+                Effect(p, "none" if i < sub_i else toward if i == sub_i else away) for i, p in enumerate(chain)
+            )
+        elif pool == oracle["tributary"]:
+            on_chain = tuple(Effect(p, "none" if i < join_i else "up") for i, p in enumerate(chain))
+        else:
+            on_chain = tuple(Effect(p, "none") for p in chain)
+        claims.append(LeverClaim(lever, PULL * float(supply["rate"]), own + on_chain))
+    conversions = tuple(
+        rid for rid, r in world.chemistry.reactions.items()
+        if r.reactants and r.products and {m.name for m in (*r.reactants, *r.products)} <= set(chain)
+    )
+    every = tuple(sorted(world.chemistry.molecules))
+    return WorldContract(
+        horizon=CONTRACT_HORIZON,
+        levers=tuple(claims),
+        bounded=every,
+        flat=every,
+        flat_rtol=FLAT_TOL,
+        unnamed=(*chain, *conversions),
+    )
 
 
 # ---- the agents -----------------------------------------------------------
