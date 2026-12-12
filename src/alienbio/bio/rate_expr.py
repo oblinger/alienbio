@@ -107,7 +107,7 @@ def asks_all_jax(demand: Any, avail: Any) -> Any:
     """:func:`asks_all` over arrays, the same arithmetic as JAX ops."""
     import jax.numpy as jnp
 
-    scale = jnp.where(avail > 1.0, avail, 1.0)
+    scale: Any = jnp.where(avail > 1.0, avail, 1.0)
     return (demand > 0.0) & (demand >= avail - ROUNDING_FLOOR * scale)
 
 
@@ -115,7 +115,7 @@ def snap_residue_jax(value: Any, pre: Any) -> Any:
     """:func:`snap_residue` over arrays, the same arithmetic as JAX ops."""
     import jax.numpy as jnp
 
-    scale = jnp.where(pre > 1.0, pre, 1.0)
+    scale: Any = jnp.where(pre > 1.0, pre, 1.0)
     return jnp.where((value < 0.0) & (value > -ROUNDING_FLOOR * scale), 0.0, value)
 
 
