@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from alienbio.expr import Env
+from alienbio.suite.metamorphic import RELATIONS
 from alienbio.suite.experiment import (
     aggregate,
     estimate_cost,
@@ -120,7 +121,8 @@ def test_an_interrupted_run_resumes_without_redoing_or_dropping_trials(full_run,
     assert len(resumed.records) == len(rmap.records)
     after = (partial / "records.jsonl").read_text().splitlines()
     assert after[:10] == lines[:10]  # the finished trials are kept, not redone
-    assert len(after) == len(lines)
+    # M-Harden.3: resume ≡ uninterrupted is the registry's `resume` relation
+    assert RELATIONS["resume"].compare(out, partial) is None
 
 
 def test_aggregate_and_report_rebuild_from_the_record_store(full_run):
