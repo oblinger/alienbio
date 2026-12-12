@@ -1,0 +1,44 @@
+# relay.yaml — bench world 2 (M-Bench.1): the relay network. `factors`
+# supplied pools rest at their steady state. Some act on others — a pool
+# raises or lowers another's level by gating one of its clearance routes —
+# and an effect is passed along: pulling one supply moves every pool
+# downstream of it, most of them not acted on by the pulled pool at all. The
+# agent holds the supply levers and is asked for the whole mechanism: every
+# DIRECT action, keyed 'source>target', graded all-or-nothing.
+#
+# The intended regime is stated as four gates the drafter runs
+# (helpers.relay_passive_gate, relay_response_gate, relay_hold_gate,
+# relay_range_gate): an untouched world never moves, so doing nothing reads
+# nothing; one turn of a tripled supply settles every pool downstream of it
+# (the world's declared contract, helpers.relay_contract) and moves nothing
+# else; with a supply tripled and its direct targets held at rest by their
+# own supplies, nothing else moves — the controlled experiment that tells a
+# direct action from a passed-on one; and at the corners of the lever range
+# (knock-outs and caps) the world still rests where the mechanism says.
+#
+# The zero sweeps the network size against four scripted agents: the
+# intended `hold_commit`; two foils that read the same survey of single
+# pulls and stop there — `response_commit` reads too much (bench world 1's
+# rule: what a pull moves, the pulled pool acts on) and `reduce_commit` too
+# little (it explains passed-on effects away, and with them every direct
+# action that also has a route through other pools); and `idle`. Four trials
+# a cell is a smoke test of the instrument; the size table is sweep.py's.
+# Scripted only — no live arm ships with this world.
+#
+# Loads trusted (helpers.py). See README.md and
+# doc/Design/ABIO Bench World 2.md.
+_includes_: [helpers.py]
+
+factors: 8
+
+experiment: !experiment
+  name: relay-zero
+  task: !q relay(factors=factors)
+  episode: !q episode(max_turns=100, sim_steps=50)
+  agent: hold_commit
+  axes:
+    factors: [4, 8, 12]
+    agent: [hold_commit, reduce_commit, response_commit, idle]
+  trials_per_condition: 4
+  base_seed: 47
+  out_dir: runs/examples/relay
