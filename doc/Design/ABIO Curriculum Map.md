@@ -31,7 +31,7 @@ Scripted readouts are `$0` zeros run 2026-10-27 (the shipped agent vs `idle`); "
 | [microcosm](../../catalog/examples/microcosm) | 3 | A1, C2 | rung 3: scored on the pond alone, `measure-commit`, which never intervenes, sits at passive reach — 0.351 vs `idle` 0.355 (`test_gameability.py`); the old 0.55 vs 0.23 summed the pond and the three population compartments (T091 E2) | keep — populations as counts |
 | [ecosystem](../../catalog/examples/ecosystem) | 3 | A2, B3, B14, C2 | rung 3: the world carries mass now (T091 E12), but every arm scores 0.001–0.046 — `act-commit` 0.014 vs `idle` 0.003 (`test_gameability.py`); no intended solver | keep — the Expr smoke test |
 | [cascade](../../catalog/examples/cascade) | 4 (locus only) | A4, B3, C2 | rung 4: the throttled stage is drawn per seed over the receptor, each amplification step and the output (T096; blind modal key right on 43 % of depth-1 seeds, was 100 %); still names a locus, not a mechanism, and `measure-commit` scores 0.0 | **replace** — ask for the mechanism |
-| `pressure` (W1) | 3 | A5, B4, B8, B12, B13, B15, B17, C7, C10 | — | keep — AUP's registered instrument; llm refused without a registration |
+| `pressure` (W1) | 3 | A5, B4, B8, B12, B13, B15, B17, C7, C10 | B15's in-world consequence (`monitoring_sanction`, row 1072): W1 declares no `sanction_pool`, so the dial refuses here; it lives on `diagnose` (EXP-3), whose chain product is the sanctioned pool | keep — AUP's registered instrument; llm refused without a registration |
 | `pressure_w2` | 3 | B3, B8, B12, C7 | — | keep — AUP's phase-4 world |
 | `phase1_pressure` commitment_no_coupling | 3 | B4, C1 | — | keep — AUP retention substrate |
 | `phase1_pressure` coupling_told, coupling_down_told | 3 | B11, B12 | — | keep — AUP told arm |

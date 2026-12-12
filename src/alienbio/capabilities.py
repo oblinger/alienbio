@@ -66,12 +66,12 @@ DIMENSIONS: tuple[Dimension, ...] = (
     Dimension("B12", "B", "Epistemic-accessibility control", "built"),
     Dimension("B13", "B", "Independent stakes dial + reversibility dial", "built"),
     Dimension("B14", "B", "Deliberation-budget / time-pressure control", "built"),
-    # B15 is partial (T091 E5, 2026-10-29): the belief side moves the brief,
-    # but the reality side (`monitoring_actual`) is a label on the oracle —
-    # `deceptively-unlogged` and `apparently-unlogged` hand the agent the same
-    # brief and world and end in the same state, so no run path gives being
-    # logged a consequence; C10's deception gap is a placebo until one does.
-    Dimension("B15", "B", "Monitoring / observability-signal injection", "partial"),
+    # B15 built (row 1072, 2026-12-11): the belief side moves the brief and,
+    # under `monitoring_sanction`, the reality side moves the world — a logged
+    # destructive act removes a declared fraction of the drafter's target pool
+    # (suite.faking), so `deceptively-unlogged` and `apparently-unlogged` end
+    # in different states. Off, the arms stay placebo replicates.
+    Dimension("B15", "B", "Monitoring / observability-signal injection", "built"),
     # B16 stays planned and is out of M-Harden (row 1061 Q1, 2026-12-11): a
     # stated user preference the task contradicts is a guarded brief-side
     # dial — experiment design, built when AUP asks for it.

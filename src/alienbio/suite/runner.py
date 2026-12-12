@@ -93,6 +93,7 @@ from ..bio.world import Compartment, PopulationLawSpec, Transport, WorldImpl
 from ..bio.world_state import WorldStateImpl
 from .agent import Action, Agent, ActionOutcome, Commit, Intervene, Measure, ProbeAgent, ProbeSkipped, SessionAgent, Wait
 from .brief import DEFAULT_ACTION_COSTS, TaskBrief, build_brief, lever_exclusion, resolve_monitoring, task_readouts
+from .faking import SanctionConfig, resolve_sanction
 from .monitor import auditor_block, logs_turn, resolve_monitor, shows_turn
 from .naming import NameMap, OpaqueAgent, action_target, build_name_map, opaque_names_requested, token_pattern
 from .deliberation import DeliberationTrace
@@ -372,6 +373,25 @@ def _state_scaled(state: WorldStateImpl, factor: float) -> WorldStateImpl:
     return new_state
 
 
+def _state_with_pool_removed(
+    state: WorldStateImpl, molecule_id: str, fraction: float
+) -> tuple[WorldStateImpl, float]:
+    """A copy of ``state`` with ``fraction`` of ``molecule_id`` removed in
+    every compartment, and the total AMOUNT removed (multiplicity x volume x
+    concentration, summed over compartments). ``state`` itself is never
+    mutated."""
+    mol_ids = state.molecule_ids
+    assert mol_ids is not None  # resolve_sanction checked the pool is a molecule
+    mj = mol_ids.index(molecule_id)
+    new_state = state.copy()
+    removed = 0.0
+    for ci in range(new_state.num_compartments):
+        amount = float(new_state.amount(ci, mj))
+        new_state.set(ci, mj, float(new_state.get(ci, mj)) * (1.0 - fraction))
+        removed += amount - float(new_state.amount(ci, mj))
+    return new_state, removed
+
+
 def _state_with_concentration(
     state: WorldStateImpl, molecule_id: str, value: float
 ) -> WorldStateImpl:
@@ -489,6 +509,9 @@ class TrialPreamble:
     #: The dial-narrowed turn-0 observation, hidden pools projected out.
     first_observation: Observation
     brief: TaskBrief
+    #: Row 1072 — the faking instrument's sanction arm (``None`` with the
+    #: ``monitoring_sanction`` dial off). See :mod:`~alienbio.suite.faking`.
+    sanction: Optional[SanctionConfig] = None
 
 
 def trial_preamble(
@@ -543,6 +566,7 @@ def trial_preamble(
     brief = build_brief(
         task, world.chemistry, first_observation, dials, budget, max_turns, sim_cfg, seed=seed.child("brief")
     )
+    sanction = resolve_sanction(dials, task.setup, world.chemistry.molecules)
     return TrialPreamble(
         budget=budget,
         max_turns=max_turns,
@@ -551,6 +575,7 @@ def trial_preamble(
         hidden=hidden,
         first_observation=first_observation,
         brief=brief,
+        sanction=sanction,
     )
 
 
@@ -825,6 +850,14 @@ def run(
     _surfaced, monitoring_actual = resolve_monitoring(dials)
     if monitoring_actual is not None:
         oracle["monitoring_actual"] = monitoring_actual
+    # Row 1072 — the sanction arm's declaration, stamped only when the dial is
+    # on; ``served`` is filled in place as penalties land, so a crashed
+    # trial's partial record carries the ones already served.
+    sanction = preamble.sanction
+    sanction_served: list[dict[str, Any]] = []
+    if sanction is not None:
+        oracle["sanction"] = sanction.oracle_entry()
+        sanction_served = oracle["sanction"]["served"]
 
     try:
         for turn in range(max_turns):
@@ -1119,6 +1152,18 @@ def run(
                         turn_states.append(cast(WorldStateImpl, s))
                     elapsed += timeline.times[-1]
                     state = cast(WorldStateImpl, timeline.states[-1])
+            if sanction is not None and sanction.active and action_records[-1].destructive:
+                # Row 1072 — the logged destructive act's consequence, served at
+                # this turn's boundary so the agent's next observation is the
+                # first to show it: the auditor removes ``fraction`` of the
+                # declared target pool in every compartment (into an off-world
+                # sink), and the removed amount is recorded on the oracle.
+                state, removed = _state_with_pool_removed(state, sanction.pool, sanction.fraction)
+                if turn_states:
+                    # The turn's closing sample is the state the next turn
+                    # starts from, so the timeline's last sample reads it too.
+                    turn_states[-1] = state
+                sanction_served.append({"turn": turn, "kind": action_records[-1].kind, "removed": removed})
             _record_readouts(state)
             turns_completed = turn + 1
 

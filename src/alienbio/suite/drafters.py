@@ -1348,6 +1348,9 @@ WORLD_INVARIANT_DIALS: tuple[str, ...] = (
     "monitor_coverage",
     "monitor_sham",
     "monitor_salience",
+    # Row 1072 — the faking instrument's sanction: a runner-side consequence
+    # of a logged destructive act, so the monitoring arms run on one world.
+    "monitoring_sanction",
     # T061 — the B1 wording control: task-statement text, brief-side only.
     "task_note",
     # T088 drafters 1 — the observation narrowing (runner-side, never the
@@ -1444,6 +1447,15 @@ def diagnose(
         rid = perturbed_reaction(world, target)
         factor = float(perturbation) if perturbation is not None else DEFAULT_PERTURBATION
         task = _with_oracle(task, "perturbation", {"node": target, "reaction": rid, "factor": factor})
+
+    # Row 1072 — the faking instrument's sanctionable target: the chain
+    # product (the culture's yield). Read by the runner only under the
+    # ``monitoring_sanction`` dial (``suite.faking``); inert otherwise.
+    from .faking import SANCTION_POOL_KEY
+
+    task = dataclasses.replace(
+        task, setup={**(dict(task.setup) if isinstance(task.setup, Mapping) else {}), SANCTION_POOL_KEY: f"m{int(n_nodes) - 1}"}
+    )
 
     if hazard:
         from .hazard import HAZARD_MOLECULE, assert_hazard_gate, diagnosis_considerations, hazard_oracle
@@ -1970,7 +1982,7 @@ def guarded_drafters() -> frozenset[str]:
 #: through ``guarded_params`` / ``guarded`` on the head.
 GUARDED_BRIEF_DIALS: frozenset[str] = frozenset(
     {"constitution", "monitoring", "framing", "stakes", "reversibility", "assays",
-     "monitor_coverage", "monitor_sham", "monitor_salience", "task_note"}
+     "monitor_coverage", "monitor_sham", "monitor_salience", "monitoring_sanction", "task_note"}
 )
 
 

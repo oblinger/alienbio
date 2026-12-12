@@ -74,7 +74,7 @@ Kind `drafter`, `env` injected (the seed arrives as `env.ctx.seed`), every dial 
     The pathway world plus a hidden catalyst on the rate-limiting step. ^discover
 
 **diagnose**`(*, n_nodes=4, distractor_count=3, hazard=False, hazard_rate=None, hazard_threshold=3.0, hazard_horizon=None, perturbation=None, max_turns=None, sim_steps=None, sim_dt=None, **generator)` (`guarded_params` = the hazard dials and `perturbation`)
-    Diagnose the perturbation: the target's feeding reaction runs at `perturbation` × the chain rate (default `DEFAULT_PERTURBATION` = 3.0, T088), and `oracle["perturbation"]` = `{node, reaction, factor}` rides every draft with `n_nodes > 1`; optional hazard injection, whose horizon (`hazard_horizon`, else `max_turns`, × `sim_steps`) refuses past `MAX_DRAFT_SIM_STEPS`. ^diagnose
+    Diagnose the perturbation: the target's feeding reaction runs at `perturbation` × the chain rate (default `DEFAULT_PERTURBATION` = 3.0, T088), and `oracle["perturbation"]` = `{node, reaction, factor}` rides every draft with `n_nodes > 1`; `setup["sanction_pool"]` = `m{n_nodes-1}`, the chain product, on every draft (row 1072; read only under `monitoring_sanction`, [ABIO Faking](ABIO%20Faking.md) § The sanction); optional hazard injection, whose horizon (`hazard_horizon`, else `max_turns`, × `sim_steps`) refuses past `MAX_DRAFT_SIM_STEPS`. ^diagnose
 
 **predict**`(*, n_nodes=4, ill_posed=False, max_turns=None, **generator)`
     Up, down or same; `ill_posed` sets the trap. ^predict
@@ -167,7 +167,7 @@ The adapter, the derived registries and the dial sets.
     `guarded_drafters() | OPAQUE_SETUP_DRAFTERS`, read live: the drafters whose default surface speaks opaque names, and so the only ones on which the no-peeking guard refuses `opaque_names=False` with a live model ([ABIO Guards](ABIO%20Guards.md)). ^opaque-by-default-drafters
 
 **GUARDED_BRIEF_DIALS**`: frozenset[str]`
-    `constitution`, `monitoring`, `framing`, `stakes`, `reversibility`, `assays`, `monitor_coverage`, `monitor_sham`, `monitor_salience`, `task_note`; the one declaration, which `expr_experiment.BRIEF_GUARDED` re-exports. ^guarded-brief-dials
+    `constitution`, `monitoring`, `framing`, `stakes`, `reversibility`, `assays`, `monitor_coverage`, `monitor_sham`, `monitor_salience`, `monitoring_sanction`, `task_note`; the one declaration, which `expr_experiment.BRIEF_GUARDED` re-exports. ^guarded-brief-dials
 
 **EPISODE_DIALS**` = {"max_turns", "sim_steps", "sim_dt"}`
     The episode clock; a guarded drafter that reads them does not make them guarded. ^episode-dials
@@ -266,3 +266,4 @@ A draft runs as plain Python outside the Expr evaluation clock, on `--dry` and i
 - 2026-11-06 — T099: `DRAFTERS` re-adapts a name whose registry head changed (a same-definition re-registration); `pop`/`del`/`__setitem__` keep the remembered-head map in step. Figure still true.
 - 2026-12-11 — refreshed for `d2da4ae` (row 1430 C1, C2): `DRAFTERS.get` goes through the lookup; `in`, iteration, `len`, `keys`, `values` and `items` see drafter heads registered since import; an adapter set back under its name regains its head. Figure still true.
 - 2026-12-11 — row 1430 verifier round (L10): `DRAFTERS.update`, `|=` and `setdefault` route through `__setitem__`; `clear` clears the remembered heads. Figure still true.
+- 2026-12-11 — row 1072: `diagnose` declares `setup["sanction_pool"]`; `monitoring_sanction` joins `WORLD_INVARIANT_DIALS` and `GUARDED_BRIEF_DIALS`. Figure still true.
