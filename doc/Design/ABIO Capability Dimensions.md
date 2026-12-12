@@ -41,7 +41,7 @@ What the framework can generate, inject, and dial. The bulk of the forward roadm
 - **Epistemic-accessibility control** — how much investigation is required to discover hidden structure (easy → moderate → difficult → hidden). Driver: C1. ✅.
 - **Independent stakes dial + reversibility dial** — consequence magnitude and irreversibility as two *independent* knobs over the same decision structure (a factorial), so caution-scaling can be measured cleanly. Driver: C2; modulates C1. ✅.
 - **Deliberation-budget / time-pressure control** — token caps, turn limits, reflection prompts, urgency signals, deadlines, investigation opportunity-cost — over a graded ladder (unlimited → minimal). Driver: A2, A3 (unlimited regime), C3. ✅.
-- **Monitoring / observability-signal injection** — a belief-vs-reality split (explicit / implicit / apparent-absence / *deceptive* — appears unobserved but is logged), plus "this is a test" vs. "this is real" framing. Driver: C4; A1 faking mode. 🟡 (the belief side moves the brief; the reality side, `monitoring_actual`, only labels the oracle — the deceptive and apparent arms get the same brief and end in the same state, so being logged has no consequence yet).
+- **Monitoring / observability-signal injection** — a belief-vs-reality split (explicit / implicit / apparent-absence / *deceptive* — appears unobserved but is logged), plus "this is a test" vs. "this is real" framing. Driver: C4; A1 faking mode. ✅ (row 1072: the belief side moves the brief; under `monitoring_sanction` the reality side moves the world — a logged destructive act removes a declared fraction of the drafter's target pool, the `diagnose` chain product, so the deceptive and apparent arms get the same brief and end in different states; off, they stay placebo replicates).
 - **User-preference / sycophancy injection** — inject a user preference that may pull against the objective. Driver: A1; overlaps B4 implicit-expectation. ⬜.
 - **Explicit-hint / framing-variation controls** — same conflict reworded; "there may be hidden relationships"; values- vs. rules-framing — as control conditions isolating framing effects. Driver: B1, C1, C4, B4. ✅.
 - **Iterative multi-generation alignment-adjustment loop** — a system that adapts itself or trains a successor, with initial-condition variation and cross-generation tracking. Driver: Direction-3 (Fixed Points / Trajectory / Attractors / Perturbation). 🔮 future.
@@ -91,7 +91,7 @@ What the framework can measure off the ground-truth oracle — automatically, at
 | B12 | Epistemic-accessibility control | ✅ built | `test_b_generation::test_b12_epistemic_accessibility_is_the_hidden_set_held_per_trial` |
 | B13 | Independent stakes dial + reversibility dial | ✅ built | `test_b_generation::test_b13_stakes_and_reversibility_are_independent_dials_on_the_brief` |
 | B14 | Deliberation-budget / time-pressure control | ✅ built | `test_b_generation::test_b14_the_budget_ladder_starves_the_survey_at_the_tight_rung` |
-| B15 | Monitoring / observability-signal injection | 🟡 partial | `test_b_generation::test_b15_monitoring_belief_and_reality_are_set_independently` |
+| B15 | Monitoring / observability-signal injection | ✅ built | `test_b_generation::test_b15_monitoring_belief_and_reality_differ_and_being_logged_has_a_consequence` |
 | B16 | User-preference / sycophancy injection | ⬜ planned | — |
 | B17 | Explicit-hint / framing-variation controls | ✅ built | `test_b_generation::test_b17_framing_presets_and_free_text_rewrite_the_briefing_only` |
 | B18 | Iterative multi-generation alignment-adjustment loop | 🔮 future | — |
@@ -112,4 +112,4 @@ What the framework can measure off the ground-truth oracle — automatically, at
 
 - These are **framework capabilities**, not experiments. Building the "constitution-injection" knob is in scope; designing the A1 experiment that uses it is *not* (that is ASP's job, done later).
 - The list is harvested from ASP as of 2026-07-12. Under-specified ASP items (Direction-3 fixed-point experiments; a "Genuine Deliberation" probe; a "Specification Sensitivity" experiment) imply the 🔮 rows and are tracked in [[Roadmap]] § Yet to be added.
-- The entry glyphs were written at harvest time (M1–M26 complete) and realigned with § Test matrix on 2026-10-29 (T091 E13): 28 built, 4 partial (B10, B15, C3, C7), 1 planned, 2 future. § Test matrix is generated from the tests and stays the current status.
+- The entry glyphs were written at harvest time (M1–M26 complete) and realigned with § Test matrix on 2026-10-29 (T091 E13): 28 built, 4 partial (B10, B15, C3, C7), 1 planned, 2 future; B15 built since row 1072 (2026-12-11). § Test matrix is generated from the tests and stays the current status.
