@@ -171,6 +171,19 @@ def test_a_run_outside_the_band_refuses_after_every_output_is_written(tmp_path, 
         assert (out / name).exists(), name
 
 
+def test_a_band_failure_on_a_ceiling_stopped_run_says_it_stopped(tmp_path, monkeypatch):
+    per_trial = _fake_llm_at(monkeypatch, _llm_spec(), 3.0)
+    spec = _llm_spec(cost_ceiling_usd=4.5 * per_trial)
+    out = tmp_path / "run"
+    with pytest.raises(CostBandError) as exc:
+        run_experiment(spec, out_dir=str(out), cost_band=2.0)
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["stopped_reason"] == "cost_ceiling"
+    done = manifest["trials_completed"]
+    assert f"stopped early (cost_ceiling) after {done} of 3 trials" in str(exc.value)
+    assert "the run finished" not in str(exc.value)
+
+
 def test_error_trials_are_left_out_of_the_actual(tmp_path, monkeypatch):
     """A failed provider call's spend is truncated; the per-trial actual is
     over the clean llm lines only, so one error does not move the ratio."""

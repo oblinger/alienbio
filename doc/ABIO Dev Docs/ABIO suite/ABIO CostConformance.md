@@ -32,7 +32,7 @@ Four functions, a dataclass, an exception and one constant.
     Frozen. `verdict` is `ok`, `warn`, `fail`, `zero` or `unmeasured`. `to_dict()` is the manifest form; an infinite `ratio` is written `"inf"` so the manifest stays strict JSON. ^cost-conformance
 
 **CostBandError**`(ValueError)`
-    Raised by `run_experiment` on a `fail`, last. The message is the comparison's, plus where the outputs are and what to change: `expected_prompt_tokens`, `expected_output_tokens`, `expected_cache_hit_rate`, or the band. A `ValueError`, so the CLI's one handler prints it and exits 1. ^cost-band-error
+    Raised by `run_experiment` on a `fail`, last. The message is the comparison's, plus whether the run finished or its cost ceiling stopped it (after how many of the planned trials), where the outputs are and what to change: `expected_prompt_tokens`, `expected_output_tokens`, `expected_cache_hit_rate`, or the band. A `ValueError`, so the CLI's one handler prints it and exits 1. ^cost-band-error
 
 **validate_cost_band**`(band: Any) -> float`
     A finite number >= 1, as a float. `1.0` demands an exact match. A bool, a string, NaN, infinity or anything below 1 raises `ValueError` naming "cost band". `run_experiment` checks its `cost_band` with it before preflight, so a bad band refuses before anything is created. ^validate-cost-band

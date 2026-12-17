@@ -485,8 +485,14 @@ def run_experiment(
     write_key_figure(rmap, resolved_out, readout=spec.key_readout)
 
     if conformance.verdict == "fail":
+        # The CLI's stop line prints only after a return, so the stop rides here.
+        ended = (
+            f"the grid stopped early (cost_ceiling) after {manifest['trials_completed']} of "
+            f"{manifest['trials_planned']} trials"
+            if rmap.provenance.stopped_early else "the run finished"
+        )
         raise CostBandError(
-            f"{conformance.message} — the run finished and its outputs are in {resolved_out} "
+            f"{conformance.message} — {ended} and its outputs are in {resolved_out} "
             "(manifest.json cost_conformance); the cost model is off for this spec: set "
             "expected_prompt_tokens / expected_output_tokens / expected_cache_hit_rate from these "
             "records, or widen --cost-band"
