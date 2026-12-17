@@ -244,6 +244,11 @@ def _declared_levers(arm: ConformanceArm, base_seed: int) -> Optional[list[str]]
     return None
 
 
+def arm_name(arm: ConformanceArm) -> str:
+    """The experiment name an arm runs as, and its run directory's name."""
+    return f"conformance-{arm.drafter}-{arm.label}"
+
+
 def arm_spec(
     arm: ConformanceArm,
     *,
@@ -269,7 +274,7 @@ def arm_spec(
     if levers is not None:
         fixed["levers"] = levers
     doc: dict[str, Any] = {
-        "name": f"conformance-{arm.drafter}-{arm.label}",
+        "name": arm_name(arm),
         "axes": {},
         "drafter": arm.drafter,
         "agent": "llm",
@@ -785,8 +790,9 @@ def run_conformance(
         ValueError: an unknown ``inject``, ``inject`` on a live pass, an arm
             refused by a pre-flight check other than a guard (a defect in
             the arm), a live pass with no ``budget_usd``, a ``budget_usd``
-            not above zero, or the ``illegal_action`` injection with
-            ``max_turns`` too short to reach the illegal-action limit.
+            not above zero, the ``illegal_action`` injection with
+            ``max_turns`` too short to reach the illegal-action limit, or an
+            arm directory under ``out_dir`` that already holds records.
     """
     from .experiment import run_experiment
     from .store import _usage_usd, read_manifest, read_store
@@ -825,6 +831,16 @@ def run_conformance(
         )
     admitted = [p for p in planned if p.admitted]
     skipped = tuple(p for p in planned if not p.admitted)
+    stale = [
+        str(out_dir / name)
+        for name in (arm_name(p.arm) for p in admitted)
+        if (out_dir / name / "records.jsonl").exists()
+    ]
+    if stale:
+        raise ValueError(
+            f"conformance: {', '.join(stale)} already holds records.jsonl from an earlier pass; "
+            "choose an empty out_dir"
+        )
     estimate = sum(p.estimate_usd for p in admitted)
     budget = FAKE_BUDGET_USD if budget_usd is None else budget_usd
     if not budget > 0:

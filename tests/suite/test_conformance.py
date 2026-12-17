@@ -107,6 +107,16 @@ def test_injection_refusals(tmp_path):
         _run(tmp_path, live=True)
 
 
+def test_a_second_pass_into_the_same_directory_refuses_before_any_arm_runs(tmp_path):
+    first = _run(tmp_path)
+    assert first.ok, "\n".join(first.lines())
+    store = next(tmp_path.glob("*/records.jsonl"))
+    before = store.read_text()
+    with pytest.raises(ValueError, match="already holds records.jsonl"):
+        _run(tmp_path)
+    assert store.read_text() == before
+
+
 def test_the_cost_ceiling_check():
     assert check_cost_ceiling("a", [], 1.0) == []
     assert (
