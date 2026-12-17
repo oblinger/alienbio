@@ -209,39 +209,34 @@ def error_to_dict(exc: BaseException) -> dict[str, Any]:
 
 def error_from_dict(d: Mapping[str, Any]) -> BaseException:
     """The recorded exception, rebuilt from its recorded MRO names: the
-    most-derived one that is a :mod:`~alienbio.suite.faults` mirror or a
-    builtin exception is the base, and each more-derived name becomes a
+    most-derived one that is a :mod:`~alienbio.suite.faults` mirror is the
+    base (``Exception`` when none is), and each more-derived name becomes a
     subclass of it, so the rebuilt class carries every recorded name (the
-    retry path classifies by name). Its text, ``message``, ``body`` and
+    retry path classifies by name). A builtin is never the base: its own
+    ``str`` (``KeyError``'s quoting) would change the replayed text. Its text, ``message``, ``body`` and
     ``status_code`` are the recorded ones — an SDK class the mirrors lack
     (a 529 ``OverloadedError``) lands in the live run's retry bucket, and a
     timeout keeps the SDK's wording.
 
     Raises:
-        CassetteError: the entry carries no MRO name list, or none of its
-            names is a known exception class.
+        CassetteError: the entry carries no MRO name list.
     """
-    import builtins
-
     from . import faults
 
     names = d.get("mro")
     if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
         raise CassetteError(f"cassette: recorded error {d.get('class')!r} carries no MRO name list")
 
-    def known(name: str) -> Optional[type]:
-        for home in (faults, builtins):
-            found = getattr(home, name, None)
-            if isinstance(found, type) and issubclass(found, BaseException):
-                return found
-        return None
-
-    for depth, name in enumerate(names):
-        cls = known(name)
-        if cls is not None:
-            break
+    mirrors = {c.__name__: c for c in (
+        faults.AnthropicError, faults.APIError, faults.APIStatusError, faults.BadRequestError,
+        faults.RateLimitError, faults.InternalServerError, faults.APIConnectionError, faults.APITimeoutError,
+    )}
+    depth = next((i for i, name in enumerate(names) if name in mirrors), None)
+    if depth is None:
+        cls: type = Exception
+        depth = names.index("Exception") if "Exception" in names else len(names)
     else:
-        raise CassetteError(f"cassette: recorded error MRO {names} names no known exception class")
+        cls = mirrors[names[depth]]
     for name in reversed(names[:depth]):
         cls = type(name, (cls,), {})
     exc = cls.__new__(cls)

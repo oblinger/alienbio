@@ -362,6 +362,32 @@ def test_a_partly_landed_grid_is_compared_against_its_landed_cells(tmp_path, mon
     assert landed.ratio == pytest.approx(1.0, rel=1e-3) and landed.verdict == "ok", landed.message
 
 
+@pytest.mark.parametrize("contrast", [False, True])
+def test_a_spec_with_a_design_block_and_an_axis_finishes_its_manifest(tmp_path, monkeypatch, contrast):
+    """Pricing one cell must not re-validate the spec: a design's contrast
+    names two levels and its power needs trials a pinned cell lacks."""
+    design = {"target_effect_d": 3.0}
+    if contrast:
+        design["primary_contrast"] = {"axis": "pathway_length", "low": 3, "high": 4}
+    spec = spec_from_dict({
+        "name": "design-band", "drafter": "identify_pathway", "agent": "llm", "temperature": "provider-fixed",
+        "axes": {"pathway_length": [3, 4]}, "trials_per_condition": 8, "base_seed": 1,
+        "fixed_dials": {"max_turns": 4}, "design": design,
+    })
+    _fake_llm_at(monkeypatch, spec, 1.0)
+    out = tmp_path / "run"
+    run_experiment(spec, out_dir=str(out))
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["finished_at"] and manifest["cost_usd_spent"] > 0
+    assert manifest["cost_conformance"]["verdict"] == "ok"
+    assert (out / "report.txt").exists()
+
+
+def test_a_landed_mix_of_zero_is_unmeasured_not_a_crash():
+    c = compare_cost(_estimate(0.4, 4), actual_usd=0.0, llm_trials_measured=2, landed_mix=0.0)
+    assert c.verdict == "unmeasured" and c.ratio is None
+
+
 def test_store_conformance_reads_a_store_on_disk(tmp_path, monkeypatch):
     spec = _llm_spec()
     _fake_llm_at(monkeypatch, spec, 1.0)

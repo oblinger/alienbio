@@ -260,6 +260,14 @@ def test_a_real_sdk_error_the_mirrors_lack_replays_in_its_retry_bucket(monkeypat
     assert result.ok, result.problems
 
 
+@pytest.mark.parametrize("exc", [KeyError("lever"), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")])
+def test_a_recorded_non_sdk_error_replays_with_its_recorded_text(exc):
+    from alienbio.suite.cassette import error_from_dict, error_to_dict
+
+    rebuilt = error_from_dict(error_to_dict(exc))
+    assert type(rebuilt).__name__ == type(exc).__name__ and str(rebuilt) == str(exc)
+
+
 def test_a_recorded_error_without_its_mro_is_refused_at_read(monkeypatch, tmp_path):
     flaky = FlakyProvider(_fake, kinds=["rate_limit"], calls=[0])
     path, doc, _stub = _record(monkeypatch, tmp_path, provider=flaky)

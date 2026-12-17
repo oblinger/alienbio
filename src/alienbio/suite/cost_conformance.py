@@ -38,7 +38,7 @@ ratio, never a warning or a failure.
 
 from __future__ import annotations
 
-import dataclasses
+import copy
 import itertools
 import math
 from dataclasses import asdict, dataclass
@@ -159,6 +159,13 @@ def compare_cost(
             ),
         )
     per_trial_estimate = estimate.usd / estimate.llm_trials * landed_mix
+    if llm_trials_measured > 0 and per_trial_estimate == 0:
+        return CostConformance(
+            verdict="unmeasured", estimate_usd_per_trial=0.0, actual_usd_per_trial=actual_usd / llm_trials_measured,
+            llm_trials_measured=llm_trials_measured, actual_usd=actual_usd, ratio=None, warn_ratio=WARN_RATIO,
+            band=band,
+            message="cost: the llm cells that landed are estimated at $0/trial, so there is no ratio to compare",
+        )
     if llm_trials_measured == 0:
         return CostConformance(
             verdict="unmeasured", estimate_usd_per_trial=per_trial_estimate, actual_usd_per_trial=None,
@@ -196,10 +203,14 @@ def compare_cost(
 
 def _cell_usd_per_trial(spec: ExperimentSpec, cell: dict[str, Any], cache: dict[Any, float]) -> float:
     """The estimate per llm trial of one grid cell: ``estimate_cost`` with
-    every axis pinned to the cell's level."""
+    every axis pinned to the cell's level. The pinned copy skips the spec's
+    validation: ``spec`` already passed it, and a rule over the whole grid
+    (a design's contrast levels, its trials per condition) does not hold
+    for one cell."""
     key = hashable_condition_key(tuple(sorted(cell.items())))
     if key not in cache:
-        pinned = dataclasses.replace(spec, axes=tuple((name, (cell[name],)) for name, _ in spec.axes), trials_per_condition=1)
+        pinned = copy.copy(spec)
+        object.__setattr__(pinned, "axes", tuple((name, (cell[name],)) for name, _ in spec.axes))
         e = estimate_cost(pinned)
         cache[key] = e.usd / e.llm_trials
     return cache[key]
