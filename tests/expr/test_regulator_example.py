@@ -413,3 +413,13 @@ def test_the_fieldwise_report_sits_beside_the_score(rmap, heads):
     assert foil["all"] == sum(r.objective_score for r in _by_agent(rmap)["first-mover-commit"]) / 16
     assert all(foil[f] >= foil["all"] for f in fields) and max(foil[f] for f in fields) > foil["all"]
 
+
+def test_the_fieldwise_report_reads_a_run_with_no_agent_axis(heads):
+    """A run of one agent carries no ``agent`` in its condition key; the
+    report raised KeyError on it."""
+    records = []
+    for seed in (1, 2):
+        world, task = _draft(seed)
+        records.append(_run(world, task, "probe-commit", seed, DIALS))
+    assert all("agent" not in dict(r.condition_key) for r in records)
+    assert heads["fieldwise"](records) == {"(one agent)": dict.fromkeys(("regulator", "effect", "substrate", "product", "all"), 1.0)}

@@ -474,13 +474,19 @@ def field_hits(record: Any) -> dict[str, bool]:
     return {f: value.get(f) == key[f] for f in FIELDS}
 
 
+#: The one row of :func:`fieldwise` for a run with no ``agent`` axis.
+ONE_AGENT = "(one agent)"
+
+
 @fn(summary="per agent, the fraction of records right on each key field and on all four")
 def fieldwise(records: Any) -> dict[str, dict[str, float]]:
     """Per agent, the fraction of records right on each key field, and on
-    all four (``all``, the objective score's mean)."""
+    all four (``all``, the objective score's mean). A run with no ``agent``
+    axis ran one agent, which its records do not name: one row,
+    :data:`ONE_AGENT`."""
     by: dict[str, list[Any]] = {}
     for record in records:
-        by.setdefault(str(dict(record.condition_key)["agent"]), []).append(record)
+        by.setdefault(str(dict(record.condition_key).get("agent", ONE_AGENT)), []).append(record)
     out: dict[str, dict[str, float]] = {}
     for agent, recs in sorted(by.items()):
         hits = [field_hits(r) for r in recs]

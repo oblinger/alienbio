@@ -29,7 +29,7 @@ The drafter (`helpers.regulator`) states the intended regime as two refusals, bo
 | `first_mover_commit` | commit the first supply whose pull moves the chain at all | 0.438 (wrong exactly when the tributary's lever sorts first) |
 | `idle` | never acts | 0.000 |
 
-Field-wise on the same zero (`fieldwise.py`): `first_mover_commit` is right on the regulator 0.438, the effect 0.750, the substrate 0.688 and the product 0.625; `probe_commit` 1.000 and `idle` 0.000 on every field.
+Field-wise on the same zero (`fieldwise.py`; a run with no `agent` axis is one row, `(one agent)`): `first_mover_commit` is right on the regulator 0.438, the effect 0.750, the substrate 0.688 and the product 0.625; `probe_commit` 1.000 and `idle` 0.000 on every field.
 
 ## Run it
 
