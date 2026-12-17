@@ -472,31 +472,77 @@ def record_cassette(
     The run itself is an ordinary (live, paid) ``run_experiment`` at
     ``concurrency=1``, into ``out_dir`` or a temporary directory.
 
+    Everything checkable without the run is checked before the first call:
+    the (A) rule, an existing ``cassette``, and the spec itself (it must
+    serialize as strict JSON and carry no credential). Once a call has been
+    captured, any later failure — the run raising, or the final write
+    refusing — first writes the captured calls and whatever records landed
+    to a rescue file in a fresh temporary directory (outside the repository,
+    not checked for credentials), and the error names it.
+
     Raises:
-        CassetteError: the spec is not capturable (:func:`cassette_violation`),
-            or the cassette would carry a credential.
+        CassetteError: the spec is not capturable (:func:`cassette_violation`)
+            or not writable into a cassette, the cassette would carry a
+            credential, or the run failed after calls were captured.
         FileExistsError: ``cassette`` already exists (never overwritten).
     """
+    from .experiment import run_experiment
+
     violation = cassette_violation(spec)
     if violation is not None:
         raise CassetteError(f"bio record: refused — {violation}")
     if cassette.exists():
         raise FileExistsError(f"bio record: {cassette} already exists; a cassette is never overwritten")
-    session = CassetteSession("record")
-    records = _run(spec, session, out_dir, progress=progress, notes=notes)
-    if not session.calls:
-        raise CassetteError(f"bio record: {spec.name} made no provider call; nothing to record")
     source = spec.source or {}
-    doc = {
+    head = {
         "format": CASSETTE_FORMAT,
         "version": CASSETTE_VERSION,
         "spec_path": source.get("spec_path") if isinstance(source, Mapping) else None,
         "spec": spec_to_dict(spec),
-        "calls": session.calls,
-        "records": records,
     }
-    write_cassette(cassette, doc)
+    try:
+        _canonical(head)
+    except (TypeError, ValueError) as exc:
+        raise CassetteError(f"bio record: refused before any call — the spec cannot be written into a cassette ({exc})") from exc
+    found = secret_findings(head)
+    if found:
+        raise CassetteError(f"bio record: refused before any call — the spec would carry a credential at {found[:3]}")
+    session = CassetteSession("record")
+    with tempfile.TemporaryDirectory(prefix="abio-cassette-") as tmp:
+        target = Path(out_dir) if out_dir is not None else Path(tmp) / "run"
+        try:
+            with activate(session):
+                run_experiment(_sequential(spec), out_dir=str(target), resume=False, progress=progress, notes=notes)
+            if not session.calls:
+                raise CassetteError(f"bio record: {spec.name} made no provider call; nothing to record")
+            doc = {**head, "calls": session.calls, "records": _comparable_records(target / "records.jsonl")}
+            write_cassette(cassette, doc)
+        except BaseException as exc:
+            if not session.calls:
+                raise
+            rescue, landed = _rescue(cassette, head, session.calls, target / "records.jsonl")
+            kept = (
+                f"the {len(session.calls)} captured call(s) and {landed} record(s) are kept at {rescue} "
+                "(not checked for credentials; never commit it)"
+            )
+            if not isinstance(exc, Exception):
+                exc.add_note(f"bio record: {kept}")
+                raise
+            raise CassetteError(f"bio record: {type(exc).__name__}: {exc} — {kept}") from exc
     return doc
+
+
+def _rescue(cassette: Path, head: Mapping[str, Any], calls: list[dict[str, Any]], records_path: Path) -> tuple[Path, int]:
+    """Write a failed capture's calls (and the records that landed, when the
+    records file reads) to ``<fresh temp dir>/<cassette name>``; returns the
+    path and the record count."""
+    try:
+        records = _comparable_records(records_path)
+    except (OSError, ValueError):
+        records = []
+    where = Path(tempfile.mkdtemp(prefix="abio-cassette-rescue-")) / cassette.name
+    where.write_text(json.dumps({**head, "calls": calls, "records": records}, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+    return where, len(records)
 
 
 def read_cassette(path: Path) -> dict[str, Any]:

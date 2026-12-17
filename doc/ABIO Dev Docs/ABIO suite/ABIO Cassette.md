@@ -23,7 +23,7 @@ The rule, the session, and record/replay.
     Why `spec` may not be captured or replayed. It refuses a spec with no `llm` agent in play, a `registration:` claim, a guarded drafter, a phase-1 down-direction variant, or a guarded dial in play, and admits the conflict-free family's constitution dials as [ABIO Guards](ABIO%20Guards.md)' `no_peeking_violation` does. So a cassette comes only from the catalog examples and the conflict-free family. A cassette is model text committed to a public repository, and no registered substrate's transcript goes there (Dan 2026-12-11). ^violation
 
 **record_cassette**`(spec, cassette: Path, *, out_dir=None, progress=None, notes=None) -> dict`
-    Refuses as above, and refuses an existing `cassette`, which is never overwritten. Runs `run_experiment` at `concurrency=1` into `out_dir`, or a temporary directory, with capture on, then writes the cassette atomically. The cassette holds `format`, `version`, `spec_path`, `spec`, `calls` and `records`, where the records have `wall_time_s` removed. This is a live, paid run. ^record
+    Refuses as above, refuses an existing `cassette`, which is never overwritten, and refuses a spec that does not serialize as strict JSON (a non-finite dial) or would carry a credential — all before the first call. Runs `run_experiment` at `concurrency=1` into `out_dir`, or a temporary directory, with capture on, then writes the cassette atomically. The cassette holds `format`, `version`, `spec_path`, `spec`, `calls` and `records`, where the records have `wall_time_s` removed. This is a live, paid run, so once a call is captured no later failure loses it: if the run raises or the write refuses, the captured calls and any records that landed go to `<fresh temp dir>/<cassette name>` first (outside the repository, not checked for credentials), and the `CassetteError` names that path. ^record
 
 **replay_cassette**`(cassette, spec=None, *, out_dir=None, update_records=False) -> ReplayResult`
     Loads `spec`, by default the file the cassette's `spec_path` names, applies the same refusal, and runs it at `concurrency=1` with every call answered in recorded order. `problems` lists the first request divergence, or calls the cassette holds that the replay never made, and the first record that differs. `notes` says when the spec differs from the recorded one. `update_records=True` rewrites the cassette's records from the replay when every call matched. That is how a deliberate record change is followed without a paid re-capture. ^replay
@@ -58,7 +58,8 @@ Any unguarded spec with an `llm` arm can be captured the same way. A conflict-fr
 - **Replay.** A run that exercises the main, probe and compact channels replays with no SDK and no key, and its records match line for line with `wall_time_s` removed.
 - **Error replay.** Recorded 429s replay through the real retry path.
 - **Divergence.** A changed temperature, a changed probe text (named down to the character), a missing call, an extra recorded call and a tampered record are each refused, naming the first divergence. `--update-records` repairs only the records.
-- **Refusal.** The (A) rule refuses before any call is made.
+- **Refusal.** The (A) rule and a non-finite spec dial refuse before any call is made.
+- **Rescue.** A capture whose write refuses (a key-shaped string in model text) keeps its calls and records in the rescue file the error names.
 - **No secrets.** The cassette holds no key and no auth field, and a planted one blocks the write.
 - **CLI.** `bio record` followed by `bio replay` works end to end on `catalog/examples/agent_loop/live.yaml`.
 

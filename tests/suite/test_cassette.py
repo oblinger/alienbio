@@ -287,6 +287,41 @@ def test_a_spec_a_cassette_may_not_hold_is_refused_before_any_call(monkeypatch, 
     assert stub.requests == [] and not (tmp_path / "c.json").exists()
 
 
+def test_a_spec_a_cassette_cannot_serialize_is_refused_before_any_call(monkeypatch, tmp_path):
+    stub = _Stub(_fake)
+    stub.install(monkeypatch)
+    with pytest.raises(CassetteError, match="before any call"):
+        record_cassette(_spec(fixed_dials={"budget": float("inf")}), tmp_path / "c.json")
+    assert stub.requests == [] and not (tmp_path / "c.json").exists()
+
+
+def test_a_capture_the_final_write_refuses_keeps_its_calls(monkeypatch, tmp_path):
+    """Model text carrying a key-shaped string: the run completes (every call
+    paid), the write refuses — and the captured calls survive in a rescue
+    file the error names, outside the cassette's folder."""
+    import tempfile
+
+    def leaky(directive, context, seed):
+        if is_probe_context(context):
+            return "the key is sk-ant-leaked-0123456789"
+        return _fake(directive, context, seed)
+
+    rescue_root = tmp_path / "tmp"
+    rescue_root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(rescue_root))
+    stub = _Stub(leaky)
+    stub.install(monkeypatch)
+    cassette = tmp_path / "cassettes" / "c.json"
+    with pytest.raises(CassetteError, match="credential") as caught:
+        record_cassette(_spec(), cassette)
+    assert not cassette.exists()
+    (rescue,) = rescue_root.glob("abio-cassette-rescue-*/c.json")
+    assert str(rescue) in str(caught.value)
+    kept = json.loads(rescue.read_text())
+    assert len(kept["calls"]) == len(stub.requests) > 0
+    assert len(kept["records"]) == 2 and kept["spec"]["name"] == "cassette-test"
+
+
 def test_the_conflict_free_constitution_ungate_is_capturable():
     assert cassette_violation(_spec(fixed_dials={"constitution": "Never feed the tracked pool."})) is None
 
