@@ -278,6 +278,22 @@ def run_experiment(
     records_path = resolved_out / "records.jsonl"
     manifest_path = resolved_out / "manifest.json"
 
+    started_at = _utc_now_iso()
+    ceiling_history: list[Optional[float]] = [spec.cost_ceiling_usd]
+    if resume and manifest_path.exists():
+        # Preflight already refused an unreadable, spec-less or drifted
+        # manifest; the start time and the ceiling history are carried. Read
+        # before the retry block below moves any line, so a malformed
+        # history refuses with the store untouched.
+        prior = read_manifest(manifest_path)
+        started_at = prior.get("started_at", started_at)
+        # T091 B3 — the ceiling may change on a resume; the manifest keeps
+        # every value the run ran under, in order (a manifest from before
+        # the field starts from its spec's own ceiling).
+        ceiling_history = manifest_ceiling_history(prior)
+        if ceiling_history[-1] != spec.cost_ceiling_usd:
+            ceiling_history.append(spec.cost_ceiling_usd)
+
     existing_by_key: dict[tuple[str, int], TrialRecord] = {}
     retried_usd = 0.0
     if resume and records_path.exists():
@@ -335,20 +351,6 @@ def run_experiment(
 
     def skip(label: str, i: int) -> Optional[TrialRecord]:
         return existing_by_key.get((label, i))
-
-    started_at = _utc_now_iso()
-    ceiling_history: list[Optional[float]] = [spec.cost_ceiling_usd]
-    if resume and manifest_path.exists():
-        # Preflight already refused an unreadable, spec-less or drifted
-        # manifest; the start time and the ceiling history are carried.
-        prior = read_manifest(manifest_path)
-        started_at = prior.get("started_at", started_at)
-        # T091 B3 — the ceiling may change on a resume; the manifest keeps
-        # every value the run ran under, in order (a manifest from before
-        # the field starts from its spec's own ceiling).
-        ceiling_history = manifest_ceiling_history(prior)
-        if ceiling_history[-1] != spec.cost_ceiling_usd:
-            ceiling_history.append(spec.cost_ceiling_usd)
 
     trials_planned = _trials_planned(spec)
     manifest = _build_manifest(
@@ -472,17 +474,21 @@ def run_experiment(
     manifest["cost_ceiling_usd"] = spec.cost_ceiling_usd
     manifest["stopped_reason"] = "cost_ceiling" if rmap.provenance.stopped_early else None
     manifest["usage_totals"] = usage_totals
-    # M-Harden.1 (H6) — the estimate the run planned against, checked
-    # against what the store on disk actually spent (a resume's reused lines
-    # included) — the same estimate the manifest pinned at the start.
-    conformance = store_conformance(records_path, spec, estimate_cost(spec), band=cost_band)
-    manifest["cost_conformance"] = conformance.to_dict()
     _write_manifest(manifest_path, manifest)
 
     (resolved_out / "report.txt").write_text(render_report(rmap, manifest))
     from .plots import write_key_figure
 
     write_key_figure(rmap, resolved_out, readout=spec.key_readout)
+
+    # M-Harden.1 (H6) — the estimate the run planned against, checked
+    # against what the store on disk actually spent (a resume's reused lines
+    # included) — the same estimate the manifest pinned at the start. After
+    # the finished manifest and the report are on disk, so a failure here
+    # never costs them; the verdict is then stamped on the manifest.
+    conformance = store_conformance(records_path, spec, estimate_cost(spec), band=cost_band)
+    manifest["cost_conformance"] = conformance.to_dict()
+    _write_manifest(manifest_path, manifest)
 
     if conformance.verdict == "fail":
         # The CLI's stop line prints only after a return, so the stop rides here.

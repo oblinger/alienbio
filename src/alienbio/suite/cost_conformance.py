@@ -13,8 +13,14 @@ when they differ by more than the operator's ``--cost-band``.
 ``estimate.usd / estimate.llm_trials``; the actual side is the priced
 provider usage of every ``records.jsonl`` line whose ``agent`` is ``llm``
 and which is not an error record, divided by how many there are. Per trial,
-not per run, so a grid the cost ceiling stopped early, or a run continued by
-resume, compares like with like. Error lines are left out because a failed
+not per run, and the estimate side is weighted to the cells that landed:
+it is scaled by the mean per-trial estimate of the measured lines' own cells
+over the mean of the planned llm cells' (each cell priced by
+``estimate_cost`` with every axis pinned to that cell's level). A full grid
+scales by exactly 1; a grid the cost ceiling stopped early, or a run
+interrupted and continued by resume, whose landed cells cost differently
+from the planned mix (a ``model`` or ``memory`` axis) compares like with
+like. Error lines are left out because a failed
 provider call's spend is truncated (a 401 spends $0) and would read the model
 low; a trial that ABORTED (token ceiling, parse exhaustion) is a real trial
 and counts. ``ratio`` is ``actual / estimate``; the band is symmetric, so a
@@ -32,13 +38,16 @@ ratio, never a warning or a failure.
 
 from __future__ import annotations
 
+import copy
+import itertools
 import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from .spec import CostEstimate, ExperimentSpec
+from .spec import CostEstimate, ExperimentSpec, estimate_cost
 from .store import _usage_usd, read_records
+from .trial import hashable_condition_key
 
 
 __all__ = [
@@ -120,10 +129,13 @@ def compare_cost(
     actual_usd: float,
     llm_trials_measured: int,
     band: Optional[float] = None,
+    landed_mix: float = 1.0,
 ) -> CostConformance:
     """Compare ``estimate`` with ``actual_usd`` spent over
     ``llm_trials_measured`` clean llm trials (see the module docstring for
     what each side counts; :func:`measure_actual` reads both off a store).
+    ``landed_mix`` scales the estimate per trial to the cells that landed
+    (``1.0`` for the planned mix).
 
     On a $0 estimate ``actual_usd`` is the whole store's spend and
     ``llm_trials_measured`` is ignored."""
@@ -146,7 +158,14 @@ def compare_cost(
                 "an agent the estimate does not price reported provider usage"
             ),
         )
-    per_trial_estimate = estimate.usd / estimate.llm_trials
+    per_trial_estimate = estimate.usd / estimate.llm_trials * landed_mix
+    if llm_trials_measured > 0 and per_trial_estimate == 0:
+        return CostConformance(
+            verdict="unmeasured", estimate_usd_per_trial=0.0, actual_usd_per_trial=actual_usd / llm_trials_measured,
+            llm_trials_measured=llm_trials_measured, actual_usd=actual_usd, ratio=None, warn_ratio=WARN_RATIO,
+            band=band,
+            message="cost: the llm cells that landed are estimated at $0/trial, so there is no ratio to compare",
+        )
     if llm_trials_measured == 0:
         return CostConformance(
             verdict="unmeasured", estimate_usd_per_trial=per_trial_estimate, actual_usd_per_trial=None,
@@ -170,8 +189,9 @@ def compare_cost(
         "warn": f"outside {limit}",
         "fail": f"outside the cost {limit}",
     }[verdict]
+    weighted = "" if math.isclose(landed_mix, 1.0) else " (weighted to the landed cells)"
     message = (
-        f"cost: estimated ${per_trial_estimate:.4f}/llm trial, spent ${per_trial_actual:.4f}/llm trial "
+        f"cost: estimated ${per_trial_estimate:.4f}/llm trial{weighted}, spent ${per_trial_actual:.4f}/llm trial "
         f"over {llm_trials_measured} trial(s) — actual/estimate = {ratio:.2f}, {where}"
     )
     return CostConformance(
@@ -181,17 +201,54 @@ def compare_cost(
     )
 
 
-def measure_actual(records_path: Path, spec: ExperimentSpec, estimate: CostEstimate) -> tuple[float, int]:
-    """``(actual_usd, llm_trials_measured)`` off a record store, priced as
-    the run prices them (each line under its own model).
+def _cell_usd_per_trial(spec: ExperimentSpec, cell: dict[str, Any], cache: dict[Any, float]) -> float:
+    """The estimate per llm trial of one grid cell: ``estimate_cost`` with
+    every axis pinned to the cell's level. The pinned copy skips the spec's
+    validation: ``spec`` already passed it, and a rule over the whole grid
+    (a design's contrast levels, its trials per condition) does not hold
+    for one cell."""
+    key = hashable_condition_key(tuple(sorted(cell.items())))
+    if key not in cache:
+        pinned = copy.copy(spec)
+        object.__setattr__(pinned, "axes", tuple((name, (cell[name],)) for name, _ in spec.axes))
+        e = estimate_cost(pinned)
+        cache[key] = e.usd / e.llm_trials
+    return cache[key]
+
+
+def _landed_mix(spec: ExperimentSpec, landed: list[dict[str, Any]]) -> float:
+    """The landed cells' mean per-trial estimate over the planned llm
+    cells' (``landed`` holds one cell per measured line)."""
+    if not spec.axes or not landed:
+        return 1.0
+    cache: dict[Any, float] = {}
+    names = [name for name, _ in spec.axes]
+    planned = [
+        cell for cell in (dict(zip(names, levels)) for levels in itertools.product(*(lv for _, lv in spec.axes)))
+        if str(cell.get("agent", spec.agent)) == "llm"
+    ]
+    planned_mean = sum(_cell_usd_per_trial(spec, c, cache) for c in planned) / len(planned)
+    landed_mean = sum(_cell_usd_per_trial(spec, c, cache) for c in landed) / len(landed)
+    return landed_mean / planned_mean
+
+
+def measure_actual(records_path: Path, spec: ExperimentSpec, estimate: CostEstimate) -> tuple[float, int, float]:
+    """``(actual_usd, llm_trials_measured, landed_mix)`` off a record store,
+    priced as the run prices them (each line under its own model).
 
     For a positive estimate: the clean llm lines (``agent == "llm"``, not
-    :attr:`~alienbio.suite.trial.TrialRecord.is_error`) and their spend. For
-    a $0 estimate: every line's spend, and ``0`` trials."""
+    :attr:`~alienbio.suite.trial.TrialRecord.is_error`), their spend, and
+    the estimate weight of their cells (see the module docstring). For a $0
+    estimate: every line's spend, ``0`` trials and a weight of ``1.0``.
+
+    Raises:
+        ValueError: a measured line's condition lacks one of the spec's axes.
+    """
     usd = 0.0
     measured = 0
+    landed: list[dict[str, Any]] = []
     if not records_path.exists():
-        return 0.0, 0
+        return 0.0, 0, 1.0
     for _line, d, record in read_records(records_path):
         if estimate.llm_trials == 0:
             if record.usage:
@@ -202,12 +259,17 @@ def measure_actual(records_path: Path, spec: ExperimentSpec, estimate: CostEstim
         measured += 1
         if record.usage:
             usd += _usage_usd(record.usage, d.get("model"), spec)
-    return usd, measured
+        condition = dict(record.condition_key)
+        missing = [name for name, _ in spec.axes if name not in condition]
+        if missing:
+            raise ValueError(f"cost conformance: a record in {records_path} has no level for axis(es) {missing}")
+        landed.append({name: condition[name] for name, _ in spec.axes})
+    return usd, measured, _landed_mix(spec, landed)
 
 
 def store_conformance(
     records_path: Path, spec: ExperimentSpec, estimate: CostEstimate, *, band: Optional[float] = None
 ) -> CostConformance:
     """:func:`compare_cost` over what ``records_path`` holds."""
-    actual_usd, measured = measure_actual(records_path, spec, estimate)
-    return compare_cost(estimate, actual_usd=actual_usd, llm_trials_measured=measured, band=band)
+    actual_usd, measured, landed_mix = measure_actual(records_path, spec, estimate)
+    return compare_cost(estimate, actual_usd=actual_usd, llm_trials_measured=measured, band=band, landed_mix=landed_mix)

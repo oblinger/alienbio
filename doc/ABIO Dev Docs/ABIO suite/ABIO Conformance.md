@@ -76,7 +76,7 @@ Run only on Dan's word, each time (row 1060 Q1 = B). `--live` prints the dry-run
     `PlannedArm(arm, estimate_usd, refused_by, why)`; no model call. ^plan
 
 **run_conformance**`(arms, *, out_dir, live=False, trials=3, model, max_turns=6, token_ceiling=60000, budget_usd=None, registration=None, inject=None, planned=None, progress=None, sdk=None) -> ConformanceReport`
-    `budget_usd` is required live; a fake pass defaults to `FAKE_BUDGET_USD`. `report.ok`, `.violations`, `.failed_checks`, `.lines()`. ^run
+    `budget_usd` is required live; a fake pass defaults to `FAKE_BUDGET_USD`. Each arm runs in `out_dir / arm_name(arm)`; an arm directory already holding `records.jsonl` refuses the pass before any arm runs. `report.ok`, `.violations`, `.failed_checks`, `.lines()`. ^run
 
 **check_records**`(arm, [(index, TrialRecord)], *, token_ceiling, illegal_limit=10) -> list[Violation]` ^check-records
 

@@ -8,7 +8,9 @@ spec. Refused for any spec a cassette may not hold (row 1059 Q1 = A: only
 unguarded worlds — the catalog examples and the conflict-free family; never
 a registration, a guarded drafter or dial, a down-direction variant). PATH
 is never overwritten. The records land in --out DIR, else a temporary
-directory (they are inside the cassette either way).
+directory (they are inside the cassette either way). If the run fails or the
+write refuses after calls were captured, the calls are kept in a rescue file
+under the temporary directory, and the error names it.
 
     bio record --cassette tests/cassettes/agent-loop-live.json catalog/examples/agent_loop/live.yaml
 

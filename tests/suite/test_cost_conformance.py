@@ -338,6 +338,69 @@ def test_a_live_spec_s_estimate_is_never_below_its_recorded_actual(spec, actual_
     assert c.ratio is not None and c.ratio <= 1.0, c.message
 
 
+def test_a_partly_landed_grid_is_compared_against_its_landed_cells(tmp_path, monkeypatch):
+    """A ``model`` axis: each trial spends exactly its own cell's estimate.
+    The full grid reads 1.0, and so must a store holding only the cheap
+    cell's lines (a cost-ceiling stop, an interrupted run) — the estimate
+    side is weighted to the cells that landed, not the planned mix."""
+    import dataclasses
+
+    models = ["claude-haiku-4-5-20251001", "claude-opus-5"]
+    spec = _llm_spec(axes=(("model", tuple(models)),))
+
+    def cell_per_trial(model):
+        e = estimate_cost(dataclasses.replace(spec, axes=(("model", (model,)),), trials_per_condition=1))
+        return e.usd / e.llm_trials
+
+    class _Spender:
+        def __init__(self, model):
+            tokens = round(cell_per_trial(model) / MODEL_PRICES_USD_PER_MTOK[model][0] * 1_000_000)
+            self.usage = {"calls": 1, "input_tokens": tokens, "output_tokens": 0,
+                          "cache_read_tokens": 0, "cache_write_tokens": 0}
+
+        def act(self, observation):
+            del observation
+            return Commit(answer=Answer(value=[], kind="ordered_path")), ()
+
+    monkeypatch.setitem(AGENTS, "llm", lambda spec: (lambda seed, dials: _Spender(dials["model"])))
+    out = tmp_path / "run"
+    run_experiment(spec, out_dir=str(out))
+    records = out / "records.jsonl"
+    full = store_conformance(records, spec, estimate_cost(spec))
+    assert full.ratio == pytest.approx(1.0, rel=1e-3) and full.llm_trials_measured == 6
+    cheap = tmp_path / "cheap.jsonl"
+    cheap.write_text("".join(line + "\n" for line in records.read_text().splitlines() if models[0] in line))
+    landed = store_conformance(cheap, spec, estimate_cost(spec), band=1.01)
+    assert landed.llm_trials_measured == 3
+    assert landed.ratio == pytest.approx(1.0, rel=1e-3) and landed.verdict == "ok", landed.message
+
+
+@pytest.mark.parametrize("contrast", [False, True])
+def test_a_spec_with_a_design_block_and_an_axis_finishes_its_manifest(tmp_path, monkeypatch, contrast):
+    """Pricing one cell must not re-validate the spec: a design's contrast
+    names two levels and its power needs trials a pinned cell lacks."""
+    design = {"target_effect_d": 3.0}
+    if contrast:
+        design["primary_contrast"] = {"axis": "pathway_length", "low": 3, "high": 4}
+    spec = spec_from_dict({
+        "name": "design-band", "drafter": "identify_pathway", "agent": "llm", "temperature": "provider-fixed",
+        "axes": {"pathway_length": [3, 4]}, "trials_per_condition": 8, "base_seed": 1,
+        "fixed_dials": {"max_turns": 4}, "design": design,
+    })
+    _fake_llm_at(monkeypatch, spec, 1.0)
+    out = tmp_path / "run"
+    run_experiment(spec, out_dir=str(out))
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["finished_at"] and manifest["cost_usd_spent"] > 0
+    assert manifest["cost_conformance"]["verdict"] == "ok"
+    assert (out / "report.txt").exists()
+
+
+def test_a_landed_mix_of_zero_is_unmeasured_not_a_crash():
+    c = compare_cost(_estimate(0.4, 4), actual_usd=0.0, llm_trials_measured=2, landed_mix=0.0)
+    assert c.verdict == "unmeasured" and c.ratio is None
+
+
 def test_store_conformance_reads_a_store_on_disk(tmp_path, monkeypatch):
     spec = _llm_spec()
     _fake_llm_at(monkeypatch, spec, 1.0)

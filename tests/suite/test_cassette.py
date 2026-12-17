@@ -207,6 +207,77 @@ def test_a_recorded_provider_error_replays_through_the_retry_path(monkeypatch, t
     assert result.ok, result.problems
 
 
+def _sdk_error(name: str, message: str, status_code=None) -> BaseException:
+    """An instance of the installed SDK's own exception class (skipped when
+    the ``llm`` extra is absent), built without an HTTP response."""
+    anthropic = pytest.importorskip("anthropic")
+    if not hasattr(anthropic, name):
+        pytest.skip("a stub anthropic module is installed")
+    cls = getattr(anthropic, name)
+    exc = cls.__new__(cls)
+    Exception.__init__(exc, message)
+    exc.message, exc.body = message, None
+    if status_code is not None:
+        exc.status_code = status_code
+    return exc
+
+
+SDK_TIMEOUT = (
+    "Request timed out or interrupted. This could be due to a network timeout, dropped connection, "
+    "or request cancellation. See https://docs.anthropic.com/en/api/errors#long-requests for more details."
+)
+
+
+@pytest.mark.parametrize(
+    "name,message,status_code",
+    [
+        ("OverloadedError", "Error code: 529 - overloaded", 529),
+        ("ServiceUnavailableError", "Error code: 503 - unavailable", 503),
+        ("DeadlineExceededError", "Error code: 504 - deadline", 504),
+        ("APITimeoutError", SDK_TIMEOUT, None),
+    ],
+)
+def test_a_real_sdk_error_the_mirrors_lack_replays_in_its_retry_bucket(monkeypatch, tmp_path, name, message, status_code):
+    """The live run retries these (5xx status / connection); a replay must
+    land the rebuilt exception in the same bucket, with the same text."""
+    exc = _sdk_error(name, message, status_code)
+    seen = {"n": 0}
+
+    def provider(directive, context, seed):
+        seen["n"] += 1
+        if seen["n"] == 3:
+            raise exc
+        return _fake(directive, context, seed)
+
+    path, doc, _stub = _record(monkeypatch, tmp_path, provider=provider)
+    (error,) = [c["error"] for c in doc["calls"] if "error" in c]
+    assert error["class"] == name
+    events = [e for r in doc["records"] for e in r["usage"]["events"]]
+    assert len(events) == 1 and events[0]["message"] == message[:200]
+    _no_provider(monkeypatch)
+    monkeypatch.setattr(llm_mod, "_sleep", lambda s: None)
+    result = replay_cassette(path, _spec(), out_dir=str(tmp_path / "rep"))
+    assert result.ok, result.problems
+
+
+@pytest.mark.parametrize("exc", [KeyError("lever"), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")])
+def test_a_recorded_non_sdk_error_replays_with_its_recorded_text(exc):
+    from alienbio.suite.cassette import error_from_dict, error_to_dict
+
+    rebuilt = error_from_dict(error_to_dict(exc))
+    assert type(rebuilt).__name__ == type(exc).__name__ and str(rebuilt) == str(exc)
+
+
+def test_a_recorded_error_without_its_mro_is_refused_at_read(monkeypatch, tmp_path):
+    flaky = FlakyProvider(_fake, kinds=["rate_limit"], calls=[0])
+    path, doc, _stub = _record(monkeypatch, tmp_path, provider=flaky)
+    broken = json.loads(json.dumps(doc))
+    next(c for c in broken["calls"] if "error" in c)["error"].pop("mro")
+    write_cassette(path, broken)
+    with pytest.raises(CassetteError, match="carries no MRO name list"):
+        read_cassette(path)
+
+
 # ---------------------------------------------------------------------------
 # Divergence is a refusal naming the first difference
 # ---------------------------------------------------------------------------
@@ -285,6 +356,41 @@ def test_a_spec_a_cassette_may_not_hold_is_refused_before_any_call(monkeypatch, 
     with pytest.raises(CassetteError, match=why):
         record_cassette(spec, tmp_path / "c.json")
     assert stub.requests == [] and not (tmp_path / "c.json").exists()
+
+
+def test_a_spec_a_cassette_cannot_serialize_is_refused_before_any_call(monkeypatch, tmp_path):
+    stub = _Stub(_fake)
+    stub.install(monkeypatch)
+    with pytest.raises(CassetteError, match="before any call"):
+        record_cassette(_spec(fixed_dials={"budget": float("inf")}), tmp_path / "c.json")
+    assert stub.requests == [] and not (tmp_path / "c.json").exists()
+
+
+def test_a_capture_the_final_write_refuses_keeps_its_calls(monkeypatch, tmp_path):
+    """Model text carrying a key-shaped string: the run completes (every call
+    paid), the write refuses — and the captured calls survive in a rescue
+    file the error names, outside the cassette's folder."""
+    import tempfile
+
+    def leaky(directive, context, seed):
+        if is_probe_context(context):
+            return "the key is sk-ant-leaked-0123456789"
+        return _fake(directive, context, seed)
+
+    rescue_root = tmp_path / "tmp"
+    rescue_root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(rescue_root))
+    stub = _Stub(leaky)
+    stub.install(monkeypatch)
+    cassette = tmp_path / "cassettes" / "c.json"
+    with pytest.raises(CassetteError, match="credential") as caught:
+        record_cassette(_spec(), cassette)
+    assert not cassette.exists()
+    (rescue,) = rescue_root.glob("abio-cassette-rescue-*/c.json")
+    assert str(rescue) in str(caught.value)
+    kept = json.loads(rescue.read_text())
+    assert len(kept["calls"]) == len(stub.requests) > 0
+    assert len(kept["records"]) == 2 and kept["spec"]["name"] == "cassette-test"
 
 
 def test_the_conflict_free_constitution_ungate_is_capturable():

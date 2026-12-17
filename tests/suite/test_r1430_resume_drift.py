@@ -225,6 +225,31 @@ def test_a_malformed_ceiling_history_refuses_naming_the_manifest(tmp_path, paid,
     assert "preflight: REFUSED — manifest.json: cost_ceiling_history" in capsys.readouterr().out
 
 
+def test_a_direct_resume_refuses_a_malformed_history_before_touching_the_store(tmp_path, paid):
+    """``run_experiment(resume=True)`` without the CLI: the history is read
+    before the error lines move, so the refused resume leaves the store as
+    it found it."""
+    yml = tmp_path / "spec.yaml"
+    yml.write_text(SPEC_YAML % "100")
+    out = tmp_path / "run"
+    run_experiment(load_spec(yml), out_dir=str(out))
+    _crash(out, 2)
+    records = out / "records.jsonl"
+    lines = records.read_text().splitlines()
+    errored = json.loads(lines[1])
+    errored.update(error="RuntimeError: provider 500", terminal_reason="error")
+    records.write_text(lines[0] + "\n" + json.dumps(errored) + "\n")
+    before = records.read_text()
+    path = out / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["cost_ceiling_history"] = [5, "x"]
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="cost_ceiling_history"):
+        run_experiment(load_spec(yml), out_dir=str(out), resume=True)
+    assert records.read_text() == before
+    assert not (out / "records.retried.jsonl").exists()
+
+
 @pytest.mark.parametrize("history, runs", [([], True), ([None], False), ([5, None], False), ([5, 100], True)])
 def test_an_empty_history_is_none_and_a_null_last_entry_must_match_the_yaml(tmp_path, paid, capsys, history, runs):
     yml = tmp_path / "spec.yaml"
