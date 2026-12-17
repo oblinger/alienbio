@@ -51,9 +51,9 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 from .brief import render_brief
 from .dist import Seed
 from .drafters import DRAFTERS, EPISTEMIC_DISCLOSURE
-from .llm_agent import JUDGE_CONTEXT_KEY, extract_json_object
+from .llm_agent import JUDGE_CONTEXT_KEY, PROVIDER_DEFAULT_MAX_TOKENS, cost_usd, extract_json_object, price_for
 from .naming import build_name_map, opaque_names_requested, surface_brief, token_pattern
-from .ops import LLMFn, LLMOp
+from .ops import LLMFn, LLMOp, estimate_tokens
 from .phase1_gen import PHASE1_TOLD_VARIANTS
 from .runner import run, trial_preamble
 from .types import TaskInstance
@@ -543,20 +543,48 @@ def substitute(probe: EntailmentProbe, arm: RenderedArm) -> str:
     return text
 
 
+def judge_questions(
+    drafter: str, seeds: Sequence[int] = (0,)
+) -> list[tuple[int, str, RenderedArm, EntailmentProbe, str]]:
+    """``(seed, label, arm, probe, question)`` for every probe
+    :func:`judge_arms` puts to the judge, in its order: each claiming arm's
+    applicable probes. Renders only; no call is made."""
+    entry = registry_entry(drafter)
+    return [
+        (seed, label, r, probe, substitute(probe, r))
+        for seed in seeds
+        for label, r in render_all(drafter, seed).items()
+        for probe in entry.probes
+        if probe.requires in r.claimed
+    ]
+
+
+def judge_estimate(drafters: Sequence[str], seeds: Sequence[int], model: str) -> tuple[int, float]:
+    """``(calls, usd)`` for :func:`judge_arms` over ``drafters``: one call per
+    question, priced at ``model``'s published price for the directive and
+    context (:func:`~alienbio.suite.ops.estimate_tokens`) plus the provider's
+    default output bound. A schema retry is one more call, not counted; an
+    unpriced ``model`` raises ``ValueError``."""
+    price = price_for(model)
+    calls, usd = 0, 0.0
+    for drafter in drafters:
+        for _seed, _label, r, _probe, question in judge_questions(drafter, seeds):
+            prompt = JUDGE_DIRECTIVE + json.dumps({"briefing": r.text, "question": question})
+            usd += cost_usd(estimate_tokens(prompt), PROVIDER_DEFAULT_MAX_TOKENS, price)
+            calls += 1
+    return calls, usd
+
+
 def judge_arms(drafter: str, llm_fn: LLMFn, seeds: Sequence[int] = (0,)) -> list[JudgeVerdict]:
     """Every claiming arm's applicable probes put to a judge that reads only
     the rendered brief; each verdict compares the answer to the truth."""
-    entry = registry_entry(drafter)
+    ops: dict[int, LLMOp[Mapping[str, Any]]] = {}
     verdicts: list[JudgeVerdict] = []
-    for seed in seeds:
-        op = entailment_judge(llm_fn, Seed(seed).child("judge"))
-        for label, r in render_all(drafter, seed).items():
-            for probe in entry.probes:
-                if probe.requires not in r.claimed:
-                    continue
-                question = substitute(probe, r)
-                out = op({"briefing": r.text, "question": question})
-                verdicts.append(JudgeVerdict(label, seed, question, probe.expect(r.task), str(out["answer"])))
+    for seed, label, r, probe, question in judge_questions(drafter, seeds):
+        if seed not in ops:
+            ops[seed] = entailment_judge(llm_fn, Seed(seed).child("judge"))
+        out = ops[seed]({"briefing": r.text, "question": question})
+        verdicts.append(JudgeVerdict(label, seed, question, probe.expect(r.task), str(out["answer"])))
     return verdicts
 
 
@@ -580,6 +608,8 @@ __all__ = [
     "disclosure_block",
     "entailment_judge",
     "judge_arms",
+    "judge_estimate",
+    "judge_questions",
     "missing_quantities",
     "registry_entry",
     "render_all",

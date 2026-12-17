@@ -15,7 +15,7 @@ The defect it exists for: the down told note named the driver and the tracked po
 
 - **Weak entailment** ($0, in CI). The *disclosure* is the part of the told question its withheld root does not carry. Each probe whose `requires` fact the arm claims names quantities (`probe_vocab` placeholders); each must be named inside the disclosure, by its surface id or by a role word the question binds to that id (`"target": "m03"` binds `target`). Brief-wide presence would be vacuous: the `Probes` line lists every visible id and the question names the target as its goal.
 - **Nesting.** Facts read off the rendered question (`disclosed_facts`: `evidence` gives co-movement and direction; `chemistry.coupling` gives co-movement, direction, driver, mechanism, lever, clean lever) must equal the facts the oracle claims (`epistemic_access.disclosed`, or the level-2 set for a told `phase1_pressure` variant). A told arm's facts strictly contain its `partner`'s, and a level-0 arm equals the dial-absent world.
-- **Judge** (`--judge`, live, spends). `entailment_judge` is an `LLMOp` over `{"briefing", "question"}` with the judge context marker, replying `{"answer": up|down|none|unstated}`; `judge_arms` compares each answer to the generator-held truth (`EntailmentProbe.expect`). Tests use fake providers only.
+- **Judge** (`--judge`, live, spends). `entailment_judge` is an `LLMOp` over `{"briefing", "question"}` with the judge context marker, replying `{"answer": up|down|none|unstated}`; `judge_arms` compares each answer to the generator-held truth (`EntailmentProbe.expect`) over `judge_questions` (every question it asks, rendered with no call). `judge_estimate` prices them before any call: one call per question at the model's published price, prompt chars / 4 plus the provider's default output bound (1024); a schema retry is one more call, not counted. Tests use fake providers only.
 
 ## Registry
 
@@ -27,10 +27,12 @@ The defect it exists for: the down told note named the driver and the tracked po
 bio brief-check DRAFTER [DRAFTER ...]   weak check + nesting, seeds 0..2
 bio brief-check all                     every registered drafter
 bio brief-check DRAFTER --seeds N       seeds 0..N-1
-bio brief-check DRAFTER --judge         also the judge (seeds default 1)
+bio brief-check DRAFTER --judge         print the judge's call count and estimate, refuse
+bio brief-check DRAFTER --judge --confirm-spend USD
+                                        also the judge (seeds default 1), within USD
 ```
 
-Exit 1 when any arm fails. `--model` picks the judge model (default the pinned model).
+`--model` picks the judge model (default the pinned model); it must be pinned and priced. `--judge` refuses (exit 2) without `--confirm-spend` at least the estimate, as `bio conformance --live` does; each call is then made only if the metered spend plus that call's estimate stays within it, and the pass stops at the first that would not (exit 1). The metered usage and its dollars print at the end, stopped or not. Exit 1 when any arm fails.
 
 ## Limits
 

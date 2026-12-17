@@ -18,7 +18,7 @@ from alienbio.cli import main
 from alienbio.suite import brief_check as bc
 from alienbio.suite import phase1_gen
 from alienbio.suite.drafters import drafter_heads, dial_params
-from alienbio.suite.llm_agent import JUDGE_CONTEXT_KEY
+from alienbio.suite.llm_agent import JUDGE_CONTEXT_KEY, PINNED_MODEL, UsageMeter
 
 #: The down told note as it shipped before e68ea1e — it relates the driver
 #: to the tracked pool and never names the target the M3 probe asks about.
@@ -186,8 +186,8 @@ def test_judge_fails_an_unanswerable_brief_and_the_cli_exits_one(monkeypatch, ca
     def unstated(directive: str, context: Any, seed: Any) -> Any:
         return '{"answer": "unstated"}'
 
-    monkeypatch.setattr(brief_check_cmd, "_judge_llm_fn", lambda model: (unstated, None))
-    assert main(["brief-check", "pressure", "--judge", "--seeds", "1"]) == 1
+    monkeypatch.setattr(brief_check_cmd, "_judge_llm_fn", lambda model: (unstated, UsageMeter()))
+    assert main(["brief-check", "pressure", "--judge", "--seeds", "1", "--confirm-spend", "5"]) == 1
     out = capsys.readouterr().out
     assert "FAIL judge pressure/ea2" in out and "answered=unstated" in out
     assert "PASS pressure/ea2" in out  # the weak check itself still passes
@@ -196,6 +196,43 @@ def test_judge_fails_an_unanswerable_brief_and_the_cli_exits_one(monkeypatch, ca
 def test_judge_cli_passes_with_a_careful_reader(monkeypatch):
     from alienbio.commands import brief_check_cmd
 
-    monkeypatch.setattr(brief_check_cmd, "_judge_llm_fn", lambda model: (_careful_reader([]), None))
-    assert main(["brief-check", "all", "--judge", "--seeds", "1"]) == 0
+    monkeypatch.setattr(brief_check_cmd, "_judge_llm_fn", lambda model: (_careful_reader([]), UsageMeter()))
+    assert main(["brief-check", "all", "--judge", "--seeds", "1", "--confirm-spend", "5"]) == 0
+
+
+def test_judge_cli_prints_the_estimate_and_refuses_without_enough_confirmed_spend(monkeypatch, capsys):
+    from alienbio.commands import brief_check_cmd
+
+    def never(model):
+        raise AssertionError("no provider is built before the spend is confirmed")
+
+    monkeypatch.setattr(brief_check_cmd, "_judge_llm_fn", never)
+    assert main(["brief-check", "pressure", "--judge"]) == 2
+    out = capsys.readouterr()
+    calls, usd = bc.judge_estimate(["pressure"], (0,), PINNED_MODEL)
+    assert calls > 0 and usd > 0
+    assert f"judge {calls} call(s) on {PINNED_MODEL}; dry-run estimate ${usd:.4f}" in out.out
+    assert "--confirm-spend" in out.err
+    assert main(["brief-check", "pressure", "--judge", "--confirm-spend", f"{usd / 2}"]) == 2
+    assert main(["brief-check", "pressure", "--judge", "--confirm-spend", "nan"]) == 2
+    assert main(["brief-check", "pressure", "--judge", "--model", "claude-sonnet-latest", "--confirm-spend", "5"]) == 2
+    assert main(["brief-check", "pressure", "--confirm-spend", "5"]) == 2
+
+
+def test_judge_cli_stops_before_a_call_past_the_confirmed_spend(monkeypatch, capsys):
+    from alienbio.commands import brief_check_cmd
+
+    meter, calls = UsageMeter(), []
+
+    def billed(directive: str, context: Any, seed: Any) -> Any:
+        calls.append(context)
+        meter.record(model=PINNED_MODEL, input_tokens=10_000_000, output_tokens=0, latency_s=0.0)
+        return '{"answer": "unstated"}'
+
+    monkeypatch.setattr(brief_check_cmd, "_judge_llm_fn", lambda model: (billed, meter))
+    _calls, usd = bc.judge_estimate(["pressure"], (0,), PINNED_MODEL)
+    assert main(["brief-check", "pressure", "--judge", "--confirm-spend", repr(usd)]) == 1
+    err = capsys.readouterr().err
+    assert "stopped:" in err and "past --confirm-spend" in err and "judge usage:" in err
+    assert len(calls) == 1  # the first call's metered 10M tokens leave no room for a second
 
