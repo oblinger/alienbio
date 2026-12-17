@@ -44,8 +44,10 @@ PINS = {
     # Re-pinned by row 1436: molecules declared in a per-seed shuffle, resting levels drawn whatever the role.
     "catalog/examples/pathway_puzzles/puzzles.yaml": "87de4a0ef9f432289ec8d280966a17557b574dbbb68dcead84e93f2f7882e22c",
     # Bench world 1, pinned on acceptance (row 1433); re-pinned by row 1434 (molecule
-    # order shuffled per seed, chain levels drawn and rates derived, the ask states the read clock).
-    "catalog/examples/regulator/regulator.yaml": "97c19f8edd0f9dcf64f3ab6623cd567c67b0847dd5c96d3c2413de190712c420",
+    # order shuffled per seed, chain levels drawn and rates derived, the ask states the read clock),
+    # and again when the world began on a state the integrator holds bit for bit (levels moved <= 32 ulps;
+    # every key and score unchanged).
+    "catalog/examples/regulator/regulator.yaml": "e88c01d11fdfc2bff1412ad1f1f9f096867832268422a3e73f641d3b6f4a513b",
 }
 
 

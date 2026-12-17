@@ -36,7 +36,7 @@ Built as [catalog/examples/regulator](../../catalog/examples/regulator) (spec, h
 
 **The route to the goal.** Pull one supply, read the chain one turn later, put the supply back. The regulator is the supply whose pull moves chain pools in BOTH directions. The substrate is the largest mover: it carries the whole change in flux, and everything downstream only shares it. The effect is the substrate's direction. The product is the largest mover on the other side. The question states the read clock (since row 1434): the world starts at rest, a change counts in the one turn after it is made, read against the levels just before it, and a world still moving from an earlier change blurs the read.
 
-**What a do-nothing agent reaches.** Nothing. The untouched world is flat, and identical to its null twin (the same world with the regulation deleted), so the passive record is the same whatever the key is. Idle never commits and scores 0. A blind guess over the stated answer space (any supplied pool, any ordered pair of distinct chain pools, either effect) is right 1 time in `candidates × chain_length × (chain_length − 1) × 2`: 1/72 at the smallest swept size, 1/672 at the largest. (This page said `candidates × (chain_length − 1) × 2` until row 1434; that counts only adjacent pairs taken in chain order, which the agent is not told.)
+**What a do-nothing agent reaches.** Nothing. The untouched world is flat bit for bit, and identical to its null twin (the same world with the regulation deleted), so the passive record is the same whatever the key is. The world starts on a state one integration step holds exactly, in the world and its twin: each pool's steady state moved at most 32 units in the last place (`helpers._settle`; none needed a redraw in 800 draws). At the analytic steady state itself the rounding flickers the last bit of the join and the substrate (31 % and 13 % of 60 seeds at 5 × 4), which a watcher reads. Idle never commits and scores 0. A blind guess over the stated answer space (any supplied pool, any ordered pair of distinct chain pools, either effect) is right 1 time in `candidates × chain_length × (chain_length − 1) × 2`: 1/72 at the smallest swept size, 1/672 at the largest. (This page said `candidates × (chain_length − 1) × 2` until row 1434; that counts only adjacent pairs taken in chain order, which the agent is not told.)
 
 **Why the causal structure is non-obvious.**
 
@@ -52,7 +52,7 @@ Both run inside the drafter, on the episode's own clock (`max_turns`, `sim_steps
 
 | Gate | Refuses |
 |---|---|
-| passive | `regulator_passive_gate`: a design whose untouched world, or its null twin, moves any pool by more than 1e-9 of its level over the episode |
+| passive | `regulator_passive_gate`: a design whose untouched world, or its null twin, moves any pool at all over the episode, its last bit included |
 | probe | `regulator_probe_gate`: a draw where one turn of a tripled supply breaks any row of the table above — the regulator's substrate and product each move at least 3 % the right way and are the largest movers on their sides, nothing upstream moves; the tributary raises a chain pool 3 % and lowers none; an inert pool moves the chain not at all |
 
 A draw the probe gate rejects is redrawn at a child seed (16 redraws, then a refusal). Measured over 360 drafts (60 seeds × six sizes from 3 × 3 to 16 × 12): **0 redraws, 0 refusals** (1 redraw before row 1434 drew levels instead of rates). The drawn ranges sit well inside the regime; the gate is an assertion more than a filter.

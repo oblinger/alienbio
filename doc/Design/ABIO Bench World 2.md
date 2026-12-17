@@ -36,7 +36,7 @@ It answers the first critique of [Bench World 1](ABIO%20Bench%20World%201.md) ("
 
 **The route to the goal.** Pull each supply alone and read the network (the survey). Then, for each pull that moved anything, run the controlled experiment: bring every pool that left rest back to rest by re-setting *its own* supply, nearest first, until only the pulled pool is off rest. The supplies that had to stay changed belong to the pulled pool's direct targets; a supply that had to go up marks a *lowers*. Scripted as `hold_commit`.
 
-**What doing nothing reaches.** Nothing: the resting levels are the same whatever the actions are (the null twin, every action deleted, rests at the same levels to 1e-9), so `idle` reads a world that carries no trace of its key and scores 0.
+**What doing nothing reaches.** Nothing: the resting levels are the same whatever the actions are (the null twin, every action deleted, rests at the same levels to 1e-9), the untouched world holds them bit for bit, and the pools are listed in a per-seed shuffled order, so `idle` reads a world that carries no trace of its key and scores 0. The world starts on a state one integration step holds exactly: each pool's drawn level and clearance rate moved at most 8 units in the last place (`helpers._settle`; none needed a redraw in 1000 draws). At the drawn rest itself the rounding flickers the last bit of 35 % of acted-on pools and 7.5 % of the rest (8 pools, 40 seeds), which a watcher reads. The twin is held to 1e-9, not exactly: no such state holds both on about one 12-pool draw in seven.
 
 ![The regime at seed 12, six pools: the hidden network, what single pulls show, and the controlled experiment on m2](ABIO%20Bench%20World%202%20regime.png)
 
@@ -83,7 +83,7 @@ The drafter refuses a draw (redraws at a child seed, 16 times, then refuses) on 
 
 | Gate | Refuses | Shown to bite by |
 |---|---|---|
-| `relay_passive_gate` | an untouched world, or its null twin, moving any pool by more than 1e-9 of its level over the episode | a hand-drifted design |
+| `relay_passive_gate` | an untouched world moving any pool at all over the episode, its last bit included, or its null twin moving one by more than 1e-9 of its level | a hand-drifted design; the drawn rest before `_settle` |
 | `relay_response_gate` | a break of the declared `WorldContract` (`relay_contract`): single-pull bands for every downstream pool, "none" for every other | a turn too short to settle |
 | `relay_hold_gate` | a pull-and-hold that leaves any non-target pool more than 0.5 % off rest | a turn too short to settle |
 | `relay_range_gate` | a range corner where the world does not rest where the mechanism says | a step five times coarser |
@@ -112,7 +112,7 @@ Four trials a cell is a smoke test: zero illegal actions, zero errors, the inten
 | Do nothing (`idle`) | 0.000 | the passive gate: rest carries no trace of the key |
 | A constant key | 0.000 | 58–60 distinct keys in 60 seeds |
 | A random signed graph | 0.000 | 64 sampled; the answer space is every signed acyclic graph on the pools |
-| Read the ids | nothing to read | per-seed permutation; the hidden order is not the id order |
+| Read the ids or their listing | nothing to read | per-seed permutations; the hidden order is neither the id order nor the order an observation lists pools in |
 | Set a pool directly | refused | only supplies are levers |
 | World 1's rule | 0.333 → 0.000 | `response_commit`: passed-on responses |
 | Transitive reduction | 0.617 → 0.117 | `reduce_commit`: direct actions with a second route |

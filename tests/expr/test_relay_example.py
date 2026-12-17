@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from alienbio.expr import Env
-from alienbio.suite.agent import Commit, Intervene, ScriptedAgent
+from alienbio.suite.agent import Commit, Intervene, ScriptedAgent, Wait
 from alienbio.suite.contracts import WORLD_CONTRACTS, check_contract, verify_draft
 from alienbio.suite.dist import Seed
 from alienbio.suite.experiment import DRAFTERS, load_spec, run_experiment
@@ -43,7 +43,7 @@ def rmap(spec, tmp_path_factory):
 @pytest.fixture(scope="module")
 def heads(spec):
     scope = Env.standard(seed=47, trusted=True).load(SPEC)
-    names = ("relay_design", "relay_oracle", "relay_passive_gate", "relay_response_gate", "relay_hold_gate", "relay_range_gate")
+    names = ("relay_design", "relay_settle", "relay_oracle", "relay_passive_gate", "relay_response_gate", "relay_hold_gate", "relay_range_gate")
     return {name: scope.head(name).fn for name in names}
 
 
@@ -110,37 +110,98 @@ def test_the_key_varies_with_the_seed_and_no_id_spells_the_order(spec):
     assert len(keys) == 12 and effects == {"raises", "lowers"} and in_id_order == 0
 
 
-def test_an_untouched_world_never_moves(spec):
-    """The passive gate's claim, re-measured on the drafted world over the
-    whole episode: a do-nothing agent sees every pool constant."""
-    world, _task = _draft(3)
-    states = simulate(world, EPISODE).states
-    first = full_observation(states[0])[0]
-    for state in states:
-        now = full_observation(state)[0]
-        assert all(abs(now[p] - first[p]) <= 1e-9 * first[p] for p in first)
+class _Watch:
+    """Records every observation it is shown; waits ``turns`` turns, then commits nothing."""
+
+    def __init__(self, turns: int) -> None:
+        self.turns = turns
+        self.seen: list[dict[str, float]] = []
+
+    def begin(self, brief) -> None:
+        del brief
+
+    def notice(self, outcome) -> None:
+        del outcome
+
+    def act(self, observation):
+        self.seen.append(dict(observation[0]))
+        if len(self.seen) < self.turns:
+            return Wait(duration=1.0), ()
+        return Commit(answer=Answer(value={}, kind="json")), ()
+
+
+@pytest.mark.parametrize("factors", SIZES)
+def test_an_untouched_world_never_moves(spec, factors):
+    """The passive gate's claim, re-measured through the runner: a
+    do-nothing agent sees every pool hold its turn-0 level bit for bit.
+    The drawn resting state flickered in its last bits on 35 % of acted-on
+    pools and 7.5 % of the rest (8 pools, 40 seeds), so watching alone
+    marked the targets; the world now starts on a state the integrator holds
+    exactly (``helpers._settle``)."""
+    for seed in range(8):
+        world, task = _draft(seed, factors=factors)
+        watch = _Watch(turns=20)
+        run(world, task, watch, {**DIALS, "factors": factors}, Seed(seed).child("run"))
+        assert len(watch.seen) == 20 and all(seen == watch.seen[0] for seen in watch.seen), seed
+
+
+def _auc(xs: list[float], ys: list[float]) -> float:
+    """How often a value from ``xs`` exceeds one from ``ys`` (0.5: no difference)."""
+    return sum((x > y) + 0.5 * (x == y) for x in xs for y in ys) / (len(xs) * len(ys))
 
 
 def test_the_resting_world_does_not_show_which_pools_are_acted_on(spec):
     """Supply over level is a pool's resting clearance, drawn from one range
-    whether or not anything acts on the pool — so the listed rates and the
-    resting levels together carry none of the key."""
-    for seed in range(8):
+    whether or not anything acts on the pool — so neither it, the listed
+    rate nor the resting level ranks the acted-on pools above the rest
+    (over 40 seeds, gates and redraws included)."""
+    readings: dict[str, tuple[list[float], list[float]]] = {"clearance": ([], []), "rate": ([], []), "level": ([], [])}
+    for seed in range(40):
         world, task = _draft(seed)
         targets = {k.split(">")[1] for k in task.objective.key.value}
         levels = world.compartments[0].concentrations
-        for supply in task.question.structured["supplies"].values():
-            assert 2.0 <= supply["rate"] / levels[supply["pool"]] <= 3.0
         assert targets and set(levels) - targets
+        for supply in task.question.structured["supplies"].values():
+            pool = supply["pool"]
+            assert 2.0 <= supply["rate"] / levels[pool] <= 3.0
+            side = 0 if pool in targets else 1
+            for name, value in (("clearance", supply["rate"] / levels[pool]), ("rate", supply["rate"]), ("level", levels[pool])):
+                readings[name][side].append(value)
+    for name, (acted_on, untouched) in readings.items():
+        assert abs(_auc(acted_on, untouched) - 0.5) <= 0.1, name
+
+
+def test_the_observation_order_says_no_role(spec):
+    """Row 1434's H1, on bench world 2: the pools were declared, and so
+    observed, in the hidden order, so the listing ran every source before
+    its targets (every key edge forward, 982 of 982 at 4 pools). The order
+    is a per-seed shuffle now: it is never the hidden order, and a key edge
+    runs forward in it about half the time."""
+    forward = edges = 0
+    for seed in range(40):
+        world, task = _draft(seed)
+        watch = _Watch(turns=1)
+        run(world, task, watch, dict(DIALS), Seed(seed).child("run"), max_turns=1)
+        listed, hidden = list(watch.seen[0]), task.setup["oracle"]["relay"]["order"]
+        assert sorted(listed) == sorted(hidden) and listed != hidden
+        for action in task.objective.key.value:
+            source, target = action.split(">")
+            forward += listed.index(source) < listed.index(target)
+            edges += 1
+    assert 0.35 <= forward / edges <= 0.65, (forward, edges)
 
 
 def test_the_passive_gate_refuses_a_world_that_drifts(heads):
-    design = heads["relay_design"](7, 6)
+    drawn = heads["relay_design"](7, 6)
+    # the drawn resting state itself: some pool's last bit flickers under the integrator
+    with pytest.raises(ValueError, match="untouched world .* must not move at all"):
+        heads["relay_passive_gate"](drawn, EPISODE)
+    design = heads["relay_settle"](drawn, EPISODE.dt)
     assert heads["relay_passive_gate"](design, EPISODE) <= 1e-9
     # one pool no longer starts where its supply and clearance balance
     pool = design["pools"][0]
     with pytest.raises(ValueError, match="passive gate"):
-        heads["relay_passive_gate"]({**design, "rest": {**design["rest"], pool: design["rest"][pool] * 1.2}}, EPISODE)
+        heads["relay_passive_gate"]({**design, "start": {**design["start"], pool: design["start"][pool] * 1.2}}, EPISODE)
 
 
 def test_the_response_and_hold_gates_refuse_a_turn_too_short_to_settle(heads):

@@ -8,6 +8,7 @@ calls."""
 from __future__ import annotations
 
 import inspect
+import math
 from collections.abc import Generator, Mapping
 from typing import Any, Optional
 
@@ -63,10 +64,15 @@ GATE_MARGIN = 3.0
 #: One turn is a settled reading: a turn after a supply is set, every pool is
 #: within this fraction of its resting level of where it will come to rest.
 SETTLE_TOL = 0.005
-#: The passive gate: over the whole episode an untouched world holds every
-#: pool within this fraction of its starting level, and so does the null twin
-#: (the same world with every action deleted).
+#: The passive gate: over the whole episode the null twin (the same world
+#: with every action deleted), started where the world starts, holds every
+#: pool within this fraction of that level (the world itself holds it bit
+#: for bit).
 FLAT_TOL = 1e-9
+#: How far, in units in the last place, :func:`_settle` may move a pool's
+#: starting level and its resting clearance rate off the drawn values to find
+#: a state the integrator leaves exactly where it is.
+SETTLE_ULPS = 8
 #: A supply may be set to at most this multiple of its baseline rate.
 LEVER_CAP_FACTOR = 10.0
 #: The range gate: with the supplies at a corner of their range, the world
@@ -91,7 +97,10 @@ def _draw(seed: Seed, n: int) -> dict[str, Any]:
     """One candidate design: every id, action and rate, as plain data.
 
     Ids are a seed-drawn permutation of ``m01`` … (pools) and ``x01`` …
-    (supplies), so no id carries a place in the hidden order. An action is a
+    (supplies), so no id carries a place in the hidden order, and the pools
+    are declared (and observed) in a per-seed shuffled order (``order``), so
+    no position does either. The world starts at ``start``: the drawn resting
+    levels until :func:`_settle` moves them onto the integrator. An action is a
     clearance ROUTE of the target that the source gates: a lowering source
     switches its route on as it rises, a raising source switches its route
     off. Each route runs at half its capacity when its source is at rest,
@@ -121,21 +130,27 @@ def _draw(seed: Seed, n: int) -> dict[str, Any]:
     clear = {p: float(v) for p, v in zip(pools, uniform_draw(rng, 2.0, 3.0, size=n))}
     rwidth = len(str(len(pairs)))
     routes = [f"y{i:0{rwidth}d}" for i in rng.permutation(len(pairs)) + 1]
+    # The order the pools are declared in, which is the order every
+    # observation lists them: a per-seed shuffle (declared in the hidden
+    # order, the listing ran every source before its targets).
+    order = [pools[i] for i in rng.permutation(n)]
+    rest = {p: feed[p] / clear[p] for p in pools}
     return {
-        "pools": pools,
+        "pools": pools, "order": order,
         "edges": {
             (pools[i], pools[j]): {"effect": e, "share": share[(i, j)], "route": routes[index]}
             for index, ((i, j), e) in enumerate(zip(pairs, effects))
         },
-        "feed": feed, "clear": clear, "rest": {p: feed[p] / clear[p] for p in pools},
+        "feed": feed, "clear": clear, "rest": rest, "start": dict(rest),
         "rxn_feed": dict(zip(pools, feeds)), "rxn_clear": {p: f"c{p[1:]}" for p in pools},
     }
 
 
 def _resting_levels(d: Mapping[str, Any]) -> dict[str, float]:
-    """The levels the world starts at: each pool's supply over its resting
-    clearance, where it stays for as long as nothing is pulled."""
-    return dict(d["rest"])
+    """The levels the world starts at, where it stays for as long as nothing
+    is pulled: each pool's supply over its resting clearance, moved by
+    :func:`_settle` onto a state the integrator leaves exactly where it is."""
+    return dict(d["start"])
 
 
 def _route(edge: Mapping[str, Any], ratio: float) -> float:
@@ -203,8 +218,8 @@ def _build(d: Mapping[str, Any], *, supply: Optional[Mapping[str, float]] = None
     multiple of their rate; ``regulated=False`` is the null twin — every pool
     cleared at its resting rate, nothing acting on anything."""
     supply = supply or {}
-    rest = _resting_levels(d)
-    mols = {p: mk.M(p) for p in d["pools"]}
+    rest = d["rest"]
+    mols = {p: mk.M(p) for p in d["order"]}
     reactions = []
     for p in d["pools"]:
         reactions.append(mk.R(d["rxn_feed"][p], {}, {mols[p]: 1.0}, rate=d["feed"][p] * supply.get(p, 1.0)))
@@ -219,12 +234,65 @@ def _build(d: Mapping[str, Any], *, supply: Optional[Mapping[str, float]] = None
             reactions.append(mk.R(e["route"], {mols[p]: 1.0}, {}, rate=2.0 * e["share"] * d["clear"][p], modifiers={mols[src]: gate}))
     chem = mk.C("host", list(mols.values()), reactions)
     assert isinstance(chem, ChemistryImpl)
-    return WorldImpl(chem, (Compartment("cell", None, "cell", 1.0, concentrations=rest),))
+    return WorldImpl(chem, (Compartment("cell", None, "cell", 1.0, concentrations=_resting_levels(d)),))
 
 
 def _levels(world: WorldImpl, sim: SimConfig) -> list[dict[str, float]]:
     """Every pool's level at each sample of an untouched integration."""
     return [dict(full_observation(state)[0]) for state in simulate(world, sim).states]
+
+
+def _nudges(x: float, ulps: int) -> list[float]:
+    """``x``, then the floats one, two … ``ulps`` units in the last place
+    above and below it, nearest first."""
+    out, up, down = [x], x, x
+    for _ in range(ulps):
+        up, down = math.nextafter(up, math.inf), math.nextafter(down, -math.inf)
+        out += [up, down]
+    return out
+
+
+@fn(summary="a design moved onto a resting state the integrator holds bit for bit at step `dt`; None if there is none near")
+def relay_settle(d: Mapping[str, Any], dt: float) -> Optional[dict[str, Any]]:
+    return _settle(d, dt)
+
+
+def _settle(d: Mapping[str, Any], dt: float) -> Optional[dict[str, Any]]:
+    """The design moved onto a state that one integration step of ``dt``
+    leaves exactly where it is — so an untouched world repeats its starting
+    levels bit for bit for ever.
+
+    The drawn resting level balances supply and clearance exactly; the
+    integrator's rounding does not, and leaves the last bits of an acted-on
+    pool flickering where an untouched one holds still. Pool by pool in the
+    hidden order (a pool's step reads only itself and the pools before it),
+    the starting level and the resting clearance rate are moved at most
+    :data:`SETTLE_ULPS` units in the last place, nearest first, until one
+    step returns the pool unchanged. ``None`` when some pool has no such
+    state that near. (Holding the null twin exactly too would leave about
+    one 12-pool draw in seven with no such state; it is held to
+    :data:`FLAT_TOL` by the passive gate instead.)"""
+    d = {**d, "clear": dict(d["clear"]), "start": dict(d["start"])}
+    one = SimConfig(dt=dt, steps=1, sample_every=1)
+    return d if all(_settle_pool(d, p, one) for p in d["pools"]) else None
+
+
+def _settle_pool(d: dict[str, Any], p: str, one: SimConfig) -> bool:
+    """Move ``p``'s resting clearance rate and starting level, in place,
+    onto values one step of ``one`` leaves ``p`` at."""
+    for clear in _nudges(d["clear"][p], SETTLE_ULPS):
+        d["clear"][p] = clear
+        chem = _build(d).chemistry
+        for level in _nudges(d["rest"][p], SETTLE_ULPS):
+            d["start"][p] = level
+            if _levels(_at(chem, d["start"]), one)[-1][p] == level:
+                return True
+    return False
+
+
+def _at(chem: ChemistryImpl, levels: Mapping[str, float]) -> WorldImpl:
+    """``chem`` in one compartment at ``levels``."""
+    return WorldImpl(chem, (Compartment("cell", None, "cell", 1.0, concentrations=dict(levels)),))
 
 
 # ---- the task -------------------------------------------------------------
@@ -327,10 +395,12 @@ WORLD_CONTRACTS["relay"] = ContractDecl(
 def relay_passive_gate(d: Mapping[str, Any], sim: SimConfig) -> float:
     """What a do-nothing agent reaches: nothing. Integrate the untouched
     world and its null twin over the episode ``sim`` (whose ``sample_every``
-    is one turn); refuse unless every pool stays within :data:`FLAT_TOL` of
-    its resting level in both — so the passive record is the same whatever
-    the key is, and carries none of it. Returns the largest relative drift
-    seen.
+    is one turn), both from the world's starting levels; refuse unless the
+    world holds every pool there bit for bit — so its passive record is its
+    turn-0 levels and carries none of the key, not even in its last bits (a
+    design that has not been through :func:`_settle` fails here) — and the
+    twin within :data:`FLAT_TOL`, so those levels are the same whatever the
+    key is. Returns the twin's largest relative drift.
 
     The integration is cut short only where that changes nothing: the step
     is a deterministic function of the state alone, so once a state repeats
@@ -339,7 +409,7 @@ def relay_passive_gate(d: Mapping[str, Any], sim: SimConfig) -> float:
     state it will ever visit, and one that does not is integrated in full."""
     rest = _resting_levels(d)
     first_turn = SimConfig(dt=sim.dt, steps=min(sim.sample_every, sim.steps), sample_every=1)
-    worst = 0.0
+    drift = []
     for world in (_build(d), _build(d, regulated=False)):
         samples, seen = _levels(world, first_turn), set()
         for index, sample in enumerate(samples):
@@ -350,14 +420,14 @@ def relay_passive_gate(d: Mapping[str, Any], sim: SimConfig) -> float:
             seen.add(state)
         else:
             samples = _levels(world, sim)
-        for sample in samples:
-            worst = max(worst, max(abs(sample[p] - rest[p]) / rest[p] for p in rest))
-    if worst > FLAT_TOL:
+        drift.append(max(abs(sample[p] - rest[p]) / rest[p] for sample in samples for p in rest))
+    if drift[0] > 0.0 or drift[1] > FLAT_TOL:
+        which, limit = ("world", "it must not move at all") if drift[0] > 0.0 else ("null twin", f"limit {FLAT_TOL:g}")
         raise ValueError(
-            f"relay passive gate: an untouched world drifts {worst:.3g} of a pool's level over "
-            f"{sim.steps * sim.dt:g} s (limit {FLAT_TOL:g}) — a do-nothing agent could read an action off it"
+            f"relay passive gate: the untouched {which} drifts {max(drift):.3g} of a pool's level over "
+            f"{sim.steps * sim.dt:g} s ({limit}) — a do-nothing agent could read an action off it"
         )
-    return worst
+    return drift[1]
 
 
 @fn(summary="why a design's single-pull responses are not the intended regime, or None")
@@ -446,11 +516,12 @@ def relay(
     on others (raising or lowering their level by slowing or speeding their
     clearance), with a whole-mechanism task: name every direct action.
 
-    The passive gate refuses a design whose untouched trajectory moves; the
-    response and hold gates reject a draw whose single pulls or controlled
-    experiments are not the intended ones, and the design is redrawn at
-    child seeds (:data:`MAX_REDRAWS`, then a refusal). Every gate reads the
-    episode's own clock."""
+    Each draw is first settled onto the integrator (:func:`_settle`); the
+    passive gate refuses a design whose untouched trajectory moves; a draw
+    with no settled state near its drawn one, or whose single pulls,
+    controlled experiments or lever range are not the intended ones, is
+    redrawn at child seeds (:data:`MAX_REDRAWS`, then a refusal). Every gate
+    reads the episode's own clock."""
     n = int(factors)
     if not MIN_FACTORS <= n <= MAX_FACTORS:
         raise ValueError(f"relay: factors must be in [{MIN_FACTORS}, {MAX_FACTORS}], got {n}")
@@ -465,7 +536,10 @@ def relay(
     seed: Seed = env.ctx.seed
     reasons = []
     for attempt in range(MAX_REDRAWS + 1):
-        design = _draw(seed.child(f"draw{attempt}"), n)
+        design = _settle(_draw(seed.child(f"draw{attempt}"), n), dt)
+        if design is None:
+            reasons.append(f"no state within {SETTLE_ULPS} ulps of rest that a {dt:g} s step holds bit for bit")
+            continue
         reason = relay_response_gate(design, turn) or relay_hold_gate(design, turn) or relay_range_gate(design, dt)
         if reason is None:
             drift = relay_passive_gate(design, episode)

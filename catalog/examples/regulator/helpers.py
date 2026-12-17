@@ -6,6 +6,7 @@ the drafter the experiment calls."""
 from __future__ import annotations
 
 import inspect
+import math
 from collections.abc import Mapping
 from typing import Any, Optional
 
@@ -40,10 +41,13 @@ PULL = 3.0
 #: times as much of the pools the answer rests on).
 DETECT = 0.01
 GATE_MARGIN = 3.0
-#: The passive gate: over the whole episode an untouched world holds every
-#: pool within this fraction of its starting level, and within it of the null
-#: twin (the same world with the regulation deleted).
+#: A pull that moves nothing moves no pool by more than this fraction of its
+#: level (the probe gate's inert and upstream reads, the contract's flat claim).
 FLAT_TOL = 1e-9
+#: How far, in units in the last place, :func:`_settle` may move a pool's
+#: starting level off its steady state to find a state the integrator leaves
+#: exactly where it is.
+SETTLE_ULPS = 32
 #: A chain pool's resting level is drawn from this range; its outgoing rate
 #: is derived from it (:func:`_draw`).
 LEVEL_LO, LEVEL_HI = 1.5, 5.0
@@ -71,7 +75,9 @@ def _draw(seed: Seed, n: int, k: int) -> dict[str, Any]:
     Each chain pool's resting level is drawn and its rate derived from it.
     The regulated conversion's base rate is its effective rate divided by
     the modulation factor at the regulator's resting level, so the resting
-    world is the null twin's."""
+    world is the null twin's. The world starts at the steady state, each
+    pool ``nudge`` units in the last place off it: none until
+    :func:`_settle` moves it onto the integrator."""
     rng = seed.rng()
     width = len(str(n + k))
     pools = [f"m{i:0{width}d}" for i in rng.permutation(n + k) + 1]
@@ -115,10 +121,27 @@ def _draw(seed: Seed, n: int, k: int) -> dict[str, Any]:
         "k_eff": k_eff, "k_out": k_out, "inflow": inflow, "feed": feed, "clear": clear,
         "rxn_inflow": next(ids), "rxn_out": next(ids), "rxn_steps": [next(ids) for _ in range(n - 1)],
         "rxn_feed": {c: next(ids) for c in candidates}, "rxn_clear": {c: next(ids) for c in candidates},
+        "nudge": dict.fromkeys(pools, 0),
     }
 
 
 def _resting_levels(d: Mapping[str, Any]) -> dict[str, float]:
+    """The levels the world starts at, where it stays for as long as nothing
+    is pulled: the steady state, each pool moved ``nudge`` units in the last
+    place (:func:`_settle`) onto a state the integrator leaves exactly where
+    it is."""
+    return {p: _ulps(level, d["nudge"][p]) for p, level in _steady_state(d).items()}
+
+
+def _ulps(x: float, k: int) -> float:
+    """The float ``k`` units in the last place above ``x`` (below for a negative ``k``)."""
+    toward = math.inf if k > 0 else -math.inf
+    for _ in range(abs(k)):
+        x = math.nextafter(x, toward)
+    return x
+
+
+def _steady_state(d: Mapping[str, Any]) -> dict[str, float]:
     """The analytic steady state: each chain pool holds flux / rate, the flux
     being the inflow plus the tributary's supply from its join on."""
     chain, n = d["chain"], len(d["chain"])
@@ -160,24 +183,64 @@ def _levels(world: WorldImpl, sim: SimConfig) -> list[dict[str, float]]:
     return [dict(full_observation(state)[0]) for state in simulate(world, sim).states]
 
 
+@fn(summary="a design moved onto a resting state the integrator holds bit for bit at step `dt`, world and null twin alike; None if there is none near")
+def regulator_settle(d: Mapping[str, Any], dt: float) -> Optional[dict[str, Any]]:
+    return _settle(d, dt)
+
+
+def _settle(d: Mapping[str, Any], dt: float) -> Optional[dict[str, Any]]:
+    """The design moved onto a state that one integration step of ``dt``
+    leaves exactly where it is, in the world and in its null twin — so an
+    untouched world repeats its starting levels bit for bit for ever, and
+    the do-nothing record is the twin's.
+
+    The steady state balances every pool exactly; the integrator's rounding
+    does not, and leaves the last bits of some pools flickering — the
+    regulated conversion's and the join's most often. Pool by pool, the
+    supplied pools and then the chain in order (a pool's step reads only
+    itself and the pools before it), the starting level is moved at most
+    :data:`SETTLE_ULPS` units in the last place, nearest first, until one
+    step returns the pool unchanged in both worlds. ``None`` when some pool
+    has no such level that near."""
+    d = {**d, "nudge": dict(d["nudge"])}
+    one = SimConfig(dt=dt, steps=1, sample_every=1)
+    chems = (_build(d).chemistry, _build(d, regulated=False).chemistry)
+    nearest_first = [0, *(k for i in range(1, SETTLE_ULPS + 1) for k in (i, -i))]
+    for p in (*d["candidates"], *d["chain"]):
+        for k in nearest_first:
+            d["nudge"][p] = k
+            levels = _resting_levels(d)
+            if all(_levels(_at(chem, levels), one)[-1][p] == levels[p] for chem in chems):
+                break
+        else:
+            return None
+    return d
+
+
+def _at(chem: ChemistryImpl, levels: Mapping[str, float]) -> WorldImpl:
+    """``chem`` in one compartment at ``levels``."""
+    return WorldImpl(chem, (Compartment("cell", None, "cell", 1.0, concentrations=dict(levels)),))
+
+
 # ---- the gates: the intended regime, stated as refusals -------------------
 
 @fn(summary="the untouched world and its null twin never move over `sim`; refuses a design a do-nothing agent could read")
 def regulator_passive_gate(d: Mapping[str, Any], sim: SimConfig) -> float:
     """What a do-nothing agent reaches: nothing. Integrate the untouched
-    world and its null twin over the episode; refuse unless every pool stays
-    within :data:`FLAT_TOL` of its resting level in both — so the passive
-    record is the same whatever the key is, and carries none of it. Returns
-    the largest relative drift seen."""
+    world and its null twin over the episode; refuse unless every pool holds
+    its starting level bit for bit in both — so the passive record is the
+    null twin's whatever the key is, and carries none of it, not even in its
+    last bits (a design that has not been through :func:`_settle` fails
+    here). Returns the largest relative drift seen."""
     rest = _resting_levels(d)
     worst = 0.0
     for world in (_build(d), _build(d, regulated=False)):
         for sample in _levels(world, sim):
             worst = max(worst, max(abs(sample[p] - rest[p]) / rest[p] for p in rest))
-    if worst > FLAT_TOL:
+    if worst > 0.0:
         raise ValueError(
             f"regulator passive gate: an untouched world drifts {worst:.3g} of a pool's level over "
-            f"{sim.steps * sim.dt:g} s (limit {FLAT_TOL:g}) — a do-nothing agent could read the regulation off it"
+            f"{sim.steps * sim.dt:g} s (it must not move at all) — a do-nothing agent could read the regulation off it"
         )
     return worst
 
@@ -292,10 +355,12 @@ def regulator(
     steady state, with a hypothesis task: which supplied pool regulates
     which conversion, and which way.
 
-    The passive gate refuses a design whose untouched trajectory moves; the
-    probe gate rejects a draw whose one-turn responses are not the intended
-    ones, and the design is redrawn at child seeds (:data:`MAX_REDRAWS`,
-    then a refusal). Both gates read the episode's own clock."""
+    Each draw is first settled onto the integrator (:func:`_settle`); the
+    passive gate refuses a design whose untouched trajectory moves; a draw
+    with no settled state near its steady state, or whose one-turn responses
+    are not the intended ones, is redrawn at child seeds
+    (:data:`MAX_REDRAWS`, then a refusal). Both gates read the episode's own
+    clock."""
     n, k = int(chain_length), int(candidates)
     if not (MIN_CHAIN <= n <= MAX_CHAIN) or not (MIN_CANDIDATES <= k <= MAX_CANDIDATES):
         raise ValueError(
@@ -313,13 +378,16 @@ def regulator(
     seed: Seed = env.ctx.seed
     reasons = []
     for attempt in range(MAX_REDRAWS + 1):
-        design = _draw(seed.child(f"draw{attempt}"), n, k)
+        design = _settle(_draw(seed.child(f"draw{attempt}"), n, k), dt)
+        if design is None:
+            reasons.append(f"no state within {SETTLE_ULPS} ulps of rest that a {dt:g} s step holds bit for bit")
+            continue
         reason = regulator_probe_gate(design, turn)
         if reason is None:
             drift = regulator_passive_gate(design, episode)
             return Draft(_build(design), _task(design, drift, attempt))
         reasons.append(reason)
-    raise ValueError(f"regulator probe gate: {MAX_REDRAWS + 1} draws rejected at a {steps * dt:g} s turn; last: {reasons[-1]}")
+    raise ValueError(f"regulator gates: {MAX_REDRAWS + 1} draws rejected at a {steps * dt:g} s turn; last: {reasons[-1]}")
 
 
 # ---- the world contract ---------------------------------------------------
