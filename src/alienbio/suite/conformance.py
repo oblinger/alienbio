@@ -112,6 +112,7 @@ __all__ = [
     "conformance_arms",
     "fake_policy",
     "framework_drafters",
+    "interrupted_ledger_line",
     "ledger_line",
     "plan_arms",
     "provider_seam",
@@ -753,6 +754,38 @@ def ledger_line(
         f"- {day} — `bio conformance --live` on {report.model}: {len(report.results)} arm(s) × {trials} trial(s) "
         f"over {', '.join(drafters)}; {len(report.skipped)} skipped by the guards; estimate ${report.estimate_usd:.4f}, "
         f"confirmed ${confirmed_usd:.2f}, spent ${report.spent_usd:.4f}; {verdict}"
+    )
+
+
+def interrupted_ledger_line(
+    out_dir: Path,
+    *,
+    model: str,
+    cause: BaseException,
+    confirmed_usd: float,
+    drafters: Sequence[str],
+    trials: int,
+    when: Optional[_dt.date] = None,
+) -> str:
+    """The line a live pass that raised before its report appends: the spend
+    each arm's ``manifest.json`` under ``out_dir`` records (``run_experiment``
+    rewrites it when its run raises; a trial in flight when the process died
+    is not on it), and every arm whose manifest cannot be read, by name."""
+    from .store import read_manifest
+
+    day = (when or _dt.date.today()).isoformat()
+    spent, arms, unread = 0.0, 0, []
+    for path in sorted(Path(out_dir).glob("*/manifest.json")):
+        try:
+            spent += float(read_manifest(path).get("cost_usd_spent") or 0.0)
+            arms += 1
+        except (OSError, ValueError):
+            unread.append(path.parent.name)
+    unread_note = f"; manifest unreadable, spend unknown: {', '.join(unread)}" if unread else ""
+    return (
+        f"- {day} — `bio conformance --live` on {model}: INTERRUPTED ({type(cause).__name__}: {str(cause)[:200]}) "
+        f"over {', '.join(drafters)}, {trials} trial(s) per arm; confirmed ${confirmed_usd:.2f}, "
+        f"spent ${spent:.4f} per {arms} arm manifest(s) in {out_dir}{unread_note}"
     )
 
 

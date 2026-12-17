@@ -16,7 +16,8 @@ Asserts structure only — no error trials, no illegal-action limit hit, no
 taint, probes answered in the declared vocabulary, no schema-invalid reply,
 token and cost ceilings respected, our usage equal to the provider's. A live
 pass runs only the arms the guards admit for a live model and names every
-skipped arm and why; it appends one line to --ledger. Exit 0 pass, 1 a
+skipped arm and why; it appends one line to --ledger, an INTERRUPTED one
+with the arms' recorded spend when it raises after an arm ran. Exit 0 pass, 1 a
 violation, 2 a refusal.
 """
 
@@ -96,7 +97,13 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def conformance_command(args: list[str], verbose: bool = False) -> int:
-    from alienbio.suite.conformance import conformance_arms, ledger_line, plan_arms, run_conformance
+    from alienbio.suite.conformance import (
+        conformance_arms,
+        interrupted_ledger_line,
+        ledger_line,
+        plan_arms,
+        run_conformance,
+    )
 
     try:
         ns = _parser().parse_args(args)
@@ -172,8 +179,27 @@ def conformance_command(args: list[str], verbose: bool = False) -> int:
             progress=(lambda m: print(m, file=sys.stderr)) if verbose else None,
             **spec_kwargs,
         )
-    except ValueError as exc:  # refused before any arm ran: nothing spent
-        return refuse(str(exc))
+    except BaseException as exc:
+        # A refusal before any arm ran spent nothing; past the first arm (a
+        # store that will not read, Ctrl-C) the arms' spend is on disk and
+        # is ledgered before the error goes on.
+        if ns.live and any(out_dir.glob("*/manifest.json")):
+            with open(ns.ledger, "a") as fh:
+                fh.write(
+                    interrupted_ledger_line(
+                        out_dir,
+                        model=ns.model,
+                        cause=exc,
+                        confirmed_usd=ns.confirm_spend,
+                        drafters=sorted({a.drafter for a in arms}),
+                        trials=ns.trials,
+                    )
+                    + "\n"
+                )
+            print(f"bio conformance: interrupted pass ledgered to {ns.ledger}", file=sys.stderr)
+        if isinstance(exc, ValueError):
+            return refuse(str(exc))
+        raise
     if ns.live:
         with open(ns.ledger, "a") as fh:
             fh.write(

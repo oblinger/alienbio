@@ -268,3 +268,36 @@ def test_cli_live_names_the_guard_skips_and_ledgers_the_pass(tmp_path, capsys, m
         and "confirmed $5.00" in lines[1]
         and lines[1].endswith("PASS")
     )
+
+
+@pytest.mark.parametrize("cause", [KeyboardInterrupt, ValueError])
+def test_cli_live_pass_interrupted_after_an_arm_still_ledgers_its_spend(tmp_path, capsys, monkeypatch, cause):
+    from alienbio.suite import experiment
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setitem(sys.modules, "anthropic", _stub_sdk(ProviderLedger()))
+    real_run, ran = experiment.run_experiment, []
+
+    def second_arm_dies(spec, **kwargs):
+        if ran:
+            raise cause("stopped mid-pass")
+        ran.append(spec.name)
+        return real_run(spec, **kwargs)
+
+    monkeypatch.setattr(experiment, "run_experiment", second_arm_dies)
+    if cause is ValueError:  # a ValueError past the run's own `except`: a store that will not read
+        from alienbio.suite import store
+
+        monkeypatch.setattr(store, "read_store", lambda path: (_ for _ in ()).throw(ValueError("torn store")))
+    ledger = tmp_path / "ledger.md"
+    args = ("--live", "--drafters", "diagnose", "predict", "--trials", "1", "--ledger", str(ledger),
+            "--confirm-spend", "5", "--out", str(tmp_path / "runs"))
+    if cause is KeyboardInterrupt:
+        with pytest.raises(KeyboardInterrupt):
+            _cli(*args)
+    else:
+        assert _cli(*args) == 2
+    (line,) = ledger.read_text().splitlines()
+    assert "INTERRUPTED" in line and "per 1 arm manifest(s)" in line
+    spent = float(line.split("spent $")[1].split()[0])
+    assert spent > 0
