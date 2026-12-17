@@ -538,9 +538,13 @@ def resume_ceiling(
         return flag, was
     file_says = spec.cost_ceiling_usd
     if file_says != was:
+        shown = (_usd(was), _usd(file_says))
+        if shown[0] == shown[1]:
+            # Equal to 4 places: every digit, or the refusal names one amount twice.
+            shown = (f"${was!r}", f"${file_says!r}")
         raise ValueError(
-            f"bio suite resume: the run's last cost ceiling is {_usd(was)} but the experiment file "
-            f"says {_usd(file_says)}; pass `--cost-ceiling USD` to choose the ceiling for this and "
+            f"bio suite resume: the run's last cost ceiling is {shown[0]} but the experiment file "
+            f"says {shown[1]}; pass `--cost-ceiling USD` to choose the ceiling for this and "
             "later presses"
         )
     return was, was

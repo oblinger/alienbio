@@ -166,3 +166,17 @@ def test_a_ceiling_equal_to_the_spend_says_the_budget_is_spent(stopped, capsys):
     ) in captured.out
     assert "stopped early" in captured.err
     assert read_manifest(out / "manifest.json")["cost_ceiling_history"] == [5.0, spent]
+
+
+def test_the_ceiling_refusal_never_prints_two_equal_amounts():
+    from alienbio.suite.store import resume_ceiling
+
+    spec = ExperimentSpec(name="c", axes=(("rung", ("single",)),), drafter="conflict", agent="idle",
+                          trials_per_condition=1, base_seed=1, cost_ceiling_usd=10.0000000001)
+    with pytest.raises(ValueError) as exc:
+        resume_ceiling({"cost_ceiling_history": [10.0]}, spec)
+    assert "is $10.0 but the experiment file says $10.0000000001" in str(exc.value)
+    spec = ExperimentSpec(name="c", axes=(("rung", ("single",)),), drafter="conflict", agent="idle",
+                          trials_per_condition=1, base_seed=1, cost_ceiling_usd=12.0)
+    with pytest.raises(ValueError, match=r"is \$10\.0000 but the experiment file says \$12\.0000"):
+        resume_ceiling({"cost_ceiling_history": [10.0]}, spec)
