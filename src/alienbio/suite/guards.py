@@ -1688,6 +1688,24 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
                 f"alienbio draws under {current_scheme!r} — the records were drawn under another seed "
                 "scheme, so new trials would not match their worlds; start a new out_dir"
             )
+        # A spec with no ``model:`` runs PINNED_MODEL, and the system prompt is
+        # code too: neither is in the spec the drift check reads, so a resume
+        # after the pin moved put two models in one cell and restamped the
+        # manifest with the second. Every field the prior manifest stamped
+        # (non-null) must match what this press would stamp.
+        from .store import model_identity
+
+        moved_identity = [
+            f"{key} {prior_value!r} (this press: {current_value!r})"
+            for key, current_value in model_identity(spec).items()
+            if (prior_value := prior_manifest.get(key)) is not None and prior_value != current_value
+        ]
+        if moved_identity:
+            raise ValueError(
+                f"run_experiment: resume=True but {manifest_path} was run under "
+                f"{'; '.join(moved_identity)} — new trials would join the same cells under another model "
+                "or system prompt; start a new out_dir, or resume with the alienbio that ran the store"
+            )
         checked = 0
         if records_path.exists() and refusal is not None:
             # T091 AC5 — the re-draft is real work and reads every check

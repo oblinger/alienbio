@@ -228,11 +228,12 @@ The condition-wise checks (`brief-dials`, `certainty-windows`, `score-window`, `
 
 
 ## Resume and the seed scheme
-The drift check reads only the spec, but the seed derivation and the matched-dial set live in code, so a resume under another alienbio could mix worlds drawn under two schemes in one cell. The `resume` check therefore adds two steps after reading the manifest and checking drift (T091 R2, X1, Y1, AC3):
+The drift check reads only the spec, but the seed derivation and the matched-dial set live in code, so a resume under another alienbio could mix worlds drawn under two schemes in one cell. The `resume` check therefore adds these steps after reading the manifest and checking drift (T091 R2, X1, Y1, AC3):
 
 | Step | Refuses when |
 | --- | --- |
 | stamp (after the drift check, since `3a363a1`) | the manifest's `world_scheme` is present and differs from `store.world_scheme(spec)`, naming both |
+| model identity (after the stamp) | a field `store.model_identity(spec)` returns — `model`, `model_created_at`, `directive_sha256` — is non-null on the manifest and differs from this press's value, naming each with both values. A spec with no `model:` runs `PINNED_MODEL`, which the drift check never sees: a resume after the pin moved put two models in one cell and restamped the manifest with the second. A null or absent field is not compared, and the rebuilt manifest stamps it |
 | re-draft (after it, whenever `records.jsonl` exists and every earlier check passed; else a `skipped` note) | `recorded_worlds_violation` finds an unrendered label or a recorded condition that re-drafts differently — worded "has no world_scheme field and …" for an unstamped store, "is stamped alike but … re-drafts a different world" for a stamped one |
 | world fingerprint (after the re-draft, under the same conditions; T091 BD1) | `world_fingerprint_violation`: a condition the manifest's `world_fingerprints` names now drafts a world with another fingerprint — "the world chemistry/compartments of condition(s) [...] differ"; a manifest without the field gains it, with a note that the world is unverified |
 | draft fingerprint (row 1430) | `draft_fingerprint_violation`: a `(label, index)` stamped under `d1` now drafts another trial; a manifest without the field gains it, with a note |

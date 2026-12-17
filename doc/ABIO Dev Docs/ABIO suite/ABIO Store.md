@@ -8,7 +8,7 @@ The run's own evidence on disk: one canonical-JSON line per trial in `records.js
 ![ABIO Store](ABIO%20Store.svg) 
 *The record line* is the topic that governs `records.jsonl` (†): a field an experiment did not declare leaves no key, so the golden hashes stay byte-identical; *Resume and retries* governs the `originals` edge into `records.retried.jsonl`.
 
-`suite/store.py` has no primary class and no `__all__`: its public names are the line codec `record_to_json`/`record_from_json`, the readers `read_manifest`/`read_records` with their `StoreError`, `records_spend_usd`, `directory_spend_usd`, `RETRIED_FILENAME`, `manifest_model_label` and `world_scheme`, and the rest are underscore helpers that other modules import by name — `experiment.py` re-exports every one, `commands/suite_cmd.py` takes `_single_model`/`_model_axis_levels` for `--dry`, and tests import the brief codec and `_build_manifest`. This page covers those, and the run directory as a whole, because the store's files are written from four modules. Who writes when is `run_experiment` and `aggregate` in `suite/experiment.py`; the record the line encodes is [ABIO TrialRecord](ABIO%20TrialRecord.md); the spec the manifest pins is [ABIO ExperimentSpec](ABIO%20ExperimentSpec.md); the resume refusal that reads the manifest is [ABIO Guards](ABIO%20Guards.md); `map.json` comes from [ABIO MassTrialRunner](ABIO%20MassTrialRunner.md)'s `ReliabilityMap`. The subsystem view is [ABIO-Experiment](../../ABIO%20Architecture/ABIO-Experiment.md); the operator's view of the run directory is [ABIO Suite Runtime](../../ABIO%20Architecture/ABIO%20Suite%20Runtime.md).
+`suite/store.py` has no primary class and no `__all__`: its public names are the line codec `record_to_json`/`record_from_json`, the readers `read_manifest`/`read_records` with their `StoreError`, `records_spend_usd`, `directory_spend_usd`, `RETRIED_FILENAME`, `manifest_model_label`, `model_identity` and `world_scheme`, and the rest are underscore helpers that other modules import by name — `experiment.py` re-exports every one, `commands/suite_cmd.py` takes `_single_model`/`_model_axis_levels` for `--dry`, and tests import the brief codec and `_build_manifest`. This page covers those, and the run directory as a whole, because the store's files are written from four modules. Who writes when is `run_experiment` and `aggregate` in `suite/experiment.py`; the record the line encodes is [ABIO TrialRecord](ABIO%20TrialRecord.md); the spec the manifest pins is [ABIO ExperimentSpec](ABIO%20ExperimentSpec.md); the resume refusal that reads the manifest is [ABIO Guards](ABIO%20Guards.md); `map.json` comes from [ABIO MassTrialRunner](ABIO%20MassTrialRunner.md)'s `ReliabilityMap`. The subsystem view is [ABIO-Experiment](../../ABIO%20Architecture/ABIO-Experiment.md); the operator's view of the run directory is [ABIO Suite Runtime](../../ABIO%20Architecture/ABIO%20Suite%20Runtime.md).
 
 
 
@@ -38,6 +38,7 @@ Module-level functions only. The codecs are pure; `run_experiment` decides when 
 | [RETRIED_FILENAME](#^retried-filename) | `records.retried.jsonl` |
 | [_usage_usd](#^usage-usd) | One record's usage, priced |
 | [manifest_model_label](#^manifest-model-label) | What a manifest says ran |
+| [model_identity](#^model-identity) | The model, generation and directive hash a press stamps |
 | [world_scheme](#^world-scheme) | The seed-scheme stamp a manifest carries |
 | [_write_manifest](#^write-manifest) | `manifest.json`, atomically |
 | [_atomic_write_text](#^atomic-write-text) | Temp file + `os.replace` |
@@ -112,6 +113,9 @@ Module-level functions only. The codecs are pure; `run_experiment` decides when 
 
 **manifest_model_label**`(manifest: Mapping[str, Any]) -> Optional[str]`
     The manifest's `model`, else its `models` levels joined with `", "`, else `None`. `render_report`'s `Model:` line and `bio report`'s run table (kind and model column) both read it. ^manifest-model-label
+
+**model_identity**`(spec: ExperimentSpec) -> dict[str, Optional[str]]`
+    `{model, model_created_at, directive_sha256}` as this press would stamp them: `_single_model(spec)`, its snapshot date, and the sha256 of `DEFAULT_DIRECTIVE`. `_build_manifest` writes these three from it, and `preflight`'s `resume` check refuses a manifest whose non-null value differs ([ABIO Guards](ABIO%20Guards.md)). A spec with no `model:` runs `PINNED_MODEL`, so the values move with the code. ^model-identity
 
 **world_scheme**`(spec: ExperimentSpec) -> str`
     `v<N>:<sha16>`: `N` is `mass_trial.SEED_SCHEME_VERSION`, the hash a sha256 over that version plus the sorted matched dials the spec SWEEPS — its axes that are in `WORLD_INVARIANT_DIALS` or its own `matched_dials`. Those are exactly what the seed derivation consumes (a fixed or unswept dial never enters a seed label), so a dial added to `WORLD_INVARIANT_DIALS` that this spec does not sweep leaves the stamp, and the store's resume, untouched (`b6d1607`, T091 X1). `_build_manifest` writes it on every manifest build; `preflight`'s `resume` check refuses a store stamped with another ([ABIO Guards](ABIO%20Guards.md)). ^world-scheme
@@ -195,12 +199,12 @@ The run's own proof, written by `_build_manifest` before any trial and updated i
 | `name`, `spec`, `spec_sha256` | the spec the records were drawn under (`spec_to_dict`) and the sha256 of its canonical JSON | start |
 | `spec_path`, `helper_modules` | the file the spec was loaded from (repo-relative when under the repo, else absolute) and every `.py` its trusted `_includes_` ran (T091 E1): `aggregate` and `report` execute the helpers directly so their drafters and agents register, and never re-read the file; `resume` reloads the file and compares it as it is now. Absent for a Python-built spec and for a `dataclasses.replace` copy, which carries no `source` (T091 Y3) | start |
 | `alienbio_version`, `git_commit`, `git_dirty`, `python_version`, `platform`, `hostname` | the code and machine | start |
-| `model`, `models` | the one model in force (`_single_model`); under a `model` axis `model` is null and `models` lists the levels (T066) | start |
-| `model_created_at` | the generation behind the id, from `suite/models_snapshot.json` (T016); null under a `model` axis, with no model, or for an id the snapshot lacks | start |
+| `model`, `models` | the one model in force (`_single_model`); under a `model` axis `model` is null and `models` lists the levels (T066). A resume refuses a non-null `model` other than this press's ([ABIO Guards](ABIO%20Guards.md) § Resume and the seed scheme) | start |
+| `model_created_at` | the generation behind the id, from `suite/models_snapshot.json` (T016); null under a `model` axis, with no model, or for an id the snapshot lacks. A resume refuses a non-null value other than this press's | start |
 | `memory`, `memories` | the memory policy; under a `memory` axis null, with the levels in `memories` | start |
 | `temperature`, `top_p` | the sampling regime every live call ran under (M45.18) | start |
 | `registration` | the resolved licence — `id`, `osf`, `filed`, sorted `dials` and `drafters` — or null (T030) | start |
-| `directive_sha256` | sha256 of `DEFAULT_DIRECTIVE`, the system-prompt preamble — not the directive in force, equal today because `agents.py` passes no other | start |
+| `directive_sha256` | sha256 of `DEFAULT_DIRECTIVE`, the system-prompt preamble — not the directive in force, equal today because `agents.py` passes no other. A resume refuses a non-null value other than this press's | start |
 | `design` | the power design, stated before the spend (M46.9), or null | start |
 | `cost_estimate`, `cost_ceiling_usd` | the dry-run projection, pinned so actual spend can be compared (M45.5) | start |
 | `cost_ceiling_history` | every ceiling the run has run under, in order; a resume that changes the ceiling appends the new one (T091 B3); read through [manifest_ceiling_history](#^manifest-ceiling-history), which refuses a malformed one | start, resume |

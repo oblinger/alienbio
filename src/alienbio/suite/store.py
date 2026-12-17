@@ -763,6 +763,22 @@ def world_scheme(spec: ExperimentSpec) -> str:
     return f"v{SEED_SCHEME_VERSION}:{hashlib.sha256(payload.encode('utf-8')).hexdigest()[:16]}"
 
 
+def model_identity(spec: ExperimentSpec) -> dict[str, Optional[str]]:
+    """What the manifest stamps about the model a press runs: ``model``
+    (:func:`_single_model`), ``model_created_at`` (its snapshot generation)
+    and ``directive_sha256`` (the system-prompt preamble's hash). A spec
+    with no ``model:`` takes :data:`PINNED_MODEL`, so these move with the
+    code, not the spec; ``preflight``'s ``resume`` check refuses a store
+    stamped otherwise."""
+    model = _single_model(spec)
+    return {
+        "model": model,
+        "model_created_at": model_created_at(model),
+        # DEFAULT_DIRECTIVE, not the directive in force: equal today (agents.py never passes another); latent if one becomes a dial.
+        "directive_sha256": hashlib.sha256(DEFAULT_DIRECTIVE.encode("utf-8")).hexdigest(),
+    }
+
+
 def _build_manifest(
     spec: ExperimentSpec,
     trials_planned: int,
@@ -773,8 +789,7 @@ def _build_manifest(
     spec_dict = spec_to_dict(spec)
     spec_sha256 = hashlib.sha256(_canonical_json(spec_dict).encode("utf-8")).hexdigest()
     git_commit, git_dirty = _git_info(REPO_ROOT)
-    # DEFAULT_DIRECTIVE, not the directive in force: equal today (agents.py never passes another); latent if one becomes a dial.
-    directive_sha256 = hashlib.sha256(DEFAULT_DIRECTIVE.encode("utf-8")).hexdigest()
+    identity = model_identity(spec)
     from .guards import registration_admission  # guards imports this module; resolve late
 
     registration = registration_admission(spec)
@@ -823,7 +838,7 @@ def _build_manifest(
         # box 4 and this was not, so the header said "claude-sonnet-5" while
         # the estimate said "mixed(...)" and every record line carried its
         # own, correct id.
-        "model": _single_model(spec),
+        "model": identity["model"],
         # T066: with a ``model`` axis there is no single id, so ``model`` is
         # null and the swept levels ride their own field — rather than the
         # header naming one generation while every cell ran another. Kept a
@@ -832,7 +847,7 @@ def _build_manifest(
         # T016: the generation behind an undated id, from the recorded
         # models.list snapshot — what makes two runs naming it comparable.
         # Absent for a swept axis: there is no single generation to date.
-        "model_created_at": model_created_at(_single_model(spec)),
+        "model_created_at": identity["model_created_at"],
         # Round 4/5 leftover (2026-10-27): as ``model`` / ``models`` above —
         # under a ``memory`` axis no single window ran, so ``memory`` is null
         # and the swept levels ride ``memories``; every record line carries
@@ -845,7 +860,7 @@ def _build_manifest(
         # T030 — the resolved license (None when no registration is claimed):
         # the manifest proves the run's own admission.
         "registration": registration.to_dict() if registration is not None else None,
-        "directive_sha256": directive_sha256,
+        "directive_sha256": identity["directive_sha256"],
         "started_at": started_at,
         "finished_at": None,
         "trials_planned": trials_planned,
