@@ -37,11 +37,11 @@ Four functions, a dataclass, an exception and one constant.
 **validate_cost_band**`(band: Any) -> float`
     A finite number >= 1, as a float. `1.0` demands an exact match. A bool, a string, NaN, infinity or anything below 1 raises `ValueError` naming "cost band". `run_experiment` checks its `cost_band` with it before preflight, so a bad band refuses before anything is created. ^validate-cost-band
 
-**compare_cost**`(estimate: CostEstimate, *, actual_usd: float, llm_trials_measured: int, band: Optional[float] = None) -> CostConformance`
-    § [The verdict](#the-verdict). ^compare-cost
+**compare_cost**`(estimate: CostEstimate, *, actual_usd: float, llm_trials_measured: int, band: Optional[float] = None, landed_mix: float = 1.0) -> CostConformance`
+    § [The verdict](#the-verdict). `landed_mix` scales the estimate per trial to the cells that landed. ^compare-cost
 
-**measure_actual**`(records_path: Path, spec: ExperimentSpec, estimate: CostEstimate) -> tuple[float, int]`
-    `(actual_usd, llm_trials_measured)`. Each line is priced as the run prices it, by `store._usage_usd` under the line's own `model`. On a positive estimate, only lines with `agent == "llm"` that are not `is_error` count. On a $0 estimate, every line's usage counts and the trial count is 0. A missing file is `(0.0, 0)`. ^measure-actual
+**measure_actual**`(records_path: Path, spec: ExperimentSpec, estimate: CostEstimate) -> tuple[float, int, float]`
+    `(actual_usd, llm_trials_measured, landed_mix)`. Each line is priced as the run prices it, by `store._usage_usd` under the line's own `model`. On a positive estimate, only lines with `agent == "llm"` that are not `is_error` count. `landed_mix` is the measured lines' cells' mean per-trial estimate over the planned llm cells' (§ [What is compared](#what-is-compared)); a measured line lacking an axis level raises `ValueError`. On a $0 estimate, every line's usage counts, the trial count is 0 and the mix 1.0. A missing file is `(0.0, 0, 1.0)`. ^measure-actual
 
 **store_conformance**`(records_path, spec, estimate, *, band=None) -> CostConformance`
     `compare_cost` over `measure_actual`. ^store-conformance
@@ -52,7 +52,7 @@ Four functions, a dataclass, an exception and one constant.
 # CostConformance Semantics
 
 ## What is compared
-Dollars per llm trial on both sides. The estimate side is `estimate.usd / estimate.llm_trials`. The actual side is the priced usage of the clean llm lines in `records.jsonl`, divided by how many there are. Comparing per trial, not per run, keeps a grid the ceiling stopped early, or one a resume continued, comparing like with like. A resume's reused lines count, because the store on disk is what is read; lines a resume moved to `records.retried.jsonl` do not.
+Dollars per llm trial on both sides. The estimate side is `estimate.usd / estimate.llm_trials`. The actual side is the priced usage of the clean llm lines in `records.jsonl`, divided by how many there are. The estimate side is then weighted to the cells that landed: scaled by the mean per-trial estimate of the measured lines' own cells over the mean of the planned llm cells', each cell priced by `estimate_cost` with every axis pinned to its level. A full grid scales by exactly 1. So a grid the ceiling stopped early, or one a resume continued, compares like with like even when its landed cells cost differently from the planned mix (a `model` or `memory` axis); the message then says "weighted to the landed cells". A resume's reused lines count, because the store on disk is what is read; lines a resume moved to `records.retried.jsonl` do not.
 
 Error lines are excluded because a failed call's spend is truncated (a 401 spends $0) and would read the model low. A trial that aborted (`token_ceiling`, `parse_exhausted`) is a real trial and counts.
 

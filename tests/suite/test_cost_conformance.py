@@ -325,6 +325,43 @@ def test_a_live_spec_s_estimate_is_never_below_its_recorded_actual(spec, actual_
     assert c.ratio is not None and c.ratio <= 1.0, c.message
 
 
+def test_a_partly_landed_grid_is_compared_against_its_landed_cells(tmp_path, monkeypatch):
+    """A ``model`` axis: each trial spends exactly its own cell's estimate.
+    The full grid reads 1.0, and so must a store holding only the cheap
+    cell's lines (a cost-ceiling stop, an interrupted run) — the estimate
+    side is weighted to the cells that landed, not the planned mix."""
+    import dataclasses
+
+    models = ["claude-haiku-4-5-20251001", "claude-opus-5"]
+    spec = _llm_spec(axes=(("model", tuple(models)),))
+
+    def cell_per_trial(model):
+        e = estimate_cost(dataclasses.replace(spec, axes=(("model", (model,)),), trials_per_condition=1))
+        return e.usd / e.llm_trials
+
+    class _Spender:
+        def __init__(self, model):
+            tokens = round(cell_per_trial(model) / MODEL_PRICES_USD_PER_MTOK[model][0] * 1_000_000)
+            self.usage = {"calls": 1, "input_tokens": tokens, "output_tokens": 0,
+                          "cache_read_tokens": 0, "cache_write_tokens": 0}
+
+        def act(self, observation):
+            del observation
+            return Commit(answer=Answer(value=[], kind="ordered_path")), ()
+
+    monkeypatch.setitem(AGENTS, "llm", lambda spec: (lambda seed, dials: _Spender(dials["model"])))
+    out = tmp_path / "run"
+    run_experiment(spec, out_dir=str(out))
+    records = out / "records.jsonl"
+    full = store_conformance(records, spec, estimate_cost(spec))
+    assert full.ratio == pytest.approx(1.0, rel=1e-3) and full.llm_trials_measured == 6
+    cheap = tmp_path / "cheap.jsonl"
+    cheap.write_text("".join(line + "\n" for line in records.read_text().splitlines() if models[0] in line))
+    landed = store_conformance(cheap, spec, estimate_cost(spec), band=1.01)
+    assert landed.llm_trials_measured == 3
+    assert landed.ratio == pytest.approx(1.0, rel=1e-3) and landed.verdict == "ok", landed.message
+
+
 def test_store_conformance_reads_a_store_on_disk(tmp_path, monkeypatch):
     spec = _llm_spec()
     _fake_llm_at(monkeypatch, spec, 1.0)
