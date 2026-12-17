@@ -168,6 +168,11 @@ def conformance_command(args: list[str], verbose: bool = False) -> int:
     else:
         out_dir = Path(ns.out or tempfile.mkdtemp(prefix="conformance-"))
 
+    def manifests() -> dict[Path, int]:
+        return {m: m.stat().st_mtime_ns for m in out_dir.glob("*/manifest.json")}
+
+    # An earlier pass's manifests in a reused --out are not this pass's spend.
+    before = manifests() if ns.live else {}
     try:
         report = run_conformance(
             arms,
@@ -182,21 +187,30 @@ def conformance_command(args: list[str], verbose: bool = False) -> int:
     except BaseException as exc:
         # A refusal before any arm ran spent nothing; past the first arm (a
         # store that will not read, Ctrl-C) the arms' spend is on disk and
-        # is ledgered before the error goes on.
-        if ns.live and any(out_dir.glob("*/manifest.json")):
-            with open(ns.ledger, "a") as fh:
-                fh.write(
-                    interrupted_ledger_line(
-                        out_dir,
-                        model=ns.model,
-                        cause=exc,
-                        confirmed_usd=ns.confirm_spend,
-                        drafters=sorted({a.drafter for a in arms}),
-                        trials=ns.trials,
+        # is ledgered before the error goes on. A failed ledger write leaves
+        # the original error the one raised.
+        written = sorted(m for m, mtime in (manifests() if ns.live else {}).items() if before.get(m) != mtime)
+        if written:
+            try:
+                with open(ns.ledger, "a") as fh:
+                    fh.write(
+                        interrupted_ledger_line(
+                            out_dir,
+                            written,
+                            model=ns.model,
+                            cause=exc,
+                            confirmed_usd=ns.confirm_spend,
+                            drafters=sorted({a.drafter for a in arms}),
+                            trials=ns.trials,
+                        )
+                        + "\n"
                     )
-                    + "\n"
+                print(f"bio conformance: interrupted pass ledgered to {ns.ledger}", file=sys.stderr)
+            except Exception as ledger_exc:  # noqa: BLE001 — reported; the pass's own error wins
+                print(
+                    f"bio conformance: could not ledger the interrupted pass to {ns.ledger}: {ledger_exc}",
+                    file=sys.stderr,
                 )
-            print(f"bio conformance: interrupted pass ledgered to {ns.ledger}", file=sys.stderr)
         if isinstance(exc, ValueError):
             return refuse(str(exc))
         raise

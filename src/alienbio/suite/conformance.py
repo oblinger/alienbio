@@ -764,6 +764,7 @@ def ledger_line(
 
 def interrupted_ledger_line(
     out_dir: Path,
+    manifests: Sequence[Path],
     *,
     model: str,
     cause: BaseException,
@@ -773,14 +774,15 @@ def interrupted_ledger_line(
     when: Optional[_dt.date] = None,
 ) -> str:
     """The line a live pass that raised before its report appends: the spend
-    each arm's ``manifest.json`` under ``out_dir`` records (``run_experiment``
-    rewrites it when its run raises; a trial in flight when the process died
-    is not on it), and every arm whose manifest cannot be read, by name."""
+    each arm ``manifest.json`` this pass wrote records (``manifests``, under
+    ``out_dir``; ``run_experiment`` rewrites one when its run raises, and a
+    trial in flight when the process died is not on it), and every arm whose
+    manifest cannot be read, by name."""
     from .store import read_manifest
 
     day = (when or _dt.date.today()).isoformat()
     spent, arms, unread = 0.0, 0, []
-    for path in sorted(Path(out_dir).glob("*/manifest.json")):
+    for path in manifests:
         try:
             spent += float(read_manifest(path).get("cost_usd_spent") or 0.0)
             arms += 1

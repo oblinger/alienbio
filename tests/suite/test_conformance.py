@@ -311,3 +311,41 @@ def test_cli_live_pass_interrupted_after_an_arm_still_ledgers_its_spend(tmp_path
     assert "INTERRUPTED" in line and "per 1 arm manifest(s)" in line
     spent = float(line.split("spent $")[1].split()[0])
     assert spent > 0
+
+
+def test_cli_live_pass_refused_before_any_arm_ledgers_nothing(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setitem(sys.modules, "anthropic", _stub_sdk(ProviderLedger()))
+    ledger = tmp_path / "ledger.md"
+    args = ("--live", "--drafters", "diagnose", "--trials", "1", "--ledger", str(ledger),
+            "--confirm-spend", "5", "--out", str(tmp_path / "runs"))
+    assert _cli(*args) == 0
+    before = ledger.read_text()
+    assert _cli(*args) == 2  # the out dir already holds this arm's records: refused, nothing ran
+    assert ledger.read_text() == before
+
+
+def test_cli_a_failed_ledger_write_keeps_the_original_error(tmp_path, monkeypatch):
+    from alienbio.suite import experiment
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setitem(sys.modules, "anthropic", _stub_sdk(ProviderLedger()))
+    real_run, ran = experiment.run_experiment, []
+
+    def second_arm_dies(spec, **kwargs):
+        if ran:
+            raise KeyboardInterrupt("stopped mid-pass")
+        ran.append(spec.name)
+        return real_run(spec, **kwargs)
+
+    monkeypatch.setattr(experiment, "run_experiment", second_arm_dies)
+    ledger = tmp_path / "ledger.md"
+    ledger.write_text("")
+    args = ("--live", "--drafters", "diagnose", "predict", "--trials", "1", "--ledger", str(ledger),
+            "--confirm-spend", "5", "--out", str(tmp_path / "runs"))
+    ledger.chmod(0o444)
+    try:
+        with pytest.raises(KeyboardInterrupt, match="stopped mid-pass"):
+            _cli(*args)
+    finally:
+        ledger.chmod(0o644)

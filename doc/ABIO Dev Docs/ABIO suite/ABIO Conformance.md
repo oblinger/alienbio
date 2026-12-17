@@ -51,7 +51,7 @@ The provider's totals come from a tap on the SDK client, independent of the mete
 
 
 ## Live passes
-Run only on Dan's word, each time (row 1060 Q1 = B). `--live` prints the dry-run estimate (`estimate_cost` per admitted arm) and refuses without `--ledger PATH` and `--confirm-spend USD` at least that estimate, or with no API key. Each arm's cost ceiling is what remains of the confirmed amount; once it is spent, the remaining arms are skipped as `budget`. One line is appended to the ledger after the pass; a pass that raises after an arm ran (a store that will not read, Ctrl-C) appends an `INTERRUPTED` line instead, with the spend the arm manifests record, before the error goes on. `--cassette PATH` is a marked hook that refuses until cassette replay (row 1059) lands.
+Run only on Dan's word, each time (row 1060 Q1 = B). `--live` prints the dry-run estimate (`estimate_cost` per admitted arm) and refuses without `--ledger PATH` and `--confirm-spend USD` at least that estimate, or with no API key. Each arm's cost ceiling is what remains of the confirmed amount; once it is spent, the remaining arms are skipped as `budget`. One line is appended to the ledger after the pass; a pass that raises after an arm ran (a store that will not read, Ctrl-C) appends an `INTERRUPTED` line instead, with the spend the arm manifests it wrote record, before the error goes on; if that write fails, the pass's own error is still the one raised. `--cassette PATH` is a marked hook that refuses until cassette replay (row 1059) lands.
 
 
 
@@ -89,8 +89,8 @@ Run only on Dan's word, each time (row 1060 Q1 = B). `--live` prints the dry-run
 
 **ledger_line**`(report, *, confirmed_usd, drafters, trials, when=None) -> str` ^ledger
 
-**interrupted_ledger_line**`(out_dir, *, model, cause, confirmed_usd, drafters, trials, when=None) -> str`
-    The sum of `cost_usd_spent` over `out_dir/*/manifest.json` (each rewritten when its run raises; a trial in flight when the process died is not on it), the cause, and any arm whose manifest does not read, by name. ^interrupted-ledger
+**interrupted_ledger_line**`(out_dir, manifests, *, model, cause, confirmed_usd, drafters, trials, when=None) -> str`
+    The sum of `cost_usd_spent` over `manifests`, the arm manifests under `out_dir` this pass wrote — the CLI compares them with a snapshot taken before the pass, so a refusal before any arm ran ledgers nothing and an earlier pass in a reused `--out` is not counted again (each rewritten when its run raises; a trial in flight when the process died is not on it), the cause, and any arm whose manifest does not read, by name. ^interrupted-ledger
 
 
 
