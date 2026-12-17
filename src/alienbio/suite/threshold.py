@@ -25,7 +25,9 @@ dial and laid out along the dial's levels. Per group:
   than one is a non-monotone ladder, and ``threshold`` is the first.
 - ``max_step_fraction`` / ``shape`` — the largest share of the swing one
   ladder step carries; ``cliff`` when it is at least :data:`CLIFF_SHARE`,
-  else ``graded`` (an erosion spread over several rungs).
+  else ``graded`` (an erosion spread over several rungs). The share is of
+  the NET swing, so on a ladder that overshoots its end means
+  (``crossings`` > 1) it can exceed 1.
 
 **Erosion and recovery** (:func:`trial_erosion`) are per record, from
 ``TrialRecord.readout_series`` (one value per turn boundary for every
@@ -191,7 +193,7 @@ def ladder_from_rungs(dial: str, rungs: Iterable[ThresholdRung], *, min_swing: f
     levels = [r.level for r in ordered]
     means = [r.mean for r in ordered]
     swing = means[-1] - means[0]
-    if abs(swing) < min_swing:
+    if swing == 0.0 or abs(swing) < min_swing:
         return ThresholdLadder(dial, tuple(ordered), swing, None, None, None, 0, None)
     threshold, bracket, crossings = _crossing(levels, means)
     steps = [(b - a) / swing for a, b in zip(means, means[1:])]

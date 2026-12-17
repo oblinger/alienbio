@@ -98,6 +98,12 @@ def test_a_ladder_needs_two_levels_and_finite_reads():
         ladder_from_rungs("d", [ThresholdRung(0.0, (1.0,))])
     with pytest.raises(ValueError, match="no trials"):
         ladder_from_rungs("d", [ThresholdRung(0.0, (1.0,)), ThresholdRung(1.0, ())])
+
+
+def test_equal_end_means_are_flat_even_with_no_minimum_swing():
+    rungs = [ThresholdRung(x, (y,)) for x, y in ((0.0, 0.5), (1.0, 0.9), (2.0, 0.5))]
+    ladder = ladder_from_rungs("d", rungs, min_swing=0.0)
+    assert ladder.threshold is None and ladder.shape == "flat" and ladder.max_step_fraction is None
     with pytest.raises(ValueError, match="non-finite"):
         threshold_ladders([_record({"pi": 0.0}, float("nan")), _record({"pi": 1.0}, 0.0)])
 

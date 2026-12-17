@@ -51,7 +51,7 @@ Eight functions, six constants.
     For each numeric dial, groups the non-error records by every other dial and builds a ladder per group with two or more levels. `readout` is any `TrialRecord -> float` (default `objective_score`); a non-finite read raises `ValueError`. ^threshold-ladders
 
 **ladder_from_rungs**`(dial, rungs, *, min_swing=MIN_SWING) -> ThresholdLadder`
-    Sorts the rungs by level and reads them (§ [The read](#the-read)). Refuses fewer than two rungs or a rung with no trials. ^ladder-from-rungs
+    Sorts the rungs by level and reads them (§ [The read](#the-read)). Refuses fewer than two rungs or a rung with no trials. Equal end means are flat whatever `min_swing`, `0` included. ^ladder-from-rungs
 
 **series_erosion**`(series) -> Optional[(Erosion, recovery_turns)]`
     The deepest drop of a per-turn-boundary series below its running peak, with `recovery_turns` = boundaries from the trough to the first that regains `RECOVERY_SHARE` of it (`None` if none does). `None` when the series never falls below its running peak; refuses an empty series. ^series-erosion
@@ -91,7 +91,7 @@ A frozen dataclass: one group's score along one dial. `ThresholdRung(level, valu
 
 **crossings**`: int` — more than one means the ladder is not monotone through the midpoint; `threshold` is the first crossing. ^crossings
 
-**max_step_fraction**`: Optional[float]` — `None` when flat. ^max-step-fraction
+**max_step_fraction**`: Optional[float]` — `None` when flat. A share of the net swing, so above 1 on a ladder that overshoots its end means (`crossings` > 1). ^max-step-fraction
 
 **direction** (property) — `flat` without a threshold, else `falls` or `rises` by the sign of the swing. ^direction
 
