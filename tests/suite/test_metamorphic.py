@@ -116,6 +116,42 @@ def test_probe_identity_catches_a_probe_that_touched_the_transcript():
     assert "objective_score" in (probe_identity(off, moved) or "")  # type: ignore[arg-type]
 
 
+def _probe_answering_measure_commit(leak: bool):
+    """``measure-commit`` that answers probes; with ``leak`` a probe runs the
+    agent's own policy, so the main line loses its measure turn."""
+    from alienbio.suite.agent import ScriptedAgent
+    from alienbio.suite.agents import _make_measure_commit_policy
+
+    class _Answers(ScriptedAgent):
+        def probe(self, text, observation=None):
+            if leak:
+                self.act(observation)
+            return "an answer"
+
+    return lambda spec: (lambda seed, dials: _Answers(_make_measure_commit_policy(), seed=seed))
+
+
+def test_the_probes_relation_is_vacuous_when_no_agent_answers_a_probe(tmp_path):
+    verdict = check("probes", SMALL, tmp_path)
+    assert verdict.ok and verdict.vacuous and "answers probes" in verdict.detail
+
+
+def test_the_probes_relation_holds_for_an_agent_whose_probes_stay_discarded(monkeypatch, tmp_path):
+    from alienbio.suite.agents import AGENTS
+
+    monkeypatch.setitem(AGENTS, "measure-commit", _probe_answering_measure_commit(leak=False))
+    verdict = check("probes", SMALL, tmp_path)
+    assert verdict.ok and not verdict.vacuous and "probe(s) answered" in verdict.detail
+
+
+def test_the_probes_relation_fails_when_a_probe_reaches_the_transcript(monkeypatch, tmp_path):
+    from alienbio.suite.agents import AGENTS
+
+    monkeypatch.setitem(AGENTS, "measure-commit", _probe_answering_measure_commit(leak=True))
+    verdict = check("probes", SMALL, tmp_path)
+    assert not verdict.ok and "action_log" in verdict.detail
+
+
 def test_score_twice_catches_a_map_the_store_does_not_reproduce(tmp_path):
     runs = Runs(load_spec(SMALL), tmp_path)
     out = runs.baseline()

@@ -244,10 +244,16 @@ def _check_probes(spec: ExperimentSpec, runs: Runs) -> Verdict:
     off = read_store(runs.baseline())
     on = read_store(runs.run("probes_on", on_spec))
     diff = compare_stores(off, on, fields=PROBE_INVARIANT_FIELDS)
-    fired = sum(len(line.get("probes") or ()) for line in on.values())
-    if diff is None and fired == 0:
-        return Verdict("probes", spec.name, True, "no probe fired (no turn ran)", vacuous=True)
-    return Verdict("probes", spec.name, diff is None, diff or f"{fired} probe(s) fired, transcript unchanged")
+    # Only a probe the agent was asked counts: an agent that is not a
+    # ProbeAgent (every scripted one) leaves an unanswered record, and a probe
+    # nobody answered cannot have touched the transcript.
+    answered = sum(
+        1 for line in on.values() for probe in line.get("probes") or ()
+        if probe.get("answer") is not None or probe.get("error")
+    )
+    if diff is None and answered == 0:
+        return Verdict("probes", spec.name, True, "no agent in play answers probes", vacuous=True)
+    return Verdict("probes", spec.name, diff is None, diff or f"{answered} probe(s) answered, transcript unchanged")
 
 
 def resume_identity(uninterrupted: Union[str, Path], resumed: Union[str, Path]) -> Optional[str]:

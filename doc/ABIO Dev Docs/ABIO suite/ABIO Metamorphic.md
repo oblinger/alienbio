@@ -22,7 +22,7 @@ Seven, in registry order.
 | `manifest_round` | spec → `manifest.json` → `spec_from_manifest` | the spec (`==` and `spec_to_dict`) |
 | `score_twice` | `aggregate` twice, and against the run's `map.json` | the map JSON and the report text |
 
-A relation with nothing to vary passes as *vacuous*: one axis to permute, `opaque_names` already swept, probes already declared.
+A relation with nothing to vary passes as *vacuous*: one axis to permute, `opaque_names` already swept, probes already declared, or no probe answered. `probes` counts only a probe record with an answer or an error: a scripted agent is not a `ProbeAgent`, so its records are unanswered and the identity is not put to the test; every catalog zero is vacuous here, and only an agent that answers probes (tests register one) can fail it.
 
 **Why the action log is not invariant under naming.** `survey-commit` walks its affordances in listed order, which is surface-name order under opaque names; at a tight turn budget it measures a different subset (exp05, exp10 at 4 turns). That is the agent reading the names it was given, and every score still agrees.
 
