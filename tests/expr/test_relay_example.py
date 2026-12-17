@@ -239,6 +239,21 @@ def test_the_mechanism_holds_across_the_whole_lever_range(heads, spec):
     assert (levels[target] / rest[target] - 1.0) * pulled < 0 and 0.0 < levels[target] < 10.0 * rest[target]
 
 
+def test_bio_verify_reaches_the_relay_contract_by_name(capsys):
+    """``bio verify relay`` from a fresh process: it said "no world contract
+    is declared" (exit 2), because only a loaded spec registered the
+    contract and it was not in ``EXAMPLE_CONTRACT_SPECS``, so neither the
+    CLI nor the CI contract sweep ever checked it."""
+    from alienbio.commands.verify_cmd import verify_command
+    from alienbio.suite.contracts import EXAMPLE_CONTRACT_SPECS, contract_names, ensure_contract
+
+    assert EXAMPLE_CONTRACT_SPECS["relay"] == "catalog/examples/relay/relay.yaml"
+    assert "relay" in contract_names()
+    assert [c["factors"] for c in ensure_contract("relay").cases] == [4, 8, 12]
+    assert verify_command(["relay", "--seeds", "1"]) == 0
+    assert "x 1 seeds: ok" in capsys.readouterr().out
+
+
 def test_the_drafted_world_keeps_its_declared_contract(spec):
     """The single-pull table is a WorldContract: `bio verify relay` checks it
     per lever through the runner's own Intervene semantics."""

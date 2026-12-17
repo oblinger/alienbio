@@ -43,7 +43,7 @@ All three solvers start with the same survey: each supply tripled alone for one 
 |---|---|
 | `helpers._task` | a whole-mechanism answer (curriculum rung 4) on a neutral world |
 | `factors` | network size as the difficulty axis, growing the inference: passed-on responses and double routes per world |
-| `relay_contract` | a catalog example declaring a `WorldContract` (`bio verify relay` once the spec is loaded) |
+| `relay_contract` | a catalog example declaring a `WorldContract` (`bio verify relay`, listed in `alienbio.suite.contracts.EXAMPLE_CONTRACT_SPECS`) |
 | `relay_hold_gate`, `hold_commit` | a controlled multi-lever experiment as the intended route |
 | `relay_range_gate` | saturating typed modulation (hill / inhibitor): the mechanism holds under knock-outs and at the lever caps |
 

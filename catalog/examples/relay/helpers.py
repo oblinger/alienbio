@@ -22,7 +22,7 @@ from alienbio.infra.draws import uniform_draw
 from alienbio.infra.mk import mk
 from alienbio.suite.agent import ActionOutcome, Commit, Intervene, ReasoningStep, Wait
 from alienbio.suite.brief import TaskBrief
-from alienbio.suite.contracts import WORLD_CONTRACTS, ContractDecl, Effect, LeverClaim, WorldContract, check_contract
+from alienbio.suite.contracts import Effect, LeverClaim, WorldContract, check_contract, world_contract
 from alienbio.suite.dist import Seed
 from alienbio.suite.experiment import AGENTS, Draft
 from alienbio.suite.observation import Observation, full_observation
@@ -359,6 +359,7 @@ def _task(d: Mapping[str, Any], turn: SimConfig, passive_drift: Optional[float],
 
 # ---- the gates: the intended regime, stated as refusals -------------------
 
+@world_contract("relay", cases=tuple({"factors": n, "max_turns": 100, "sim_steps": 50} for n in (4, 8, 12)))
 def relay_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
     """The single-pull table as a :class:`WorldContract`, read off the
     oracle: each supply, held alone at :data:`PULL` times its rate for one
@@ -382,13 +383,6 @@ def relay_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
                 effects.append(Effect(pool, "up" if shift > 0 else "down", read="final", band=band))
         claims.append(LeverClaim(lever, PULL * float(world.chemistry.reactions[lever].rate), tuple(effects)))
     return WorldContract(horizon=turn, levers=tuple(claims), bounded=tuple(sorted(rest)))
-
-
-#: ``bio verify relay`` (once a spec has loaded this file): the declared
-#: contract and the dial vectors it is drafted at.
-WORLD_CONTRACTS["relay"] = ContractDecl(
-    "relay", relay_contract, tuple({"factors": n, "max_turns": 100, "sim_steps": 50} for n in (4, 8, 12))
-)
 
 
 @fn(summary="the untouched world and its null twin never move over `sim`; refuses a design a do-nothing agent could read")

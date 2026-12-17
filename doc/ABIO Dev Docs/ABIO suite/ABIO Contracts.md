@@ -55,7 +55,7 @@ The claims a drafter's oracle makes about its world, stated once per head and ch
     Drafter heads registered from an `alienbio` module with no contract. ^missing-contracts
 
 **EXAMPLE_CONTRACT_SPECS**`: dict[str, str]`
-    Example head → the spec (repo-relative) whose `_includes_` registers the head and its contract: `regulator` → `catalog/examples/regulator/regulator.yaml`. `contract_names()` is these plus `WORLD_CONTRACTS`; `bio verify --list|--all` walks it. ^example-specs
+    Example head → the spec (repo-relative) whose `_includes_` registers the head and its contract: `regulator` → `catalog/examples/regulator/regulator.yaml`, `relay` → `catalog/examples/relay/relay.yaml`. `contract_names()` is these plus `WORLD_CONTRACTS`; `bio verify --list|--all` walks it. ^example-specs
 
 **ensure_contract**`(drafter) -> ContractDecl`
     The declaration, after loading the example's spec when the head is listed and not yet registered; `ContractError` when none is declared. `verify_draft` and `verify_drafter` go through it, so `bio verify regulator` works in a fresh process. ^ensure-contract
