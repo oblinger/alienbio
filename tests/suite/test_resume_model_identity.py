@@ -82,3 +82,13 @@ def test_the_manifest_stamps_the_identity_the_resume_compares():
     spec = load_spec(REPO_ROOT / "catalog/experiments/exp04-first-live.yaml")
     manifest = store._build_manifest(spec, 1, "t")
     assert {k: manifest[k] for k in store.model_identity(spec)} == store.model_identity(spec)
+
+
+def test_a_scripted_store_resumes_after_the_directive_changes(tmp_path, monkeypatch):
+    from alienbio.suite.spec import ExperimentSpec
+
+    spec = ExperimentSpec(name="scripted", axes=(("rung", ("single",)),), drafter="conflict", agent="idle",
+                          trials_per_condition=1, base_seed=1, fixed_dials={"levers": []})
+    run_experiment(spec, out_dir=str(tmp_path / "run"))
+    monkeypatch.setattr(store, "DEFAULT_DIRECTIVE", "another system prompt")
+    assert preflight(spec, out_dir=str(tmp_path / "run"), resume=True).refusal is None

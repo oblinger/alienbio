@@ -1692,13 +1692,18 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
         # code too: neither is in the spec the drift check reads, so a resume
         # after the pin moved put two models in one cell and restamped the
         # manifest with the second. Every field the prior manifest stamped
-        # (non-null) must match what this press would stamp.
+        # (non-null) must match what this press would stamp — with an llm in
+        # play only: no scripted agent reads the directive, so its hash
+        # moving says nothing about a scripted store.
         from .store import model_identity
 
+        llm_in_play = "llm" in agent_kinds_in_play(spec)
         moved_identity = [
             f"{key} {prior_value!r} (this press: {current_value!r})"
             for key, current_value in model_identity(spec).items()
-            if (prior_value := prior_manifest.get(key)) is not None and prior_value != current_value
+            if llm_in_play
+            and (prior_value := prior_manifest.get(key)) is not None
+            and prior_value != current_value
         ]
         if moved_identity:
             raise ValueError(
