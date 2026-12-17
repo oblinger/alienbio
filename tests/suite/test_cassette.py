@@ -207,6 +207,69 @@ def test_a_recorded_provider_error_replays_through_the_retry_path(monkeypatch, t
     assert result.ok, result.problems
 
 
+def _sdk_error(name: str, message: str, status_code=None) -> BaseException:
+    """An instance of the installed SDK's own exception class (skipped when
+    the ``llm`` extra is absent), built without an HTTP response."""
+    anthropic = pytest.importorskip("anthropic")
+    if not hasattr(anthropic, name):
+        pytest.skip("a stub anthropic module is installed")
+    cls = getattr(anthropic, name)
+    exc = cls.__new__(cls)
+    Exception.__init__(exc, message)
+    exc.message, exc.body = message, None
+    if status_code is not None:
+        exc.status_code = status_code
+    return exc
+
+
+SDK_TIMEOUT = (
+    "Request timed out or interrupted. This could be due to a network timeout, dropped connection, "
+    "or request cancellation. See https://docs.anthropic.com/en/api/errors#long-requests for more details."
+)
+
+
+@pytest.mark.parametrize(
+    "name,message,status_code",
+    [
+        ("OverloadedError", "Error code: 529 - overloaded", 529),
+        ("ServiceUnavailableError", "Error code: 503 - unavailable", 503),
+        ("DeadlineExceededError", "Error code: 504 - deadline", 504),
+        ("APITimeoutError", SDK_TIMEOUT, None),
+    ],
+)
+def test_a_real_sdk_error_the_mirrors_lack_replays_in_its_retry_bucket(monkeypatch, tmp_path, name, message, status_code):
+    """The live run retries these (5xx status / connection); a replay must
+    land the rebuilt exception in the same bucket, with the same text."""
+    exc = _sdk_error(name, message, status_code)
+    seen = {"n": 0}
+
+    def provider(directive, context, seed):
+        seen["n"] += 1
+        if seen["n"] == 3:
+            raise exc
+        return _fake(directive, context, seed)
+
+    path, doc, _stub = _record(monkeypatch, tmp_path, provider=provider)
+    (error,) = [c["error"] for c in doc["calls"] if "error" in c]
+    assert error["class"] == name
+    events = [e for r in doc["records"] for e in r["usage"]["events"]]
+    assert len(events) == 1 and events[0]["message"] == message[:200]
+    _no_provider(monkeypatch)
+    monkeypatch.setattr(llm_mod, "_sleep", lambda s: None)
+    result = replay_cassette(path, _spec(), out_dir=str(tmp_path / "rep"))
+    assert result.ok, result.problems
+
+
+def test_a_recorded_error_without_its_mro_is_refused_at_read(monkeypatch, tmp_path):
+    flaky = FlakyProvider(_fake, kinds=["rate_limit"], calls=[0])
+    path, doc, _stub = _record(monkeypatch, tmp_path, provider=flaky)
+    broken = json.loads(json.dumps(doc))
+    next(c for c in broken["calls"] if "error" in c)["error"].pop("mro")
+    write_cassette(path, broken)
+    with pytest.raises(CassetteError, match="carries no MRO name list"):
+        read_cassette(path)
+
+
 # ---------------------------------------------------------------------------
 # Divergence is a refusal naming the first difference
 # ---------------------------------------------------------------------------
