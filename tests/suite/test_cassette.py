@@ -274,7 +274,7 @@ def test_a_recorded_error_without_its_mro_is_refused_at_read(monkeypatch, tmp_pa
     broken = json.loads(json.dumps(doc))
     next(c for c in broken["calls"] if "error" in c)["error"].pop("mro")
     write_cassette(path, broken)
-    with pytest.raises(CassetteError, match="carries no MRO name list"):
+    with pytest.raises(CassetteError, match="'error.mro' missing or not a non-empty list"):
         read_cassette(path)
 
 
@@ -467,6 +467,22 @@ def test_replaying_recorded_rate_limits_does_not_sleep(monkeypatch, tmp_path):
         (lambda d: d["calls"][1].__setitem__("index", 7), "call 1: 'index' is 7"),
         (lambda d: d["calls"][0].pop("response"), "call 0: carries neither or both"),
         (lambda d: d["calls"][0]["request"].__setitem__("model", "some-other-model"), "call 0: its key is not the hash"),
+        # A recorded error or usage counter the replay could not rebuild, and a
+        # tool_use block with no action object, failed mid-replay
+        # (AttributeError / KeyError / ValueError) or replayed as another trial.
+        (lambda d: (d["calls"][0].pop("response"), d["calls"][0].__setitem__("error", 3)), "call 0: 'error' is not an object"),
+        (lambda d: (d["calls"][0].pop("response"), d["calls"][0].__setitem__("error", {"mro": ["RateLimitError"]})),
+         "call 0: 'error.message' missing"),
+        (lambda d: (d["calls"][0].pop("response"),
+                    d["calls"][0].__setitem__("error", {"mro": ["RateLimitError"], "message": "m", "status_code": "x"})),
+         "call 0: 'error.status_code' is not an int"),
+        (lambda d: d["calls"][0]["response"].__setitem__("usage", {}), "call 0: 'response.usage.input_tokens' missing"),
+        (lambda d: d["calls"][0]["response"]["usage"].__setitem__("output_tokens", "many"),
+         "call 0: 'response.usage.output_tokens' missing or not"),
+        (lambda d: d["calls"][0]["response"]["usage"].__setitem__("cache_read_input_tokens", -1),
+         "call 0: 'response.usage.cache_read_input_tokens' is not"),
+        (lambda d: _tool_block(d).__setitem__("input", "x"), "is a tool_use block whose 'input'"),
+        (lambda d: _tool_block(d).pop("input"), "is a tool_use block whose 'input'"),
     ],
 )
 def test_a_malformed_or_rekey_less_call_entry_is_refused_at_read(monkeypatch, tmp_path, mutate, why):
@@ -478,6 +494,31 @@ def test_a_malformed_or_rekey_less_call_entry_is_refused_at_read(monkeypatch, tm
     path.write_text(json.dumps(broken))
     with pytest.raises(CassetteError, match=why):
         read_cassette(path)
+
+
+def _tool_block(doc):
+    """The first recorded tool_use block."""
+    return next(b for c in doc["calls"] for b in c.get("response", {}).get("content", []) if b["type"] == "tool_use")
+
+
+def test_the_writability_precheck_keeps_a_users_tmp_file_and_takes_back_its_folders(monkeypatch, tmp_path):
+    """C-3: the precheck probed under a fixed ``<cassette>.tmp`` (deleting a
+    user's file of that name) and left the folders it created behind when
+    the record then refused before the first call."""
+    stub = _Stub(_fake)
+    stub.install(monkeypatch)
+    (tmp_path / "c.json.tmp").write_text("precious")
+    with pytest.raises(ValueError, match="unknown dial"):
+        record_cassette(_spec(fixed_dials={"bogus_dial": 1}), tmp_path / "c.json", out_dir=str(tmp_path / "rec"))
+    assert (tmp_path / "c.json.tmp").read_text() == "precious"
+    with pytest.raises(ValueError, match="unknown dial"):
+        record_cassette(_spec(fixed_dials={"bogus_dial": 1}), tmp_path / "new" / "deep" / "c.json",
+                        out_dir=str(tmp_path / "rec2"))
+    assert not (tmp_path / "new").exists() and stub.requests == []
+    # a successful record keeps the user's file too, and leaves no probe or temp file
+    path, _doc, _stub = _record(monkeypatch, tmp_path)
+    assert sorted(p.name for p in path.parent.iterdir() if "c.json" in p.name) == ["c.json", "c.json.tmp"]
+    assert (tmp_path / "c.json.tmp").read_text() == "precious"
 
 
 def test_leaves_of_different_json_types_diverge():
@@ -499,7 +540,7 @@ def test_an_unwritable_destination_is_refused_before_any_call(monkeypatch, tmp_p
     assert stub.requests == []
     # and a writable one leaves no probe file behind
     path, _doc, _stub = _record(monkeypatch, tmp_path / "ok")
-    assert sorted(p.name for p in path.parent.iterdir() if p.name.startswith("c.json")) == ["c.json"]
+    assert sorted(p.name for p in path.parent.iterdir() if "c.json" in p.name) == ["c.json"]
 
 
 def test_secret_findings_reach_tuples_and_mapping_keys():

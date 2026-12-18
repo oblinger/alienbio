@@ -474,9 +474,17 @@ def write_cassette(path: Path, doc: Mapping[str, Any]) -> None:
         raise CassetteError(f"cassette {path}: refused — it would carry a credential at {found[:3]}")
     text = json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text)
-    os.replace(tmp, path)
+    # A fresh unique sibling, never a fixed ``<path>.tmp``: a file of that
+    # name may be the user's, and replacing it would lose it.
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 
 def record_cassette(
@@ -506,14 +514,35 @@ def record_cassette(
             credential, or the run failed after calls were captured.
         FileExistsError: ``cassette`` already exists (never overwritten).
     """
-    from .experiment import run_experiment
-
     violation = cassette_violation(spec)
     if violation is not None:
         raise CassetteError(f"bio record: refused — {violation}")
     if cassette.exists():
         raise FileExistsError(f"bio record: {cassette} already exists; a cassette is never overwritten")
-    _check_writable(cassette)
+    created = _check_writable(cassette)
+    try:
+        return _record_into(spec, cassette, out_dir=out_dir, progress=progress, notes=notes)
+    except BaseException:
+        # Refused before the first call (an unserializable spec, a credential,
+        # a preflight refusal): nothing was written, so neither is a folder
+        # the precheck made. Once a call is captured the rescue path owns
+        # the failure and the cassette's folder may hold what it wrote.
+        if not cassette.exists():
+            _remove_created(created)
+        raise
+
+
+def _record_into(
+    spec: ExperimentSpec,
+    cassette: Path,
+    *,
+    out_dir: Optional[str],
+    progress: Optional[Callable[[str], None]],
+    notes: Optional[Callable[[str], None]],
+) -> dict[str, Any]:
+    """:func:`record_cassette` past its precheck."""
+    from .experiment import run_experiment
+
     source = spec.source or {}
     head = {
         "format": CASSETTE_FORMAT,
@@ -553,18 +582,42 @@ def record_cassette(
     return doc
 
 
-def _check_writable(cassette: Path) -> None:
+def _check_writable(cassette: Path) -> list[Path]:
     """Refuse before any paid call when ``cassette`` could not be written:
-    create its folder and the ``.tmp`` sibling :func:`write_cassette` uses,
-    then remove the sibling. Discovering an unwritable destination only after
-    the run would have spent the whole capture."""
-    probe = cassette.with_name(cassette.name + ".tmp")
+    create its folder and write then remove a probe file beside it, under a
+    fresh unique name (a fixed ``<cassette>.tmp`` would delete a file of that
+    name the user already had). Discovering an unwritable destination only
+    after the run would have spent the whole capture.
+
+    Returns the folders this call created, deepest first, so a refusal
+    before the first call can take them away again (:func:`_remove_created`)."""
+    created: list[Path] = []
+    parent = cassette.parent
+    while not parent.exists():
+        created.append(parent)
+        if parent.parent == parent:
+            break
+        parent = parent.parent
     try:
         cassette.parent.mkdir(parents=True, exist_ok=True)
-        probe.write_text("")
-        probe.unlink()
+        fd, probe = tempfile.mkstemp(prefix=f".{cassette.name}.", suffix=".probe", dir=cassette.parent)
+        os.close(fd)
+        os.unlink(probe)
     except OSError as exc:
+        _remove_created(created)
         raise CassetteError(f"bio record: refused before any call — {cassette} cannot be written ({exc})") from exc
+    return created
+
+
+def _remove_created(created: list[Path]) -> None:
+    """Remove the folders :func:`_check_writable` created (deepest first),
+    each only while it is still empty: a refusal before the first call
+    leaves the tree as it found it, and never takes anything else with it."""
+    for folder in created:
+        try:
+            folder.rmdir()
+        except OSError:
+            return  # not empty (or already gone): leave it and every ancestor
 
 
 def _rescue(cassette: Path, head: Mapping[str, Any], calls: list[dict[str, Any]], records_path: Path) -> tuple[Path, int]:
@@ -605,6 +658,57 @@ def read_cassette(path: Path) -> dict[str, Any]:
     return doc
 
 
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _response_problem(response: Any) -> Optional[str]:
+    """Why a recorded response would not replay as the SDK ``Message`` the
+    provider fn reads (:func:`response_to_dict`'s shape), or ``None``: the
+    usage counters are what the meter adds and the price multiplies, and a
+    ``tool_use`` block's ``input`` is the action — a string there, or a
+    counter of ``"many"``, failed mid-replay or replayed as a different
+    trial instead of naming the entry."""
+    if not isinstance(response, dict) or not isinstance(response.get("usage"), dict):
+        return "'response' is not an object with a 'usage' object"
+    usage = response["usage"]
+    for name in ("input_tokens", "output_tokens"):
+        if not _is_count(usage.get(name)):
+            return f"'response.usage.{name}' missing or not a non-negative int"
+    for name in ("cache_read_input_tokens", "cache_creation_input_tokens"):
+        if name not in usage:
+            return f"'response.usage.{name}' missing"
+        if usage[name] is not None and not _is_count(usage[name]):
+            return f"'response.usage.{name}' is not a non-negative int or null"
+    content = response.get("content")
+    if not isinstance(content, list) or not all(isinstance(b, dict) and isinstance(b.get("type"), str) for b in content):
+        return "'response.content' is not a list of typed blocks"
+    for j, block in enumerate(content):
+        if block["type"] != "tool_use":
+            continue
+        if not isinstance(block.get("input"), dict):
+            return f"'response.content[{j}]' is a tool_use block whose 'input' is missing or not an object"
+        if not isinstance(block.get("name"), str):
+            return f"'response.content[{j}]' is a tool_use block whose 'name' is missing or not a string"
+    return None
+
+
+def _error_problem(error: Any) -> Optional[str]:
+    """Why a recorded provider error could not be rebuilt
+    (:func:`error_from_dict`), or ``None``."""
+    if not isinstance(error, dict):
+        return f"'error' is not an object ({type(error).__name__})"
+    names = error.get("mro")
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+        return "'error.mro' missing or not a non-empty list of class names"
+    if not isinstance(error.get("message"), str):
+        return "'error.message' missing or not a string"
+    status = error.get("status_code")
+    if status is not None and (not isinstance(status, int) or isinstance(status, bool)):
+        return "'error.status_code' is not an int or null"
+    return None
+
+
 def _call_entry_problem(call: Any, position: int) -> Optional[str]:
     """Why one cassette call entry is malformed, or ``None``. Checked at read
     so a hand-edited cassette fails naming the entry rather than as a
@@ -627,14 +731,13 @@ def _call_entry_problem(call: Any, position: int) -> Optional[str]:
     if ("response" in call) == ("error" in call):
         return "carries neither or both of 'response' and 'error'; exactly one"
     if "response" in call:
-        response = call["response"]
-        if not isinstance(response, dict) or not isinstance(response.get("usage"), dict):
-            return "'response' is not an object with a 'usage' object"
-        content = response.get("content")
-        if not isinstance(content, list) or not all(
-            isinstance(b, dict) and isinstance(b.get("type"), str) for b in content
-        ):
-            return "'response.content' is not a list of typed blocks"
+        problem = _response_problem(call["response"])
+        if problem is not None:
+            return problem
+    else:
+        problem = _error_problem(call["error"])
+        if problem is not None:
+            return problem
     try:
         key = request_key(call["request"], call["seed"])
     except (TypeError, ValueError) as exc:
