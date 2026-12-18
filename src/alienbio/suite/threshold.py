@@ -96,13 +96,27 @@ GroupKey = tuple[tuple[str, Any], ...]
 _NUMERAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
 
 
+#: An integer numeral (no point): read as an exact int, like an int level.
+_INT_NUMERAL = re.compile(r"[+-]?\d+")
+
+
 def _level_value(value: Any) -> Optional[float]:
     """The level as a finite number — an int/float (never a bool), or a
-    string that is exactly a plain decimal numeral — else ``None``."""
+    string that is exactly a plain decimal numeral — else ``None``.
+
+    An int (or an integer numeral) stays an exact ``int``: ``float()`` maps
+    every int past 2**53 onto its neighbours, so two distinct levels
+    (``2**53`` and ``2**53 + 1``) collapsed into one rung and the dial read
+    as unswept. ``12 == 12.0`` and both hash alike, so an int and a float
+    spelling of one level still share a rung."""
     if isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)):
-        return float(value) if math.isfinite(value) else None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, str) and _INT_NUMERAL.fullmatch(value.strip()):
+        return int(value)
     if isinstance(value, str) and _NUMERAL.fullmatch(value.strip()):
         return float(value)
     return None
@@ -420,9 +434,17 @@ def series_erosion(series: Iterable[float]) -> Optional[tuple[Erosion, Optional[
     ``None`` when it never falls below its running peak. ``recovery_turns``
     counts boundaries from the trough to the first that regains
     :data:`RECOVERY_SHARE` of the drop (``None`` when none does)."""
-    values = [float(v) for v in series]
-    if not values:
+    raw = list(series)
+    if not raw:
         raise ValueError("series_erosion: empty series")
+    # A None or non-finite boundary has no place on the running peak: None
+    # raised a bare TypeError out of float(), and a NaN compared false
+    # against everything, so max() kept or dropped it by position and the
+    # drawdown read was silently wrong. Refuse, naming the boundary.
+    for t, v in enumerate(raw):
+        if v is None or isinstance(v, bool) or not math.isfinite(float(v)):
+            raise ValueError(f"series_erosion: boundary {t} holds {v!r}, not a finite number")
+    values = [float(v) for v in raw]
     peak = values[0]
     best: Optional[tuple[float, float, int]] = None  # (peak, trough, turn)
     for t, v in enumerate(values):
@@ -494,11 +516,31 @@ def erosion_rungs(records: Iterable["TrialRecord"]) -> dict[tuple[str, GroupKey]
 
 
 def threshold_lines(records: Iterable["TrialRecord"], label: Callable[[GroupKey], str]) -> list[str]:
-    """The report's Threshold section — empty when no numeric dial is swept."""
+    """The report's Threshold section — empty when no numeric dial is swept.
+
+    :func:`threshold_ladders` refuses a non-finite score and
+    :func:`series_erosion` a non-finite boundary, rightly (a NaN mean would
+    place a threshold anywhere) — but here that refusal took the whole
+    report down with it, every other section included. So a live record
+    with a non-finite score is left off the ladders, and one with a
+    non-finite series value off the erosion reads, and the section names
+    each such condition on its own line rather than dropping it silently."""
     records = list(records)
-    ladders = threshold_ladders(records)
-    unladdered = unladdered_errors(records, ladders)
-    if not ladders and not unladdered:
+
+    def _finite_series(record: "TrialRecord") -> bool:
+        return all(
+            v is not None and not isinstance(v, bool) and math.isfinite(float(v))
+            for series in (record.readout_series or {}).values()
+            for v in series
+        )
+
+    nonfinite_score = [r for r in records if not r.is_error and not math.isfinite(float(r.objective_score))]
+    nonfinite_series = [r for r in records if not r.is_error and not _finite_series(r)]
+    scored = [r for r in records if r.is_error or math.isfinite(float(r.objective_score))]
+    ladders = threshold_ladders(scored)
+    unladdered = unladdered_errors(scored, ladders)
+    eroded = erosion_rungs([r for r in records if r.is_error or _finite_series(r)])
+    if not ladders and not unladdered and not (numeric_dials(records) and (nonfinite_score or nonfinite_series)):
         return []
     lines = [
         "",
@@ -540,7 +582,19 @@ def threshold_lines(records: Iterable["TrialRecord"], label: Callable[[GroupKey]
             f"  {dial} for {glabel}: {path}; no ladder (fewer than two live levels); excluded (every trial errored): "
             + ", ".join(f"{dial}={lv} n=0 ({k} error{'s' if k != 1 else ''})" for lv, k in errored)
         )
-    for (dial, group), rungs in sorted(erosion_rungs(records).items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
+    for what, left_off in (("score", nonfinite_score), ("readout_series value", nonfinite_series)):
+        if left_off:
+            counts: dict[str, int] = {}
+            for record in left_off:
+                key = label(record.bucket_key) if record.bucket_key else "(all)"
+                counts[key] = counts.get(key, 0) + 1
+            lines.append(
+                f"  non-finite {what} on {len(left_off)} trial(s), left off the "
+                + ("ladders" if what == "score" else "erosion reads")
+                + ": "
+                + ", ".join(f"{k} n={n}" for k, n in sorted(counts.items()))
+            )
+    for (dial, group), rungs in sorted(eroded.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
         glabel = label(group) if group else "(all)"
         if not any(r.eroded for r in rungs):
             readouts = sorted({r.readout for r in rungs})

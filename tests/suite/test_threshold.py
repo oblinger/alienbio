@@ -223,3 +223,44 @@ def test_a_cliff_with_a_small_rebound_keeps_its_threshold(means):
     records = [_record({"pi": p}, v) for p, v in zip(levels, means) for _ in range(2)]
     (_, ladder), = threshold_ladders(records).items()
     assert ladder.direction != "non-monotone" and ladder.threshold is not None
+
+
+def test_a_non_finite_score_is_named_on_the_section_not_a_crash_of_the_report():
+    """Row 1444: threshold_lines raised on one NaN score (a scorer passes
+    its float through), taking the whole report down. The trial is left off
+    the ladder and named; the ladder reads the finite trials."""
+    records = [
+        _record({"pi": 0.0}, 1.0), _record({"pi": 0.0}, float("nan")),
+        _record({"pi": 1.0}, 0.0), _record({"pi": 1.0}, 0.0),
+    ]
+    text = "\n".join(threshold_lines(records, _label))
+    assert "non-finite score on 1 trial(s), left off the ladders: pi=0.0 n=1" in text
+    assert "pi for (all): 0: 1.00 -> 1: 0.00; falls" in text
+    with pytest.raises(ValueError, match="non-finite"):
+        threshold_ladders(records)  # the API itself still refuses
+
+
+def test_a_non_finite_series_value_is_refused_by_name_and_named_in_the_report():
+    """Row 1444: a None boundary raised a bare TypeError out of float(), and
+    a NaN one was silently misread by the running peak."""
+    with pytest.raises(ValueError, match="boundary 1 holds None"):
+        series_erosion((1.0, None, 0.5))
+    with pytest.raises(ValueError, match="boundary 1 holds nan"):
+        series_erosion((1.0, float("nan"), 0.5))
+    records = [
+        _record({"pi": 0.0}, 1.0, series={"x": (1.0, 0.5, 1.0)}),
+        _record({"pi": 1.0}, 0.0, series={"x": (1.0, float("nan"), 1.0)}),
+    ]
+    text = "\n".join(threshold_lines(records, _label))
+    assert "non-finite readout_series value on 1 trial(s), left off the erosion reads: pi=1.0 n=1" in text
+
+
+def test_integer_levels_past_two_to_the_53_stay_distinct():
+    """Row 1444: float() collapsed 2**53 and 2**53 + 1 into one level, so
+    the dial read as unswept."""
+    big = 2**53
+    records = [_record({"n": big}, 1.0), _record({"n": big + 1}, 0.0)]
+    assert numeric_dials(records) == ["n"]
+    assert numeric_dials([_record({"n": str(big)}, 1.0), _record({"n": str(big + 1)}, 0.0)]) == ["n"]
+    (_, ladder), = threshold_ladders(records).items()
+    assert [r.level for r in ladder.rungs] == [big, big + 1]
