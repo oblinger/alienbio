@@ -567,3 +567,40 @@ def test_a_tool_use_block_without_a_name_reads_and_the_cassette_is_world_readabl
     _tool_block(nameless).pop("name", None)
     path.write_text(json.dumps(nameless))
     assert read_cassette(path)["calls"] == nameless["calls"]
+
+
+def test_a_call_whose_channel_or_turn_differs_from_the_cassettes_diverges():
+    """Row 1444: replay compared only the request key, so a call reaching
+    the recorded request from another channel or turn replayed green."""
+    from alienbio.suite.cassette import CassetteSession, request_key
+
+    req = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+    resp = {"content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "model": "m",
+            "usage": {"input_tokens": 1, "output_tokens": 1,
+                      "cache_read_input_tokens": None, "cache_creation_input_tokens": None}}
+    entry = {"key": request_key(req, 7), "channel": "main", "turn": 1, "seed": 7, "request": req,
+             "response": resp, "index": 0}
+    CassetteSession("replay", calls=[dict(entry)]).call(req, seed=7, context={"turn": 1}, live=None)
+    for context, label in (({"turn": 2}, "turn"), ({"turn": 1, "probe": "q"}, "channel")):
+        session = CassetteSession("replay", calls=[dict(entry)])
+        with pytest.raises(Exception, match=f"the call's {label} differs"):
+            session.call(req, seed=7, context=context, live=None)
+        assert session.divergence is not None and f"{label} differs" in session.divergence
+
+
+def test_a_spec_key_added_after_capture_reads_at_its_default_not_as_drift(monkeypatch, tmp_path):
+    """Row 1444: a key spec_to_dict gained after a cassette was captured
+    read as drift on every standing cassette (and refused --update-records).
+    Absent at its default is no drift; a key this build no longer writes is."""
+    path, doc, _stub = _record(monkeypatch, tmp_path)
+    old = json.loads(path.read_text())
+    assert old["spec"]["expected_cache_hit_rate"] == 0.0
+    del old["spec"]["expected_cache_hit_rate"]
+    path.write_text(json.dumps(old))
+    _no_provider(monkeypatch)
+    result = replay_cassette(path, _spec(), out_dir=str(tmp_path / "rep"), update_records=True)
+    assert result.ok and not any("spec differs" in n for n in result.notes)
+    old["spec"]["retired_key"] = 3
+    path.write_text(json.dumps(old))
+    result = replay_cassette(path, _spec(), out_dir=str(tmp_path / "rep2"))
+    assert any("spec.retired_key" in n for n in result.notes)

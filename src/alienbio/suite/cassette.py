@@ -354,6 +354,17 @@ class CassetteSession:
                 detail = _describe(found) if found is not None else "keys differ"
                 self.divergence = f"{where}: the request differs from the cassette's — {detail.lstrip('.')}"
                 raise CassetteDivergence(self.divergence)
+            # The key covers the request and seed only. The recorded channel
+            # and turn say which call this was; a replay that reaches the
+            # same request from another channel or turn is not the recorded
+            # call sequence, and answering it would replay green regardless.
+            for label, fresh_value in (("channel", channel), ("turn", turn)):
+                if entry[label] != fresh_value or type(entry[label]) is not type(fresh_value):
+                    self.divergence = (
+                        f"{where}: the request matches but the call's {label} differs — "
+                        f"cassette {entry[label]!r} vs replay {fresh_value!r}"
+                    )
+                    raise CassetteDivergence(self.divergence)
             self._cursor += 1
         if "error" in entry:
             raise error_from_dict(entry["error"])
@@ -781,6 +792,30 @@ class ReplayResult:
         return not self.problems
 
 
+def _recorded_spec(recorded: Mapping[str, Any], cassette: Path) -> dict[str, Any]:
+    """The cassette's recorded spec as THIS build serializes it: read back
+    through :func:`spec_from_dict` (which defaults an absent key exactly as
+    the class does) and :func:`spec_to_dict` again, so a field added to
+    ``spec_to_dict`` after the cassette was captured reads at its default,
+    not as drift on every standing cassette. A recorded key this build no
+    longer serializes is kept as recorded, so it still reads as drift.
+
+    Raises:
+        CassetteError: the recorded spec no longer loads in this build.
+    """
+    from .spec import spec_from_dict
+
+    try:
+        loaded = spec_from_dict(recorded, validation="recorded")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise CassetteError(f"cassette {cassette}: its recorded spec no longer loads ({exc}); re-record it") from exc
+    normalized = json.loads(_canonical(spec_to_dict(loaded)))
+    for key, value in recorded.items():
+        if key not in normalized:
+            normalized[key] = value
+    return normalized
+
+
 def replay_cassette(
     cassette: Path,
     spec: Optional[ExperimentSpec] = None,
@@ -810,7 +845,7 @@ def replay_cassette(
     if violation is not None:
         raise CassetteError(f"bio replay: refused — {violation}")
     notes: list[str] = []
-    drift = _first_divergence(doc["spec"], json.loads(_canonical(spec_to_dict(spec))), "spec")
+    drift = _first_divergence(_recorded_spec(doc["spec"], cassette), json.loads(_canonical(spec_to_dict(spec))), "spec")
     if drift is not None:
         if update_records:
             # --update-records follows a record change under the SAME spec;
