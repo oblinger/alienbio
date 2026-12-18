@@ -251,11 +251,14 @@ def ladder_from_rungs(dial: str, rungs: Iterable[ThresholdRung], *, min_swing: f
         # The ends agree, an interior rung does not: no midpoint to cross,
         # so no threshold — reported by its interior extreme.
         return ThresholdLadder(dial, tuple(ordered), swing, None, None, None, 0, None, spread, extreme)
-    if extreme is not None and _outside_ends(means, extreme[1]) >= min_swing:
+    if extreme is not None and _outside_ends(means, extreme[1]) >= max(min_swing, CLIFF_SHARE * abs(swing)):
         # The ends differ, but an interior rung overshoots both by at least
-        # the minimum swing (1.00 -> 0.00 -> 0.00 -> 0.85): the midpoint of
-        # the ends is crossed on the way into the trough, so a threshold
-        # there would call a collapse-and-recovery a cliff.
+        # the minimum swing and by a real share of the swing (1.00 -> 0.00
+        # -> 0.00 -> 0.85): the midpoint of the ends is crossed on the way
+        # into the trough, so a threshold there would call a
+        # collapse-and-recovery a cliff. Measured against the swing too: a
+        # cliff with a small rebound (1.0 -> 1.0 -> 0.0 -> 0.0 -> 0.12) has
+        # a threshold, and an absolute 0.1 bar took it away.
         return ThresholdLadder(dial, tuple(ordered), swing, None, None, None, 0, None, spread, extreme)
     threshold, bracket, crossings = _crossing(levels, means)
     steps = [(b - a) / swing for a, b in zip(means, means[1:])]

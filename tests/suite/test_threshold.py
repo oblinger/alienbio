@@ -212,3 +212,14 @@ def test_errored_levels_get_a_line_when_no_ladder_forms():
     assert threshold_ladders(one) == {}
     text = "\n".join(threshold_lines(one, _label))
     assert "pi for (all): 0: 1.00; no ladder (fewer than two live levels); excluded (every trial errored): pi=1 n=0 (1 error)" in text
+
+
+@pytest.mark.parametrize("means", [(1.0, 1.0, 0.0, 0.0, 0.12), (0.0, 0.10, 0.90, 1.0, 0.88)])
+def test_a_cliff_with_a_small_rebound_keeps_its_threshold(means):
+    """Round-2 verifier: the overshoot bar was an absolute 0.1, so a cliff
+    of 0.88 with a 0.12 rebound read non-monotone with no threshold. The
+    rebound must also be a real share of the swing (CLIFF_SHARE)."""
+    levels = [i / (len(means) - 1) for i in range(len(means))]
+    records = [_record({"pi": p}, v) for p, v in zip(levels, means) for _ in range(2)]
+    (_, ladder), = threshold_ladders(records).items()
+    assert ladder.direction != "non-monotone" and ladder.threshold is not None
