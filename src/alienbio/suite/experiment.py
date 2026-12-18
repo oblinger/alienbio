@@ -297,7 +297,15 @@ def run_experiment(
         # resume with none given keeps the band the run started under (it
         # was dropped, so a resumed run finished without its check).
         if cost_band is None and prior.get("cost_band") is not None:
-            cost_band = validate_cost_band(prior["cost_band"])
+            try:
+                cost_band = validate_cost_band(prior["cost_band"])
+            except ValueError as exc:
+                # The band came from the manifest, not the command line: say
+                # which file holds it and how to override it, not just the value.
+                raise ValueError(
+                    f"run_experiment: {manifest_path} cost_band is corrupt ({exc}); "
+                    "pass --cost-band to set the band for this resume"
+                ) from exc
             if say_note is not None:
                 say_note(f"cost band: {cost_band:g}x (carried from the run's manifest)")
 

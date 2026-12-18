@@ -444,6 +444,29 @@ def test_a_resume_keeps_the_band_the_run_started_under(tmp_path, monkeypatch):
     assert json.loads((out / "manifest.json").read_text())["cost_band"] == 2.0
 
 
+@pytest.mark.parametrize("bad", ["wide", 0.5, [2.0]])
+def test_a_corrupt_manifest_band_refuses_naming_the_manifest_and_the_flag(tmp_path, monkeypatch, bad):
+    """D-2: the carried band was validated as if typed, so a corrupt one
+    refused with the bare value — no word of which file held it or how to
+    override it. Nothing in the store moves before the refusal."""
+    spec = _llm_spec()
+    _fake_llm_at(monkeypatch, spec, 1.0)
+    out = tmp_path / "run"
+    run_experiment(spec, out_dir=str(out), cost_band=2.0)
+    manifest_path = out / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["cost_band"] = bad
+    manifest_path.write_text(json.dumps(manifest))
+    records = out / "records.jsonl"
+    records.write_text("\n".join(records.read_text().splitlines()[:1]) + "\n")
+    before = records.read_text()
+    with pytest.raises(ValueError, match=r"manifest\.json cost_band is corrupt .*pass --cost-band"):
+        run_experiment(spec, out_dir=str(out), resume=True)
+    assert records.read_text() == before
+    # an explicit band on the resume is the override
+    run_experiment(spec, out_dir=str(out), resume=True, cost_band=2.0)
+
+
 def test_a_run_without_a_band_writes_none_on_the_manifest(tmp_path, monkeypatch):
     spec = _llm_spec()
     _fake_llm_at(monkeypatch, spec, 1.0)
