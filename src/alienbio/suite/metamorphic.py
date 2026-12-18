@@ -402,7 +402,9 @@ def check_all(
     spec, sharing one baseline run. ``workdir`` defaults to a temporary
     directory removed afterwards."""
     spec = spec if isinstance(spec, ExperimentSpec) else load_spec(spec)
-    chosen = list(RELATIONS) if names is None else list(names)
+    # A relation named twice runs once: its second run would claim the same
+    # work directory (``FileExistsError``) and could only repeat the verdict.
+    chosen = list(RELATIONS) if names is None else list(dict.fromkeys(names))
     unknown = [n for n in chosen if n not in RELATIONS]
     if unknown:
         raise KeyError(f"metamorphic: unknown relation(s) {unknown}; one of {sorted(RELATIONS)}")

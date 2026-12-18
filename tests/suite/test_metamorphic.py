@@ -188,6 +188,23 @@ def test_the_verb_runs_one_relation_and_lists_the_registry(capsys):
     assert all(name in listed for name in RELATIONS)
 
 
+def test_a_relation_named_twice_runs_once(capsys):
+    """``--relation X --relation X`` hit ``FileExistsError`` in X's work
+    directory and printed a traceback; the names are deduplicated now."""
+    assert main(["verify-relations", "--relation", "manifest_round", "--relation", "manifest_round", str(SMALL)]) == 0
+    out = capsys.readouterr()
+    assert out.out.count("manifest_round") == 1 and "1 of 1 held" in out.err
+
+
+def test_a_filesystem_refusal_in_a_relation_is_exit_two(monkeypatch, capsys):
+    def denied(spec, runs):
+        raise PermissionError("work directory not writable")
+
+    monkeypatch.setitem(RELATIONS, "_denied", Relation("_denied", "x", "y", denied))
+    assert main(["verify-relations", "--relation", "_denied", str(SMALL)]) == 2
+    assert "not writable" in capsys.readouterr().err
+
+
 def test_the_verb_refuses_an_unknown_relation_and_a_live_spec(capsys):
     assert main(["verify-relations", "--relation", "nope"]) == 2
     assert main(["verify-relations", "--relation", "concurrency", str(CATALOG / "exp04-first-live.yaml")]) == 2

@@ -64,12 +64,14 @@ def verify_relations_command(args: list[str], verbose: bool = False) -> int:
             print(f"# {path}", file=sys.stderr)
         try:
             verdicts = check_all(path, names=ns.relation)
-        except (ValueError, FileNotFoundError, KeyError) as exc:
+        except (ValueError, OSError, KeyError) as exc:
+            # OSError covers FileNotFoundError and any filesystem refusal in a
+            # relation's work directory: a clear exit 2, never a traceback.
             print(f"bio verify-relations: {path}: {exc}", file=sys.stderr)
             return 2
         for verdict in verdicts:
             print(verdict.line())
             failed += not verdict.ok
-    total = len(specs) * len(ns.relation or RELATIONS)
+    total = len(specs) * len(dict.fromkeys(ns.relation or RELATIONS))
     print(f"{total - failed} of {total} held", file=sys.stderr)
     return 1 if failed else 0
