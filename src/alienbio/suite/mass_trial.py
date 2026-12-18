@@ -57,6 +57,7 @@ from .agent import Agent
 from .deliberation import DeliberationTrace
 from .dist import Seed
 from .effect_size import cohens_d, welch_t
+from .faults import FlakyProviderThreadError
 from .reliability_grid import CellStats, aggregate_cells, two_way_interaction
 from .runner import run as run_trial
 from .stats_summary import mean_confidence_interval
@@ -625,6 +626,15 @@ class MassTrialRunner:
             except Exception as exc:
                 if on_error == "raise":
                     raise
+                # An order-dependent FlakyProvider called from a second worker
+                # is a harness configuration error, not a trial outcome: the
+                # wrapper sits inside the SDK client, out of the spec's sight,
+                # so preflight cannot refuse it, and recording it would land
+                # one error line per trial (each a "failed" trial a resume
+                # would retry into the same refusal). It stops the grid.
+                for cause in (exc, getattr(exc, "cause", None)):
+                    if isinstance(cause, FlakyProviderThreadError):
+                        raise cause from None
                 error = f"{type(exc).__name__}: {exc}"
                 # An exception that carries the trial's own record (TaintError)
                 # lands THAT record — its brief, taint hits and, above all, its

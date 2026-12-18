@@ -521,3 +521,25 @@ def test_an_order_dependent_flaky_provider_refuses_a_second_thread():
     fixed("d", {"turn": 0}, Seed(0))
     assert not isinstance(call_from_thread(fixed), BaseException)
     assert fixed.calls == 2
+
+
+def test_an_order_dependent_flaky_provider_at_concurrency_stops_the_run(tmp_path, monkeypatch):
+    """The second-thread refusal is a harness configuration error: it used
+    to land as one error record per trial (a 'failed' trial a resume would
+    retry into the same refusal); it stops the grid instead."""
+    import time
+
+    from alienbio.suite.faults import FlakyProviderThreadError
+
+    flaky = FlakyProvider(_fake(), kinds=["bad_request"], rate=0.25, seed=5)
+
+    def slow(d, c, s):
+        time.sleep(0.02)  # keep every worker busy, so each trial runs on its own thread
+        return flaky(d, c, s)
+
+    _stub_sdk(monkeypatch, slow)
+    out = tmp_path / "run"
+    with pytest.raises(FlakyProviderThreadError, match="second thread"):
+        run_experiment(_spec("threads", concurrency=4), out_dir=str(out))
+    lines = _lines(out / "records.jsonl") if (out / "records.jsonl").exists() else []
+    assert not any("FlakyProviderThreadError" in (d["error"] or "") for d in lines)

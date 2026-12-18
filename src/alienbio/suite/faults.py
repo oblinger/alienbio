@@ -47,7 +47,12 @@ reach the provider in scheduler order, so which TRIAL a fault lands on
 would change run to run. A wrapper whose draws depend on that order
 (``rate``, ``calls``, or more than one ``kinds``) therefore refuses a call
 from a second thread (:class:`FlakyProviderThreadError`, a ``RuntimeError``,
-so the provider fn's retry never mistakes it for an API error). A
+so the provider fn's retry never mistakes it for an API error), and
+:class:`~alienbio.suite.mass_trial.MassTrialRunner` re-raises it rather
+than recording it, so the run stops on the first such call instead of
+landing one error line per trial. The wrapper lives inside the SDK client,
+where no preflight can see it, so the first second-thread call is the
+earliest point it can be refused. A
 ``turns`` trigger with a single kind draws nothing and runs at any
 concurrency; its counters are locked.
 """
