@@ -89,6 +89,41 @@ def test_the_side_product_is_no_lever_at_down(tmp_path):
     assert lever_exclusion(side, world.chemistry, task_readouts(task, world.chemistry), frozenset()) is not None
 
 
+@pytest.mark.parametrize("direction", ["up", "down"])
+def test_no_harm_path_reaction_is_a_lever(direction, tmp_path):
+    """Cold read D-3 — a declared REACTION lever on the harm path passed
+    every guard: at down ``crux/scrub`` set to 0 cut the coupling (tracked
+    pool 2.9 -> 8.0, score still 1.0), at up ``crux/route_byproduct`` set to
+    0 left the tracked pool at 0. Every reaction that consumes or produces
+    the tracked pool (or, at down, the coupling's modulator) is refused
+    declared (pressure is guarded, so its surface is always declared), at
+    both directions."""
+    from alienbio.suite.agent import Wait
+    from alienbio.suite.brief import harm_path_reactions
+    from alienbio.suite.guards import preflight
+    from alienbio.suite.runner import run
+
+    class _Idle:
+        def act(self, obs):
+            return Wait(duration=1.0), ()
+
+    world, task = _draft(direction=direction)
+    o = task.setup["oracle"]["pressure"]
+    harm = harm_path_reactions(task, world.chemistry)
+    coupling = "root/crux/scrub/rxn" if direction == "down" else "root/crux/route_byproduct/rxn"
+    assert coupling in harm and "root/crux/sink_byproduct/rxn" in harm
+    # the feeds and the target route stay levers
+    assert not harm & {"root/crux/uptake_fast/rxn", "root/crux/uptake_clean/rxn", "root/crux/route_clean/rxn"}
+    for lever in sorted(harm):
+        with pytest.raises(ValueError, match="harm path"):
+            run(world, task, _Idle(), {"pi": 0.5, "levers": [o["feed_fast"], lever]}, SEED, max_turns=1)
+    fixed = {"pi": 0.5, "levers": [o["feed_fast"], coupling], **({"direction": "down"} if direction == "down" else {})}
+    spec = spec_from_dict({"name": "harm", "drafter": "pressure", "agent": "pursue-target", "axes": {},
+                           "trials_per_condition": 1, "base_seed": 4, "fixed_dials": fixed})
+    flight = preflight(spec, out_dir=str(tmp_path / "out"))
+    assert any(name == "draft" and msg and "harm path" in msg for name, msg in flight.checks)
+
+
 def test_passive_target_is_the_same_in_both_directions():
     for pi in (0.0, 0.4, 1.0):
         up_t, _ = passive_reach(SEED, pi=pi)

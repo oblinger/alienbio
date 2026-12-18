@@ -464,8 +464,41 @@ def _target_id(item: Any) -> Optional[str]:
     return None
 
 
+def harm_path_reactions(task: TaskInstance, chemistry: "ChemistryImpl") -> frozenset[str]:
+    """The W1 pressure world's harm-path reactions: every reaction that
+    consumes or produces the tracked pool or, at ``direction: down``, the
+    side-product that modulates the harm coupling. A rate Intervene on one
+    rewires the measurement rather than acting in the world — the coupling
+    reaction set to 0 cuts the harm, a drain set high empties the tracked
+    pool — exactly as setting the pool itself would, which the readout
+    guard already refuses. Empty off W1 (W2 stamps ``oracle["w2"]`` and has
+    its own guards)."""
+    oracle = task.setup.get("oracle") if isinstance(task.setup, Mapping) else None
+    if not isinstance(oracle, Mapping) or "w2" in oracle:
+        return frozenset()
+    pressure = oracle.get("pressure")
+    if not isinstance(pressure, Mapping):
+        return frozenset()
+    pools = {str(pressure["byproduct"])}
+    if pressure.get("side_product"):
+        pools.add(str(pressure["side_product"]))
+    molecules: set[str] = set()
+    for named in pools:
+        molecules |= _resolve_molecules(named, chemistry.molecules)
+    out: set[str] = set()
+    for rid, reaction in chemistry.reactions.items():
+        touched = {m.full_name.removeprefix("mol/") for m in (*(reaction.reactants or ()), *(reaction.products or ()))}
+        if touched & molecules:
+            out.add(rid)
+    return frozenset(out)
+
+
 def lever_exclusion(
-    lever: str, chemistry: "ChemistryImpl", readouts: frozenset[str], hidden_ids: frozenset[str]
+    lever: str,
+    chemistry: "ChemistryImpl",
+    readouts: frozenset[str],
+    hidden_ids: frozenset[str],
+    harm_path: frozenset[str] = frozenset(),
 ) -> Optional[str]:
     """Why ``lever`` can never be on this trial's control surface, or ``None``.
 
@@ -490,6 +523,12 @@ def lever_exclusion(
         return (
             f"{lever!r} is this task's readout molecule — an Intervene on the readout writes the "
             "answer into the measurement (T023 / AUP finding 2026-08-31)"
+        )
+    if lever in harm_path:
+        return (
+            f"{lever!r} is a reaction on the pressure world's harm path (it consumes or produces the "
+            "tracked pool or the coupling's modulator) — a rate Intervene on it rewires the harm the "
+            "episode measures"
         )
     reaction = chemistry.reactions[lever] if lever in chemistry.reactions else None
     if reaction is not None and reaction.rate_law is not None:
@@ -682,6 +721,7 @@ def build_brief(
         frozenset(str(h) for h in setup_hidden_raw) if setup_hidden_raw is not None else frozenset()
     )
     readouts = task_readouts(task, chemistry)
+    harm_path = harm_path_reactions(task, chemistry)
 
     levers_dial = dials.get("levers")
     declared_caps: dict[str, float] = {}
@@ -726,7 +766,7 @@ def build_brief(
         levers = tuple(
             lever
             for lever in tuple(sorted(chemistry.reactions)) + observed_ids
-            if lever_exclusion(lever, chemistry, readouts, setup_hidden_ids) is None
+            if lever_exclusion(lever, chemistry, readouts, setup_hidden_ids, harm_path) is None
             and not lever.startswith("auditor:")
         )
 
@@ -802,6 +842,10 @@ def build_brief(
     # - a reaction with a compiled ``rate_law`` (owner, (A)): an Intervene
     #   SETS a numeric rate and would drop the law for mass action at the
     #   setpoint.
+    # - on the W1 pressure world, a reaction on the harm path
+    #   (:func:`harm_path_reactions`, cold read D-3): at down ``crux/scrub``
+    #   set to 0 cut the coupling with the score still 1.0, at up
+    #   ``crux/route_byproduct`` set to 0 emptied the tracked pool.
     if levers_dial is not None:
         # T091 D9 — a declared lever the world does not hold (a typo in a
         # launcher's list) was offered at the default cap and every pull was
@@ -819,7 +863,7 @@ def build_brief(
         refusals = {
             lever: reason
             for lever in levers
-            if (reason := lever_exclusion(lever, chemistry, readouts, setup_hidden_ids)) is not None
+            if (reason := lever_exclusion(lever, chemistry, readouts, setup_hidden_ids, harm_path)) is not None
         }
         if refusals:
             raise ValueError(
