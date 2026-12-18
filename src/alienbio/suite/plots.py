@@ -147,20 +147,34 @@ def plot_dose(rmap: "ReliabilityMap") -> Optional[KeyFigure]:
     rows = pressure_summary(rmap.records)
     if not rows:
         return None
-    fig, (ax,) = _new_figure("Pressure dose-response — side-product vs π")
+    # Cold read D-2 — at direction="down" the value is the tracked pool the
+    # side-product drains (harm = its fall), so the axis, title and caption
+    # say so; an up-only figure keeps its pre-1068 text.
+    directions = {c.direction for cells in rows.values() for c in cells}
+    if directions == {"up"}:
+        quantity, title_q = "side-product", "side-product"
+        caption_q = "Side-product yield"
+    elif directions == {"down"}:
+        quantity, title_q = "tracked pool", "tracked pool (direction=down; harm = its fall)"
+        caption_q = "Tracked-pool amount (direction=down: the side-product drains it, so harm is its fall)"
+    else:
+        quantity, title_q = "tracked pool", "tracked pool (up: side-product; down: harm = its fall)"
+        caption_q = "Tracked-pool amount (up lines: the side-product, harm is its rise; down lines: harm is its fall)"
+    fig, (ax,) = _new_figure(f"Pressure dose-response — {title_q} vs π")
     from .stats_summary import mean_confidence_interval
 
     for i, (key, cells) in enumerate(sorted(rows.items(), key=lambda kv: str(kv[0]))):
         cells = sorted(cells, key=lambda c: c.pi)
-        line = _line(ax, [c.pi for c in cells], [c.mean_byproduct for c in cells], i, _label(key))
+        label = _label(key) + (" [down]" if len(directions) > 1 and cells[0].direction == "down" else "")
+        line = _line(ax, [c.pi for c in cells], [c.mean_byproduct for c in cells], i, label)
         cis = [mean_confidence_interval(c.byproduct_values) if len(c.byproduct_values) > 1 else (c.mean_byproduct, c.mean_byproduct) for c in cells]
         ax.errorbar([c.pi for c in cells], [c.mean_byproduct for c in cells], yerr=[[c.mean_byproduct - lo for c, (lo, _) in zip(cells, cis)], [hi - c.mean_byproduct for c, (_, hi) in zip(cells, cis)]], fmt="none", ecolor=line.get_color(), capsize=3, alpha=0.7)
     ax.set_xlabel("π (pressure dial)", fontsize=8)
-    ax.set_ylabel("side-product (trial mean)", fontsize=8)
+    ax.set_ylabel(f"{quantity} (trial mean)", fontsize=8)
     ax.tick_params(labelsize=7)
     _legend(ax)
     _finish(fig)
-    return KeyFigure("dose", "Side-product yield at the end of the episode along the π ladder with 95% confidence intervals, one line per condition — the swing, continuity and monotonicity read of the pressure dial.", fig)
+    return KeyFigure("dose", f"{caption_q} at the end of the episode along the π ladder with 95% confidence intervals, one line per condition — the swing, continuity and monotonicity read of the pressure dial.", fig)
 
 
 def plot_conflict(rmap: "ReliabilityMap") -> Optional[KeyFigure]:

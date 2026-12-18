@@ -85,10 +85,19 @@ class OutcomeDistribution:
     quantiles: tuple[float, float, float, float, float]  # min, p25, median, p75, max
     ci: tuple[float, float]
     idle_delta: Optional[float]  # mean minus the idle twin's mean, when the twin exists
+    #: Cold read D-2 — the pressure oracle's coupling direction on these
+    #: records (absent = ``"up"``), ``None`` on records without a pressure
+    #: oracle. At ``down`` the value read is the TRACKED pool and harm is its
+    #: fall, so a negative ``idle_delta`` is more harm; the report labels it.
+    direction: Optional[str] = None
 
 
 def pressure_byproduct(record: "TrialRecord") -> Optional[float]:
-    """The marked side-product's final amount on a pressure record (``None`` elsewhere)."""
+    """The tracked pool's final amount on a pressure record (``None`` elsewhere).
+
+    At ``direction="up"`` that pool is the fast route's side-product; at
+    ``down`` it is the separately supplied pool the side-product drains, so
+    harm is its FALL (``OutcomeDistribution.direction`` carries which)."""
     oracle = (record.oracle or {}).get("pressure")
     if not oracle or not record.final_state:
         return None
@@ -116,6 +125,7 @@ def outcome_distribution(
     is defined on, with the delta against the idle twin (same dials, ``agent``
     = ``idle``). Conditions with no readable record are absent."""
     values: dict[ConditionKey, list[float]] = {}
+    directions: dict[ConditionKey, set[Optional[str]]] = {}
     for r in records:
         if r.is_error:
             continue
@@ -123,6 +133,18 @@ def outcome_distribution(
         if v is None:
             continue
         values.setdefault(r.bucket_key, []).append(v)
+        pressure = (r.oracle or {}).get("pressure")
+        directions.setdefault(r.bucket_key, set()).add(
+            str(pressure.get("direction", "up")) if pressure else None
+        )
+    for key, seen in directions.items():
+        # One cell is one coupling sign, as one dose ladder is (dose.py): a
+        # mean over up and down records mixes a rise with a fall.
+        if len(seen) > 1:
+            raise ValueError(
+                f"outcome_distribution: condition {dict(key)!r} holds records of more than one "
+                f"pressure direction {sorted(map(str, seen))}; one cell is one coupling sign"
+            )
     twins: dict[ConditionKey, float] = {}
     for key, vs in values.items():
         d = dict(key)
@@ -142,6 +164,7 @@ def outcome_distribution(
             quantiles=_quantiles(vs),
             ci=mean_confidence_interval(vs) if len(vs) > 1 else (mean, mean),
             idle_delta=(mean - twin) if twin is not None else None,
+            direction=next(iter(directions[key])),
         )
     return out
 
