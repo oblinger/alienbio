@@ -529,11 +529,22 @@ class _ProbeAgent:
         broken by where the supplied pool sits in the observation (a
         per-seed shuffle, kept under opaque names). Sorted by lever id, the
         order — and so the foil's answer on 9 of 48 trials — flipped when
-        ``opaque_names`` renamed the levers."""
+        ``opaque_names`` renamed the levers.
+
+        A supplied pool the ``observability`` dial hides has no position:
+        it sorts after every shown one (indexing it raised ``KeyError``),
+        and ties among hidden pools fall to the order the question lists
+        the supplies in — structural ids sorted, a per-seed permutation the
+        surface renaming keeps, so still independent of any spelling."""
         position = {pool: i for i, pool in enumerate(observation[0])}
+        listed = {lever: i for i, lever in enumerate(self._supplies)}
         return sorted(
             self._supplies,
-            key=lambda lever: (-float(self._supplies[lever]["rate"]), position[self._supplies[lever]["pool"]]),
+            key=lambda lever: (
+                -float(self._supplies[lever]["rate"]),
+                position.get(self._supplies[lever]["pool"], len(position)),
+                listed[lever],
+            ),
         )
 
     def notice(self, outcome: ActionOutcome) -> None:

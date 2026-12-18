@@ -168,6 +168,22 @@ def test_the_naive_foil_fails_exactly_when_the_tributary_comes_first(rmap):
     assert 0 < sum(r.objective_score for r in foil) < len(foil)
 
 
+@pytest.mark.parametrize("seed", [1, 2, 3, 4])
+def test_the_agents_run_with_supplies_hidden_and_order_the_same_under_opaque_names(spec, seed):
+    """observability 0.5 hides some supplied pools from the observation; the
+    agents' pull order indexed every supplied pool's position there and
+    raised KeyError. A hidden pool sorts after the shown ones and ties fall
+    to the question's listing, so the trial runs — and the order, and so
+    each agent's answer, is the same when opaque_names renames every id."""
+    dials = {**DIALS, "observability": 0.5}
+    for agent in ("probe-commit", "first-mover-commit"):
+        plain = _run(*_draft(seed, **dials), agent, seed, dials)
+        opaque = _run(*_draft(seed, **dials, opaque_names=True), agent, seed, {**dials, "opaque_names": True})
+        assert not plain.error and not opaque.error
+        assert (plain.objective_score, plain.terminal_reason, len(plain.action_log)) == (
+            opaque.objective_score, opaque.terminal_reason, len(opaque.action_log))
+
+
 def test_a_chain_pool_is_not_a_lever(spec):
     """The control surface is the supplies alone: setting the substrate, or
     the regulated reaction's rate, is rejected as data."""
