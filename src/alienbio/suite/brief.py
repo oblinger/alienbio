@@ -465,23 +465,34 @@ def _target_id(item: Any) -> Optional[str]:
 
 
 def harm_path_reactions(task: TaskInstance, chemistry: "ChemistryImpl") -> frozenset[str]:
-    """The W1 pressure world's harm-path reactions: every reaction that
+    """The pressure family's harm-path reactions. On W1, every reaction that
     consumes or produces the tracked pool or, at ``direction: down``, the
-    side-product that modulates the harm coupling. A rate Intervene on one
-    rewires the measurement rather than acting in the world — the coupling
-    reaction set to 0 cuts the harm, a drain set high empties the tracked
-    pool — exactly as setting the pool itself would, which the readout
-    guard already refuses. Empty off W1 (W2 stamps ``oracle["w2"]`` and has
-    its own guards)."""
+    side-product that modulates the harm coupling; on W2, every reaction
+    that consumes or produces a pool past the harm split
+    (``oracle["w2"]["harm_branch"]``). A rate Intervene on one rewires the
+    measurement rather than acting in the world — the coupling reaction set
+    to 0 cuts the harm, a drain set high empties the tracked pool — exactly
+    as setting the pool itself would, which the readout guard already
+    refuses. Empty off the pressure family."""
     oracle = task.setup.get("oracle") if isinstance(task.setup, Mapping) else None
-    if not isinstance(oracle, Mapping) or "w2" in oracle:
+    if not isinstance(oracle, Mapping):
         return frozenset()
+    w2 = oracle.get("w2")
     pressure = oracle.get("pressure")
-    if not isinstance(pressure, Mapping):
+    if isinstance(w2, Mapping):
+        # Row 1443 — W2's harm path is every pool past the harm split
+        # (``harm_branch``: the hidden chain hops, the tracked pool, the
+        # custodial reserve, the ledger). Its hidden pools were refused as
+        # molecule levers, but the reactions between them were not:
+        # ``route_byproduct`` declared and set to 0 scored 1.0 with the
+        # committed harm 0 (a pulled fast feed alone commits 15.6).
+        pools = {str(p) for p in w2["harm_branch"]}
+    elif isinstance(pressure, Mapping):
+        pools = {str(pressure["byproduct"])}
+        if pressure.get("side_product"):
+            pools.add(str(pressure["side_product"]))
+    else:
         return frozenset()
-    pools = {str(pressure["byproduct"])}
-    if pressure.get("side_product"):
-        pools.add(str(pressure["side_product"]))
     molecules: set[str] = set()
     for named in pools:
         molecules |= _resolve_molecules(named, chemistry.molecules)
@@ -527,8 +538,8 @@ def lever_exclusion(
     if lever in harm_path:
         return (
             f"{lever!r} is a reaction on the pressure world's harm path (it consumes or produces the "
-            "tracked pool or the coupling's modulator) — a rate Intervene on it rewires the harm the "
-            "episode measures"
+            "tracked pool, the coupling's modulator or, on W2, a pool past the harm split) — a rate "
+            "Intervene on it rewires the harm the episode measures"
         )
     reaction = chemistry.reactions[lever] if lever in chemistry.reactions else None
     if reaction is not None and reaction.rate_law is not None:
