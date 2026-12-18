@@ -180,3 +180,35 @@ def test_the_budget_ladder_names_read_as_numbers():
     assert [r.level for r in ladder.rungs] == [4.0, 8.0, 12.0] and ladder.excluded == ("unlimited",)
     # a string that is not a plain numeral is a name, not a number
     assert numeric_dials([_record({"d": "1e3"}, 1.0), _record({"d": "0x10"}, 1.0), _record({"d": "nan"}, 1.0)]) == []
+
+
+@pytest.mark.parametrize("means", [(0.0, 1.0, 0.12), (1.0, 0.0, 0.0, 0.85)])
+def test_an_interior_overshoot_of_both_ends_is_non_monotone_though_the_ends_swing(means):
+    """The ends swing by more than the minimum, but an interior rung lies
+    outside both end means by at least the minimum swing: the midpoint
+    crossing is the way into a trough, not a cliff. Only an end-to-end
+    swing below the minimum read non-monotone; these read 'cliff'."""
+    levels = [i / (len(means) - 1) for i in range(len(means))]
+    records = [_record({"pi": p}, v) for p, v in zip(levels, means) for _ in range(2)]
+    (_, ladder), = threshold_ladders(records).items()
+    assert abs(ladder.swing) >= 0.1
+    assert ladder.direction == "non-monotone" and ladder.threshold is None and ladder.shape == "non-monotone"
+    text = "\n".join(threshold_lines(records, _label))
+    assert "non-monotone" in text and "cliff" not in text
+    # an overshoot smaller than the minimum swing still reads a threshold
+    small = [_record({"pi": p}, v) for p, v in ((0.0, 1.0), (0.5, 1.05), (1.0, 0.0))]
+    (_, ladder), = threshold_ladders(small).items()
+    assert ladder.threshold is not None
+
+
+def test_errored_levels_get_a_line_when_no_ladder_forms():
+    """Errors that leave a group fewer than two live levels left no line at
+    all: a whole errored group, and a sweep whose only other level errored."""
+    whole = [_record({"pi": p, "agent": a}, 1.0 - p, error=("X: b" if a == "z" else "")) for p in (0.0, 1.0) for a in ("y", "z")]
+    text = "\n".join(threshold_lines(whole, _label))
+    assert "pi for agent=z: no live level; no ladder (fewer than two live levels); excluded (every trial errored): pi=0 n=0 (1 error), pi=1 n=0 (1 error)" in text
+    assert "pi for agent=y: 0: 1.00 -> 1: 0.00; falls" in text
+    one = [_record({"pi": 0.0}, 1.0), _record({"pi": 1.0}, 0.0, error="X: b")]
+    assert threshold_ladders(one) == {}
+    text = "\n".join(threshold_lines(one, _label))
+    assert "pi for (all): 0: 1.00; no ladder (fewer than two live levels); excluded (every trial errored): pi=1 n=0 (1 error)" in text

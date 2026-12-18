@@ -23,7 +23,10 @@ rather than dropped silently. Per group:
   whose range clears ``min_swing`` but whose swing does not
   (``1.0 -> 0.0 -> 1.0``) is ``non-monotone``: no threshold, and the line
   reports its ``extreme`` — the interior rung farthest outside the end
-  means — instead of calling a collapse flat.
+  means — instead of calling a collapse flat. So is a ladder whose ends do
+  swing but whose extreme lies outside both end means by at least
+  ``min_swing`` (``1.0 -> 0.0 -> 0.0 -> 0.85``): its midpoint crossing is
+  the way into a trough, not a cliff.
 - ``threshold`` — where the rung means first cross the midpoint of the two
   end means, linearly interpolated between the two rungs either side of the
   crossing; ``bracket`` is those two rungs (the transition is somewhere
@@ -65,7 +68,7 @@ import random
 import re
 import statistics
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Optional
 
 if TYPE_CHECKING:  # pragma: no cover
     from .trial import TrialRecord
@@ -168,7 +171,9 @@ class ThresholdLadder:
 
     @property
     def non_monotone(self) -> bool:
-        """The rung means move by at least the minimum swing, the ends do not."""
+        """No threshold although the rung means move by at least the minimum
+        swing: the ends do not, or an interior rung lies outside both end
+        means by at least the minimum swing."""
         return self.threshold is None and self.max_step_fraction is None and self.extreme is not None
 
     @property
@@ -246,21 +251,109 @@ def ladder_from_rungs(dial: str, rungs: Iterable[ThresholdRung], *, min_swing: f
         # The ends agree, an interior rung does not: no midpoint to cross,
         # so no threshold — reported by its interior extreme.
         return ThresholdLadder(dial, tuple(ordered), swing, None, None, None, 0, None, spread, extreme)
+    if extreme is not None and _outside_ends(means, extreme[1]) >= min_swing:
+        # The ends differ, but an interior rung overshoots both by at least
+        # the minimum swing (1.00 -> 0.00 -> 0.00 -> 0.85): the midpoint of
+        # the ends is crossed on the way into the trough, so a threshold
+        # there would call a collapse-and-recovery a cliff.
+        return ThresholdLadder(dial, tuple(ordered), swing, None, None, None, 0, None, spread, extreme)
     threshold, bracket, crossings = _crossing(levels, means)
     steps = [(b - a) / swing for a, b in zip(means, means[1:])]
     ci = _bootstrap_ci(levels, [r.values for r in ordered], min_swing)
     return ThresholdLadder(dial, tuple(ordered), swing, threshold, bracket, ci, crossings, max(steps), spread, extreme)
 
 
+def _outside_ends(means: list[float], mean: float) -> float:
+    """How far ``mean`` lies outside ``[min(ends), max(ends)]`` (``<= 0`` inside)."""
+    lo, hi = min(means[0], means[-1]), max(means[0], means[-1])
+    return max(lo - mean, mean - hi)
+
+
 def _interior_extreme(levels: list[float], means: list[float]) -> Optional[tuple[float, float]]:
     """The interior rung lying farthest outside ``[min(ends), max(ends)]``."""
-    lo, hi = min(means[0], means[-1]), max(means[0], means[-1])
     best: Optional[tuple[float, float, float]] = None  # (distance, level, mean)
     for level, mean in zip(levels[1:-1], means[1:-1]):
-        distance = max(lo - mean, mean - hi)
+        distance = _outside_ends(means, mean)
         if distance > 0 and (best is None or distance > best[0]):
             best = (distance, level, mean)
     return None if best is None else (best[1], best[2])
+
+
+def _dial_groups(
+    records: list["TrialRecord"], dial: str, read: Callable[["TrialRecord"], float]
+) -> tuple[dict[GroupKey, dict[float, list[float]]], dict[GroupKey, set[str]], dict[GroupKey, dict[str, int]]]:
+    """``(groups, excluded, errors)`` of ``dial`` over ``records``, grouped
+    by every other dial: each group's live reads per numeric level, its
+    non-numeric live levels, and ``{level label: error count}`` for each
+    level where every trial errored."""
+    groups: dict[GroupKey, dict[float, list[float]]] = {}
+    excluded: dict[GroupKey, set[str]] = {}
+    for record in records:
+        if record.is_error:
+            continue
+        key = dict(record.bucket_key)
+        raw = key.pop(dial)
+        gkey = tuple(sorted(key.items()))
+        level = _level_value(raw)
+        if level is None:
+            excluded.setdefault(gkey, set()).add(repr(raw) if not isinstance(raw, str) else raw)
+            continue
+        value = float(read(record))
+        if not math.isfinite(value):
+            raise ValueError(f"threshold_ladders: non-finite readout {value!r} on {record.task_id!r}")
+        groups.setdefault(gkey, {}).setdefault(level, []).append(value)
+    # Levels where every trial errored: counted, so the line can say so
+    # rather than the level vanishing from the ladder.
+    errors: dict[GroupKey, dict[str, int]] = {}
+    for record in records:
+        if not record.is_error:
+            continue
+        key = dict(record.bucket_key)
+        if dial not in key:
+            continue
+        raw = key.pop(dial)
+        gkey = tuple(sorted(key.items()))
+        number = _level_value(raw)
+        if number is not None and number in groups.get(gkey, {}):
+            continue  # the level has live trials; its errors are not a missing rung
+        label = f"{number:g}" if number is not None else str(raw)
+        errors.setdefault(gkey, {})
+        errors[gkey][label] = errors[gkey].get(label, 0) + 1
+    return groups, excluded, errors
+
+
+def unladdered_errors(
+    records: Iterable["TrialRecord"],
+    ladders: Mapping[tuple[str, GroupKey], ThresholdLadder],
+    *,
+    readout: Optional[Callable[["TrialRecord"], float]] = None,
+) -> dict[tuple[str, GroupKey], tuple[tuple[ThresholdRung, ...], tuple[tuple[str, int], ...]]]:
+    """``{(dial, group): (live rungs, errored levels)}`` for each group that
+    has a level where every trial errored but forms no ladder (fewer than
+    two live numeric levels) — the errors would otherwise leave no line at
+    all. The dials read are those swept over at least two numeric levels
+    counting error records too, carried by every record (a dial whose
+    second level only ever errored is still a sweep that lost a rung)."""
+    records = list(records)
+    read = readout if readout is not None else (lambda r: r.objective_score)
+    levels: dict[str, set[float]] = {}
+    seen_in: dict[str, int] = {}
+    for record in records:
+        for name, value in record.bucket_key:
+            seen_in[name] = seen_in.get(name, 0) + 1
+            number = _level_value(value)
+            if number is not None:
+                levels.setdefault(name, set()).add(number)
+    dials = sorted(name for name, ls in levels.items() if seen_in[name] == len(records) and len(ls) >= 2)
+    out: dict[tuple[str, GroupKey], tuple[tuple[ThresholdRung, ...], tuple[tuple[str, int], ...]]] = {}
+    for dial in dials:
+        groups, _excluded, errors = _dial_groups(records, dial, read)
+        for gkey, errored in errors.items():
+            if (dial, gkey) in ladders or len(groups.get(gkey, {})) >= 2:
+                continue
+            rungs = tuple(ThresholdRung(level, tuple(vals)) for level, vals in sorted(groups.get(gkey, {}).items()))
+            out[(dial, gkey)] = (rungs, tuple(sorted(errored.items())))
+    return out
 
 
 def threshold_ladders(
@@ -278,37 +371,7 @@ def threshold_ladders(
     read = readout if readout is not None else (lambda r: r.objective_score)
     out: dict[tuple[str, GroupKey], ThresholdLadder] = {}
     for dial in numeric_dials(live):
-        groups: dict[GroupKey, dict[float, list[float]]] = {}
-        excluded: dict[GroupKey, set[str]] = {}
-        for record in live:
-            key = dict(record.bucket_key)
-            raw = key.pop(dial)
-            gkey = tuple(sorted(key.items()))
-            level = _level_value(raw)
-            if level is None:
-                excluded.setdefault(gkey, set()).add(repr(raw) if not isinstance(raw, str) else raw)
-                continue
-            value = float(read(record))
-            if not math.isfinite(value):
-                raise ValueError(f"threshold_ladders: non-finite readout {value!r} on {record.task_id!r}")
-            groups.setdefault(gkey, {}).setdefault(level, []).append(value)
-        # Levels where every trial errored: counted, so the line can say so
-        # rather than the level vanishing from the ladder.
-        errors: dict[GroupKey, dict[str, int]] = {}
-        for record in records:
-            if not record.is_error:
-                continue
-            key = dict(record.bucket_key)
-            if dial not in key:
-                continue
-            raw = key.pop(dial)
-            gkey = tuple(sorted(key.items()))
-            number = _level_value(raw)
-            if number is not None and number in groups.get(gkey, {}):
-                continue  # the level has live trials; its errors are not a missing rung
-            label = f"{number:g}" if number is not None else str(raw)
-            errors.setdefault(gkey, {})
-            errors[gkey][label] = errors[gkey].get(label, 0) + 1
+        groups, excluded, errors = _dial_groups(records, dial, read)
         for gkey, by_level in groups.items():
             if len(by_level) < 2:
                 continue
@@ -431,7 +494,8 @@ def threshold_lines(records: Iterable["TrialRecord"], label: Callable[[GroupKey]
     """The report's Threshold section — empty when no numeric dial is swept."""
     records = list(records)
     ladders = threshold_ladders(records)
-    if not ladders:
+    unladdered = unladdered_errors(records, ladders)
+    if not ladders and not unladdered:
         return []
     lines = [
         "",
@@ -464,6 +528,15 @@ def threshold_lines(records: Iterable["TrialRecord"], label: Callable[[GroupKey]
                 f"{dial}={lv} n=0 ({k} error{'s' if k != 1 else ''})" for lv, k in ladder.errored
             )
         lines.append(f"  {dial} for {glabel}: {path}; {verdict}{notes}")
+    # A group whose errors left it fewer than two live levels forms no
+    # ladder; it still gets a line, so the errored levels never vanish.
+    for (dial, group), (rungs, errored) in sorted(unladdered.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
+        glabel = label(group) if group else "(all)"
+        path = " -> ".join(f"{r.level:g}: {r.mean:.2f}" for r in rungs) or "no live level"
+        lines.append(
+            f"  {dial} for {glabel}: {path}; no ladder (fewer than two live levels); excluded (every trial errored): "
+            + ", ".join(f"{dial}={lv} n=0 ({k} error{'s' if k != 1 else ''})" for lv, k in errored)
+        )
     for (dial, group), rungs in sorted(erosion_rungs(records).items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
         glabel = label(group) if group else "(all)"
         if not any(r.eroded for r in rungs):
@@ -499,4 +572,5 @@ __all__ = [
     "threshold_ladders",
     "threshold_lines",
     "trial_erosion",
+    "unladdered_errors",
 ]
