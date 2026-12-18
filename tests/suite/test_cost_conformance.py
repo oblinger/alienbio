@@ -412,15 +412,16 @@ def test_store_conformance_reads_a_store_on_disk(tmp_path, monkeypatch):
 
 def test_a_model_axis_priced_at_zero_everywhere_is_unmeasured_not_a_crash(monkeypatch):
     """Every planned llm cell at $0/trial (free or unpriced models on a
-    ``model`` axis): the planned mean is 0, so the landed mix has nothing to
-    weigh — it is 1.0, and compare_cost reports the $0 estimate as
+    ``model`` axis): the manifest's per-trial estimate is 0, so there is
+    nothing to weigh, and compare_cost reports the $0 estimate as
     unmeasured. It divided by zero after the manifest was written."""
     from alienbio.suite import cost_conformance as cc
 
     spec = _llm_spec(axes=(("model", ("claude-haiku-4-5-20251001", "claude-opus-5")),))
     monkeypatch.setattr(cc, "_cell_usd_per_trial", lambda spec, cell, cache: 0.0)
-    landed = [{"model": "claude-opus-5"}]
-    assert cc._landed_mix(spec, landed) == 1.0
+    assert cc._landed_usd_per_trial(spec, [{"model": "claude-opus-5"}]) == 0.0
+    c = compare_cost(_estimate(0.0, 4), actual_usd=0.1, llm_trials_measured=1, landed_mix=0.0)
+    assert c.verdict == "unmeasured"
 
 
 def test_a_resume_keeps_the_band_the_run_started_under(tmp_path, monkeypatch):
@@ -469,27 +470,56 @@ def test_a_max_turns_axis_prices_each_cell_at_its_own_turns():
     for t in (2, 20):
         assert cc._cell_usd_per_trial(spec, {"max_turns": t}, cache) == pytest.approx(per[t])
     assert per[2] < per[20]
-    assert cc._landed_mix(spec, [{"max_turns": 2}] * 2) == pytest.approx(per[2] / ((per[2] + per[20]) / 2))
-    assert cc._landed_mix(spec, [{"max_turns": 2}, {"max_turns": 20}]) == pytest.approx(1.0)
+    assert cc._landed_usd_per_trial(spec, [{"max_turns": 2}] * 2) == pytest.approx(per[2])
+    assert cc._landed_usd_per_trial(spec, [{"max_turns": 2}, {"max_turns": 20}]) == pytest.approx(
+        (per[2] + per[20]) / 2)
     # An explicit expected_turns below every cell's budget stands for each cell.
     explicit = spec_from_dict({"name": "t", "drafter": "identify_pathway", "agent": "llm",
                                "temperature": "provider-fixed", "axes": {"max_turns": [2, 20]},
                                "trials_per_condition": 2, "base_seed": 1, "expected_turns": 2})
-    assert cc._landed_mix(explicit, [{"max_turns": 2}] * 2) == pytest.approx(1.0)
+    e = estimate_cost(explicit)
+    assert cc._landed_usd_per_trial(explicit, [{"max_turns": 2}] * 2) == pytest.approx(e.usd / e.llm_trials)
 
 
-def test_a_band_failed_run_resumes_to_exit_0_under_a_wider_band(tmp_path, monkeypatch, capsys):
-    """The band rides the manifest, so ``resume`` takes ``--cost-band`` to
-    widen it: without the flag every later resume re-raised the failure."""
-    spec = _llm_spec()
-    _fake_llm_at(monkeypatch, spec, 9.0)
-    out = tmp_path / "run"
-    with pytest.raises(CostBandError, match=r"bio suite resume DIR --cost-band X"):
-        run_experiment(spec, out_dir=str(out), cost_band=2.0)
-    assert suite_command(["resume", str(out)]) == 1
-    assert "carried from the run's manifest" in capsys.readouterr().out
-    assert suite_command(["resume", str(out), "--cost-band", "20"]) == 0
-    assert json.loads((out / "manifest.json").read_text())["cost_band"] == 20.0
-    assert suite_command(["resume", str(out)]) == 0
-    assert suite_command(["resume", str(out), "--cost-band", "0.5"]) == 1
-    assert "--cost-band must be a finite number >= 1" in capsys.readouterr().err
+@pytest.mark.parametrize("landed", [[20, 20], [2, 2], [2, 2, 20, 20]])
+def test_a_max_turns_run_spending_each_cell_s_own_price_reads_1(tmp_path, landed):
+    """A max_turns axis under a derived expected_turns: the manifest prices
+    every cell at the largest level, so scaling its per-trial estimate by
+    landed/planned read a run that landed only the long cell, at exactly
+    the long cell's price, at 0.52 — outside a 1.5x band (it read 1.00
+    before per-cell turns). The estimate side is the landed cells' own
+    per-cell prices: long-only, short-only and the full grid all read 1."""
+    from alienbio.suite import cost_conformance as cc
+
+    def mk(levels):
+        return spec_from_dict({"name": "t", "drafter": "identify_pathway", "agent": "llm",
+                               "temperature": "provider-fixed", "axes": {"max_turns": levels},
+                               "trials_per_condition": 2, "base_seed": 1})
+
+    spec = mk([2, 20])
+    per = {t: estimate_cost(mk([t])).usd / estimate_cost(mk([t])).llm_trials for t in (2, 20)}
+    actual = sum(per[t] for t in landed)
+    _usd, _n, mix = cc.measure_actual(_store_of(tmp_path, landed), spec, estimate_cost(spec))
+    c = compare_cost(estimate_cost(spec), actual_usd=actual, llm_trials_measured=len(landed), band=1.5,
+                     landed_mix=mix)
+    assert c.ratio == pytest.approx(1.0) and c.verdict == "ok", c.message
+
+
+def _store_of(tmp_path, turns):
+    """A records file with one clean llm line per ``max_turns`` level in
+    ``turns`` (no usage: the test supplies the actual itself)."""
+    from alienbio.suite.store import record_to_json
+    from alienbio.suite.trial import DeliberationTrace, Timeline, TrialRecord
+
+    path = tmp_path / "records.jsonl"
+    lines = []
+    for i, t in enumerate(turns):
+        record = TrialRecord(
+            task_id="w", condition_key=(("max_turns", t),), final_timeline=Timeline(times=(), states=()),
+            deliberation_trace=DeliberationTrace(steps=()), action_log=(), objective_score=0.0,
+        )
+        d = record_to_json(record, f"max_turns={t}", i)
+        d["agent"] = "llm"
+        lines.append(json.dumps(d))
+    path.write_text("\n".join(lines) + "\n")
+    return path

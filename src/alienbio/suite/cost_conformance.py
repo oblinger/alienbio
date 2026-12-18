@@ -13,14 +13,23 @@ when they differ by more than the operator's ``--cost-band``.
 ``estimate.usd / estimate.llm_trials``; the actual side is the priced
 provider usage of every ``records.jsonl`` line whose ``agent`` is ``llm``
 and which is not an error record, divided by how many there are. Per trial,
-not per run, and the estimate side is weighted to the cells that landed:
-it is scaled by the mean per-trial estimate of the measured lines' own cells
-over the mean of the planned llm cells' (each cell priced by
-``estimate_cost`` with every axis pinned to that cell's level). A full grid
-scales by exactly 1; a grid the cost ceiling stopped early, or a run
-interrupted and continued by resume, whose landed cells cost differently
-from the planned mix (a ``model`` or ``memory`` axis) compares like with
-like. Error lines are left out because a failed
+not per run, and the estimate side is priced per landed cell: it is the
+mean, over the measured lines, of each line's own cell's per-trial estimate
+(``estimate_cost`` with every axis pinned to that cell's level, and a
+derived ``expected_turns`` re-derived for the cell — see
+:func:`_cell_usd_per_trial`). A grid the cost ceiling stopped early, or a
+run interrupted and continued by resume, whose landed cells cost
+differently from the planned mix (a ``model``, ``memory`` or ``max_turns``
+axis) compares like with like. A full grid at the planned mix reads the
+manifest's per-trial estimate wherever ``estimate_cost`` prices each cell
+at its own cost; the one place it does not is a ``max_turns`` axis with a
+derived ``expected_turns``, which the manifest prices at the LARGEST level
+for every cell (read high on purpose, for the ceiling) — there the
+comparison uses each cell's own turns, because a short cell can never run
+the long budget and comparing it against one reads a correct model as
+off by the turn ratio. ``spec.axes`` empty: the manifest's
+``estimate.usd / estimate.llm_trials``, unchanged.
+Error lines are left out because a failed
 provider call's spend is truncated (a 401 spends $0) and would read the model
 low; a trial that ABORTED (token ceiling, parse exhaustion) is a real trial
 and counts. ``ratio`` is ``actual / estimate``; the band is symmetric, so a
@@ -39,7 +48,6 @@ ratio, never a warning or a failure.
 from __future__ import annotations
 
 import copy
-import itertools
 import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -134,8 +142,10 @@ def compare_cost(
     """Compare ``estimate`` with ``actual_usd`` spent over
     ``llm_trials_measured`` clean llm trials (see the module docstring for
     what each side counts; :func:`measure_actual` reads both off a store).
-    ``landed_mix`` scales the estimate per trial to the cells that landed
-    (``1.0`` for the planned mix).
+    ``landed_mix`` scales the manifest's estimate per trial
+    (``estimate.usd / estimate.llm_trials``) to the per-cell price of the
+    cells that landed (:func:`measure_actual` derives it; ``1.0`` compares
+    against the manifest's number as is).
 
     On a $0 estimate ``actual_usd`` is the whole store's spend and
     ``llm_trials_measured`` is ignored."""
@@ -189,7 +199,7 @@ def compare_cost(
         "warn": f"outside {limit}",
         "fail": f"outside the cost {limit}",
     }[verdict]
-    weighted = "" if math.isclose(landed_mix, 1.0) else " (weighted to the landed cells)"
+    weighted = "" if math.isclose(landed_mix, 1.0) else " (priced per landed cell)"
     message = (
         f"cost: estimated ${per_trial_estimate:.4f}/llm trial{weighted}, spent ${per_trial_actual:.4f}/llm trial "
         f"over {llm_trials_measured} trial(s) — actual/estimate = {ratio:.2f}, {where}"
@@ -229,25 +239,15 @@ def _cell_usd_per_trial(spec: ExperimentSpec, cell: dict[str, Any], cache: dict[
     return cache[key]
 
 
-def _landed_mix(spec: ExperimentSpec, landed: list[dict[str, Any]]) -> float:
-    """The landed cells' mean per-trial estimate over the planned llm
-    cells' (``landed`` holds one cell per measured line)."""
-    if not spec.axes or not landed:
-        return 1.0
+def _landed_usd_per_trial(spec: ExperimentSpec, landed: list[dict[str, Any]]) -> float:
+    """The mean of the landed cells' own per-trial estimates (``landed``
+    holds one cell per measured line, so a cell weighs by how many of its
+    lines landed). Never scaled by the planned mix: a run that landed only
+    the long cell of a ``max_turns`` axis is compared against the long
+    cell's price, exactly — scaling the manifest's per-trial estimate
+    (every cell at the largest level) by landed/planned read it at half."""
     cache: dict[Any, float] = {}
-    names = [name for name, _ in spec.axes]
-    planned = [
-        cell for cell in (dict(zip(names, levels)) for levels in itertools.product(*(lv for _, lv in spec.axes)))
-        if str(cell.get("agent", spec.agent)) == "llm"
-    ]
-    planned_mean = sum(_cell_usd_per_trial(spec, c, cache) for c in planned) / len(planned)
-    if planned_mean == 0:
-        # Every planned llm cell prices at $0 (a model axis of unpriced or
-        # free models): the estimate per trial is $0 whatever landed, and
-        # compare_cost reports that as unmeasured; there is no mix to weigh.
-        return 1.0
-    landed_mean = sum(_cell_usd_per_trial(spec, c, cache) for c in landed) / len(landed)
-    return landed_mean / planned_mean
+    return sum(_cell_usd_per_trial(spec, c, cache) for c in landed) / len(landed)
 
 
 def measure_actual(records_path: Path, spec: ExperimentSpec, estimate: CostEstimate) -> tuple[float, int, float]:
@@ -256,7 +256,8 @@ def measure_actual(records_path: Path, spec: ExperimentSpec, estimate: CostEstim
 
     For a positive estimate: the clean llm lines (``agent == "llm"``, not
     :attr:`~alienbio.suite.trial.TrialRecord.is_error`), their spend, and
-    the estimate weight of their cells (see the module docstring). For a $0
+    the weight that turns the manifest's per-trial estimate into the mean
+    of their cells' own per-cell prices (see the module docstring). For a $0
     estimate: every line's spend, ``0`` trials and a weight of ``1.0``.
 
     Raises:
@@ -282,7 +283,17 @@ def measure_actual(records_path: Path, spec: ExperimentSpec, estimate: CostEstim
         if missing:
             raise ValueError(f"cost conformance: a record in {records_path} has no level for axis(es) {missing}")
         landed.append({name: condition[name] for name, _ in spec.axes})
-    return usd, measured, _landed_mix(spec, landed)
+    manifest_per_trial = estimate.usd / estimate.llm_trials if estimate.llm_trials else 0.0
+    if not spec.axes or not landed or manifest_per_trial == 0:
+        # No axis: every line is the one cell the manifest priced. No line
+        # landed: there is nothing to price. A $0 per-trial estimate (an
+        # unpriced or free model everywhere): compare_cost reports it as
+        # unmeasured whatever the weight, so there is nothing to weigh.
+        return usd, measured, 1.0
+    # compare_cost multiplies the manifest's per-trial estimate by the
+    # weight, so this weight makes its estimate side exactly the landed
+    # cells' mean per-cell price.
+    return usd, measured, _landed_usd_per_trial(spec, landed) / manifest_per_trial
 
 
 def store_conformance(
