@@ -28,7 +28,7 @@ from alienbio.suite.metamorphic import (
     register,
     resume_identity,
 )
-from alienbio.suite.spec import load_spec
+from alienbio.suite.spec import agent_kinds_in_play, load_spec
 
 REPO = Path(__file__).resolve().parents[2]
 CATALOG = REPO / "catalog" / "experiments"
@@ -52,6 +52,40 @@ def runs_for(tmp_path_factory):
 @pytest.mark.parametrize("zero", ZEROS)
 def test_every_relation_holds_on_every_catalog_zero(zero, relation, runs_for):
     verdict = check(relation, zero, runs_for(zero))
+    assert verdict.ok, verdict.line()
+
+
+#: Every scripted catalog EXAMPLE spec (a live arm is refused by the
+#: relations). The sweep covered catalog/experiments only, so grid's
+#: trend-commit (keyed on a ``/P0`` suffix) and regulator's first-mover
+#: (pulling in lever-id order) broke ``opaque_naming`` unseen.
+#: Listed without loading them: a load runs the example's helpers, which
+#: register heads and agents, and collection must not do that. The one live
+#: example spec is named here; the test asserts the rest are scripted.
+LIVE_EXAMPLES = {("agent_loop", "live.yaml")}
+EXAMPLES = sorted(
+    p for p in (REPO / "catalog" / "examples").glob("*/*.yaml") if (p.parent.name, p.name) not in LIVE_EXAMPLES
+)
+
+
+@pytest.fixture(scope="module")
+def example_runs(tmp_path_factory):
+    cache: dict[Path, Runs] = {}
+
+    def get(path: Path) -> Runs:
+        if path not in cache:
+            cache[path] = Runs(load_spec(path), tmp_path_factory.mktemp(path.parent.name))
+        return cache[path]
+
+    return get
+
+
+@pytest.mark.parametrize("relation", list(RELATIONS))
+@pytest.mark.parametrize("example", EXAMPLES, ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_every_relation_holds_on_every_scripted_example(example, relation, example_runs):
+    runs = example_runs(example)
+    assert "llm" not in agent_kinds_in_play(runs.spec), f"{example} has a live arm: add it to LIVE_EXAMPLES"
+    verdict = check(relation, runs.spec, runs)
     assert verdict.ok, verdict.line()
 
 
