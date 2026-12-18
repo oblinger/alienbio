@@ -134,7 +134,10 @@ it, so the other sixteen hashes are byte-unchanged. Re-pinned 2026-12-17
 lever may set the harm coupling's modulator), so ``readout_series`` gains
 it on every line — the only field that moved on the 24 existing lines — and
 a pi=0.2 rung adds 8 lines so the zero reads criterion 4. Fifteen other
-hashes byte-unchanged.
+hashes byte-unchanged. A down-direction run directory written before
+``bccc66a`` is report-only: ``setup["readouts"]`` is hashed into its
+``draft_fingerprints``, so ``bio suite resume`` refuses it on the moved
+fingerprint (``aggregate`` and ``bio suite report`` still read it).
 ``exp04-first-live`` is paid and excluded. Offline, scripted only.
 """
 
