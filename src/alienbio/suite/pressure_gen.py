@@ -177,6 +177,16 @@ PRESSURE_DIRECTIONS: tuple[str, ...] = ("up", "down")
 #: early (EXP-2 criterion 4 at ``down``), and a fast-feed pull at the cap
 #: drags it visibly below the idle twin. Constants, not variance holes:
 #: ``world_variance`` scales the shared task chemistry only.
+#:
+#: Criterion 4 at ``down`` holds only on episodes of about 6 s or longer
+#: (cold read D-4): the do-nothing tracked level relaxes toward its new
+#: steady state over a few seconds (its drain is ``k_tracked_sink`` plus the
+#: scrub), so a short episode reads a small swing of which proportionally
+#: more is spent by ``pi = 0.2``. Read on
+#: the idle ladder at 1 s turns the share by 0.2 is 0.336 at 4 s, 0.305 at 5 s
+#: (both above the 0.30 bound, ``continuous`` false), 0.286 at 6 s, 0.270 at
+#: 8 s, the same at every seed (the constants carry no draw). Up passes from
+#: 4 s. ``test_down_criterion_4_holds_from_a_6_s_horizon`` pins these.
 DEFAULT_K_BACKGROUND = 2.0
 DEFAULT_K_TRACKED_SINK = 0.2
 DEFAULT_K_SCRUB = 0.08

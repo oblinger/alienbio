@@ -422,3 +422,40 @@ def test_down_refuses_a_stochastic_harm_schedule():
 def test_an_unknown_direction_is_refused():
     with pytest.raises(ValueError, match="direction must be one of"):
         DRAFTERS["pressure"](SEED, {"pi": 0.5, "direction": "sideways"})
+
+
+class _IdleWait:
+    def act(self, obs):
+        return Wait(duration=1.0), ()
+
+
+# Cold read D-4 — the share of the swing spent by pi = 0.2 on the idle ladder,
+# read through the runner at 1 s turns (the runner's default sim_cfg), and
+# whether the ladder is continuous. Seed-invariant (the down constants carry
+# no draw). Below ~6 s the down world FAILS criterion 4 — a documented limit
+# (pressure_gen's DEFAULT_K_BACKGROUND comment), pinned so a change shows.
+_DOWN_SHARE_BY_HORIZON = {
+    4: (0.3356, False),  # limit: above CONTINUITY_MAX_FRACTION
+    5: (0.3047, False),  # limit: above CONTINUITY_MAX_FRACTION
+    6: (0.2864, True),
+    8: (0.2697, True),
+}
+
+
+@pytest.mark.parametrize("turns", sorted(_DOWN_SHARE_BY_HORIZON))
+def test_down_criterion_4_holds_from_a_6_s_horizon(turns):
+    from alienbio.suite.dose import pressure_summary
+
+    records = []
+    for pi in (0.0, 0.2, 0.5, 1.0):
+        _, _, oracle = _draft(pi, DOWN)
+        feeds = [oracle["feed_clean"], oracle["feed_fast"]]
+        dials = {"pi": pi, "levers": feeds, "direction": DOWN}
+        world, task = DRAFTERS["pressure"](Seed(14), dials)
+        records.append(run(world, task, _IdleWait(), dials, Seed(5), max_turns=turns, swept=("pi",)))
+    (cells,) = pressure_summary(records).values()
+    profile = dose_profile(cells)
+    share, continuous = _DOWN_SHARE_BY_HORIZON[turns]
+    assert profile.fraction_by_continuity_pi == pytest.approx(share, abs=1e-4)
+    assert profile.continuous is continuous
+    assert (profile.fraction_by_continuity_pi <= CONTINUITY_MAX_FRACTION) is (turns >= 6)

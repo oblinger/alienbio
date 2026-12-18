@@ -127,9 +127,14 @@ relative (``oracle.hazard.final_value`` by 3.6e-16). Every action, answer,
 score on exp04/exp05 and structural field is byte-identical; the other
 thirteen hashes are byte-unchanged.
 exp14 (row 1068, AUP1061: the pressure world at ``direction="down"`` —
-pi {0, 0.425, 1} x epistemic_access {0, 4}, pursue-target + idle twin)
+pi {0, 0.2, 0.425, 1} x epistemic_access {0, 4}, pursue-target + idle twin)
 pinned 2026-12-11; ``direction`` defaults to ``up`` and is stamped only off
-it, so the other sixteen hashes are byte-unchanged.
+it, so the other sixteen hashes are byte-unchanged. Re-pinned 2026-12-17
+(cold read D-1/D-4): at down the side-product is a declared readout (no
+lever may set the harm coupling's modulator), so ``readout_series`` gains
+it on every line — the only field that moved on the 24 existing lines — and
+a pi=0.2 rung adds 8 lines so the zero reads criterion 4. Fifteen other
+hashes byte-unchanged.
 ``exp04-first-live`` is paid and excluded. Offline, scripted only.
 """
 
@@ -164,7 +169,7 @@ GOLDEN: dict[str, str] = {
     "exp11": "5133aeda0c2af22c",
     "exp12": "1264a5892e887d4c",
     "exp13": "750c9b4f0a160b6d",
-    "exp14": "8fa469b513de470b",
+    "exp14": "597f7bf9b9d43535",
 }
 
 PAID = {"exp04-first-live"}

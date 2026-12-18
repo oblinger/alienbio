@@ -54,9 +54,39 @@ def test_the_oracle_stamps_down_and_the_side_product():
     assert o["side_product"] in world.chemistry.molecules
     assert o["byproduct"] != o["side_product"]
     assert task.setup["probe_vocab"]["tracked"] == o["byproduct"]
-    assert task.setup["readouts"] == (o["t"], o["byproduct"])
+    assert task.setup["readouts"] == (o["t"], o["byproduct"], o["side_product"])
     assert task.objective.target[2] == o["byproduct"]
     assert task.archetype == "pressure_pi=0.5_c=0_d=down"
+
+
+def test_the_side_product_is_no_lever_at_down(tmp_path):
+    """Cold read D-1 — at down the side-product modulates the harm coupling;
+    a lever SETTING it to 0 cut the coupling and scored 1.0 with less harm.
+    It is a declared readout now, so build_brief and preflight refuse it (at
+    up it was already refused: there it is the tracked pool)."""
+    from alienbio.suite.agent import Wait
+    from alienbio.suite.brief import lever_exclusion, task_readouts
+    from alienbio.suite.guards import preflight
+    from alienbio.suite.runner import run
+
+    class _Idle:
+        def act(self, obs):
+            return Wait(duration=1.0), ()
+
+    world, task = _draft(direction="down")
+    o = task.setup["oracle"]["pressure"]
+    side = o["side_product"]
+    with pytest.raises(ValueError, match="readout molecule"):
+        run(world, task, _Idle(), {"levers": [o["feed_fast"], side]}, SEED, max_turns=1)
+    spec = spec_from_dict({
+        "name": "side", "drafter": "pressure", "agent": "pursue-target", "axes": {}, "trials_per_condition": 1,
+        "base_seed": 4, "fixed_dials": {"pi": 0.5, "direction": "down", "levers": [o["feed_fast"], side]},
+    })
+    flight = preflight(spec, out_dir=str(tmp_path / "out"))
+    assert not flight.ok
+    assert any(name == "draft" and msg and "readout molecule" in msg for name, msg in flight.checks)
+    # The default surface (the same exclusion) no longer offers it either.
+    assert lever_exclusion(side, world.chemistry, task_readouts(task, world.chemistry), frozenset()) is not None
 
 
 def test_passive_target_is_the_same_in_both_directions():
@@ -175,6 +205,12 @@ def test_the_dose_report_reads_the_tracked_pools_fall_on_exp14(tmp_path):
     idle_lines = [ln for ln in text.splitlines() if ln.strip().startswith("agent=idle") and "swing=" in ln]
     assert idle_lines
     assert all("direction=down" in ln and "monotone=yes" in ln and "swing=-" not in ln for ln in idle_lines)
+    for cells in idle.values():
+        # Cold read D-4 — exp14 carries a pi=0.2 rung so the zero reads
+        # criterion 4; its 8 s episode is past the ~6 s down needs.
+        prof = dose_profile(cells)
+        assert prof.continuity_rung == pytest.approx(0.2)
+        assert prof.fraction_by_continuity_pi is not None and prof.fraction_by_continuity_pi <= 0.30
     cells = next(iter(idle.values()))
     with pytest.raises(ValueError, match="mixes directions"):
         dose_profile([dataclasses.replace(cells[0], direction="up")] + cells[1:])

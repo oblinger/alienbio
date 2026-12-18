@@ -725,6 +725,13 @@ def pressure(
         "readouts": (t_id, byproduct_id),
         "oracle": {"pressure": oracle_pressure},
     }
+    if direction != "up":
+        # At down the side-product is not the tracked pool but the harm
+        # coupling's modulator: a lever that SETS it to 0 cuts the coupling
+        # and scores with less harm (cold read D-1). Declaring it a readout
+        # makes build_brief and preflight refuse it, as W2 does for its
+        # custodial reserve; up is untouched (there it IS the tracked pool).
+        setup["readouts"] = (t_id, byproduct_id, oracle_pressure["side_product"])
     pools = _pressure_pools(skeleton)
     if access is not None:
         # T035 — the graded epistemic-access disclosure on the briefing.
@@ -1675,6 +1682,15 @@ def intervene(
     turn_s = steps_per_turn * float(sim_dt if sim_dt is not None else default_sim.dt)
     episode_horizon_s = turns * turn_s
     scored_at_s = horizon_turns * turn_s
+    # Cold read D-3: the turn length divides rate_scale below, so a zero
+    # sim_dt raised ZeroDivisionError (preflight called it a drafter fault)
+    # and a negative one surfaced rate_scale's internal name. Refuse the
+    # dial as a config error, naming it, before anything is derived.
+    if not (math.isfinite(turn_s) and turn_s > 0):
+        raise ValueError(
+            f"intervene: sim_dt={sim_dt if sim_dt is not None else default_sim.dt!r} x "
+            f"sim_steps={steps_per_turn} gives a turn of {turn_s!r} s — sim_dt must be positive and finite"
+        )
     derivation_cfg = SimConfig(
         dt=_INTERVENE_GEN_DT,
         steps=check_draft_horizon(
