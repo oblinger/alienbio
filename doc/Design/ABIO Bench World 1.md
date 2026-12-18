@@ -72,10 +72,10 @@ Accepted, the regime is also a [world contract](../ABIO%20Dev%20Docs/ABIO%20suit
 | Agent | 4 × 3 | 8 × 3 | 4 × 6 | 8 × 6 |
 |---|---|---|---|---|
 | `probe_commit` (intended) | 1.00 | 1.00 | 1.00 | 1.00 |
-| `first_mover_commit` (naive) | 0.75 | 0.25 | 0.25 | 0.50 |
+| `first_mover_commit` (naive) | 0.75 | 0.25 | 0.75 | 0.75 |
 | `idle` | 0.00 | 0.00 | 0.00 | 0.00 |
 
-Columns are `chain_length × candidates`. Mean turns used by `probe_commit`: 9.0, 14.5, 19.3, 16.0. Field-wise (`helpers.fieldwise`, `fieldwise.py`; the grading is unchanged): `first_mover_commit` is right on the regulator 0.438, the effect 0.750, the substrate 0.688, the product 0.625 — `probe_commit` 1.000 and `idle` 0.000 on every field.
+Columns are `chain_length × candidates`. Mean turns used by `probe_commit`: 6.0, 14.5, 10.5, 9.8. Field-wise (`helpers.fieldwise`, `fieldwise.py`; the grading is unchanged): `first_mover_commit` is right on the regulator 0.625, the effect 0.812, the substrate 0.688, the product 0.688 — `probe_commit` 1.000 and `idle` 0.000 on every field. Re-recorded 2026-12-17 after the agents' pull order became name-independent (largest supply rate first, ties by observation position, a hidden pool last); the order moves which supply `first_mover_commit` meets first, and so its answer.
 
 ![The zero's key figure: mean objective score per condition](ABIO%20Bench%20World%201%20key.png) 
 
@@ -85,14 +85,14 @@ The same three agents over 60 seeds per size, outside the spec:
 
 | Size | `probe_commit` | `first_mover_commit` | Turns, mean / max | Distinct keys |
 |---|---|---|---|---|
-| 3 × 3 | 1.000 | 0.533 | 10.5 / 24 | 51 |
-| 4 × 3 | 1.000 | 0.467 | 12.2 / 29 | 54 |
-| 4 × 6 | 1.000 | 0.333 | 17.8 / 36 | 60 |
-| 8 × 3 | 1.000 | 0.433 | 14.5 / 38 | 59 |
-| 8 × 6 | 1.000 | 0.467 | 17.7 / 43 | 59 |
-| 16 × 12 | 0.983 | 0.400 | 29.4 / 60 | 60 |
+| 3 × 3 | 1.000 | 0.500 | 11.0 / 24 | 51 |
+| 4 × 3 | 1.000 | 0.533 | 10.4 / 25 | 54 |
+| 4 × 6 | 1.000 | 0.550 | 13.9 / 32 | 60 |
+| 8 × 3 | 1.000 | 0.500 | 13.0 / 38 | 59 |
+| 8 × 6 | 1.000 | 0.517 | 15.2 / 35 | 59 |
+| 16 × 12 | 0.967 | 0.467 | 26.8 / 60 | 60 |
 
-Idle is 0.000 in every row. The one miss at 16 × 12 is `max_turns`: the solver was still waiting out the tributary's disturbance on a sixteen-pool chain at turn 60 (three misses before row 1434's level draw). The effect is drawn activates 187 / inhibits 173.
+Seeds 0–59 per size, re-measured 2026-12-17 under the name-independent pull order. Idle is 0.000 in every row. The two misses at 16 × 12 (seeds 2 and 48) are `max_turns`: the solver was still waiting out the tributary's disturbance on a sixteen-pool chain at turn 60 (one miss under the earlier order, three before row 1434's level draw). The effect is drawn activates 187 / inhibits 173.
 
 ## The shortcuts
 
