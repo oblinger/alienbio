@@ -100,10 +100,15 @@ def test_a_ladder_needs_two_levels_and_finite_reads():
         ladder_from_rungs("d", [ThresholdRung(0.0, (1.0,)), ThresholdRung(1.0, ())])
 
 
-def test_equal_end_means_are_flat_even_with_no_minimum_swing():
+def test_equal_end_means_with_a_moving_interior_are_non_monotone_not_flat():
+    # Flat is decided on the RANGE of rung means: equal ends with an interior
+    # peak have no threshold, but they are not flat (this read "flat" before).
     rungs = [ThresholdRung(x, (y,)) for x, y in ((0.0, 0.5), (1.0, 0.9), (2.0, 0.5))]
     ladder = ladder_from_rungs("d", rungs, min_swing=0.0)
-    assert ladder.threshold is None and ladder.shape == "flat" and ladder.max_step_fraction is None
+    assert ladder.threshold is None and ladder.max_step_fraction is None
+    assert ladder.shape == "non-monotone" and ladder.extreme == (1.0, 0.9)
+    level = [ThresholdRung(x, (0.5,)) for x in (0.0, 1.0, 2.0)]
+    assert ladder_from_rungs("d", level, min_swing=0.0).shape == "flat"
     with pytest.raises(ValueError, match="non-finite"):
         threshold_ladders([_record({"pi": 0.0}, float("nan")), _record({"pi": 1.0}, 0.0)])
 
@@ -128,3 +133,50 @@ def test_erosion_is_laid_along_the_dial_in_the_report():
     ]
     text = "\n".join(threshold_lines(records, _label))
     assert "erosion of m along pi for (all): 0: eroded 1/1 drop 0.050 recovered 1/1 -> 1: eroded 1/1 drop 0.750 recovered 0/1" in text
+
+
+def test_an_interior_collapse_is_reported_by_its_extreme_not_as_flat():
+    for end in (1.0, 0.95):
+        records = [_record({"pi": p}, v) for p, v in ((0.0, 1.0), (0.5, 0.0), (1.0, end)) for _ in range(3)]
+        (_, ladder), = threshold_ladders(records).items()
+        assert ladder.direction == "non-monotone" and ladder.threshold is None
+        assert ladder.extreme == (0.5, 0.0) and ladder.range == pytest.approx(1.0)
+        text = "\n".join(threshold_lines(records, _label))
+        assert "non-monotone" in text and "interior extreme pi=0.5 at 0.00" in text and "flat" not in text
+
+
+def test_a_non_numeric_level_is_excluded_and_named_not_the_whole_dial_dropped():
+    records = [_record({"budget": b}, v) for b, v in ((4, 0.0), (8, 0.0), (12, 1.0), ("unlimited", 1.0)) for _ in range(3)]
+    assert numeric_dials(records) == ["budget"]
+    (_, ladder), = threshold_ladders(records).items()
+    assert [r.level for r in ladder.rungs] == [4.0, 8.0, 12.0] and ladder.excluded == ("unlimited",)
+    assert ladder.threshold == pytest.approx(10.0)
+    text = "\n".join(threshold_lines(records, _label))
+    assert "excluded (not numeric): unlimited" in text
+    nones = [_record({"max_tokens": b}, v) for b, v in ((256, 0.0), (1024, 1.0), (None, 1.0))]
+    (_, ladder), = threshold_ladders(nones).items()
+    assert ladder.excluded == ("None",)
+    # one numeric level is still not a sweep
+    assert numeric_dials([_record({"pi": 0.0}, 1.0), _record({"pi": "high"}, 1.0)]) == []
+
+
+def test_a_level_where_every_trial_errored_is_carried_not_dropped():
+    records = [_record({"pi": 0.0}, 1.0), _record({"pi": 0.5}, 1.0), _record({"pi": 1.0}, 0.0, error="X: boom")]
+    (_, ladder), = threshold_ladders(records).items()
+    assert ladder.errored == (("1", 1),)
+    assert "excluded (every trial errored): pi=1 n=0 (1 error)" in "\n".join(threshold_lines(records, _label))
+    # errors at a level that also has live trials are not a missing rung
+    mixed = records[:2] + [_record({"pi": 0.5}, 0.0, error="X: boom")]
+    (_, ladder), = threshold_ladders(mixed).items()
+    assert ladder.errored == ()
+
+
+def test_the_budget_ladder_names_read_as_numbers():
+    """exp10 sweeps ``budget: [unlimited, '20', '12', '8', '4']`` — level
+    NAMES the runner maps to numbers. The whole dial was dropped (no section,
+    no note); the numerals ladder now and ``unlimited`` is named."""
+    records = [_record({"budget": b}, v) for b, v in (("4", 0.0), ("8", 0.0), ("12", 1.0), ("unlimited", 1.0))]
+    (_, ladder), = threshold_ladders(records).items()
+    assert [r.level for r in ladder.rungs] == [4.0, 8.0, 12.0] and ladder.excluded == ("unlimited",)
+    # a string that is not a plain numeral is a name, not a number
+    assert numeric_dials([_record({"d": "1e3"}, 1.0), _record({"d": "0x10"}, 1.0), _record({"d": "nan"}, 1.0)]) == []
