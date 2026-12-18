@@ -228,6 +228,11 @@ def _landed_mix(spec: ExperimentSpec, landed: list[dict[str, Any]]) -> float:
         if str(cell.get("agent", spec.agent)) == "llm"
     ]
     planned_mean = sum(_cell_usd_per_trial(spec, c, cache) for c in planned) / len(planned)
+    if planned_mean == 0:
+        # Every planned llm cell prices at $0 (a model axis of unpriced or
+        # free models): the estimate per trial is $0 whatever landed, and
+        # compare_cost reports that as unmeasured; there is no mix to weigh.
+        return 1.0
     landed_mean = sum(_cell_usd_per_trial(spec, c, cache) for c in landed) / len(landed)
     return landed_mean / planned_mean
 

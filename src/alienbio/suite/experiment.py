@@ -293,6 +293,13 @@ def run_experiment(
         ceiling_history = manifest_ceiling_history(prior)
         if ceiling_history[-1] != spec.cost_ceiling_usd:
             ceiling_history.append(spec.cost_ceiling_usd)
+        # The run's ``cost_band`` is the run's tripwire, not one press's: a
+        # resume with none given keeps the band the run started under (it
+        # was dropped, so a resumed run finished without its check).
+        if cost_band is None and prior.get("cost_band") is not None:
+            cost_band = validate_cost_band(prior["cost_band"])
+            if say_note is not None:
+                say_note(f"cost band: {cost_band:g}x (carried from the run's manifest)")
 
     existing_by_key: dict[tuple[str, int], TrialRecord] = {}
     retried_usd = 0.0
@@ -357,6 +364,8 @@ def run_experiment(
         spec, trials_planned, started_at, flight.world_fingerprints, flight.draft_fingerprints
     )
     manifest["cost_ceiling_history"] = ceiling_history
+    if cost_band is not None:
+        manifest["cost_band"] = cost_band
     # T084 (ABIO Store) — every landed line, keyed (label, index) -> is_error,
     # so the manifest's counts describe the store on disk at every write: a
     # resume starts from the lines it kept, not from 0, and a run that dies

@@ -408,3 +408,43 @@ def test_store_conformance_reads_a_store_on_disk(tmp_path, monkeypatch):
     run_experiment(spec, out_dir=str(out))
     c = store_conformance(out / "records.jsonl", spec, estimate_cost(spec), band=1.01)
     assert c.verdict == "ok" and c.llm_trials_measured == 3
+
+
+def test_a_model_axis_priced_at_zero_everywhere_is_unmeasured_not_a_crash(monkeypatch):
+    """Every planned llm cell at $0/trial (free or unpriced models on a
+    ``model`` axis): the planned mean is 0, so the landed mix has nothing to
+    weigh — it is 1.0, and compare_cost reports the $0 estimate as
+    unmeasured. It divided by zero after the manifest was written."""
+    from alienbio.suite import cost_conformance as cc
+
+    spec = _llm_spec(axes=(("model", ("claude-haiku-4-5-20251001", "claude-opus-5")),))
+    monkeypatch.setattr(cc, "_cell_usd_per_trial", lambda spec, cell, cache: 0.0)
+    landed = [{"model": "claude-opus-5"}]
+    assert cc._landed_mix(spec, landed) == 1.0
+
+
+def test_a_resume_keeps_the_band_the_run_started_under(tmp_path, monkeypatch):
+    """``--cost-band`` is the run's tripwire: a resume given none checks
+    against the band on the manifest (it was dropped, so a resumed run
+    finished without its check)."""
+    spec = _llm_spec()
+    _fake_llm_at(monkeypatch, spec, 1.0)
+    out = tmp_path / "run"
+    run_experiment(spec, out_dir=str(out), cost_band=2.0)
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["cost_band"] == 2.0
+    records = out / "records.jsonl"
+    records.write_text("\n".join(records.read_text().splitlines()[:1]) + "\n")
+    _fake_llm_at(monkeypatch, spec, 9.0)
+    notes: list[str] = []
+    with pytest.raises(CostBandError, match="outside the cost band 2x"):
+        run_experiment(spec, out_dir=str(out), resume=True, notes=notes.append)
+    assert "cost band: 2x (carried from the run's manifest)" in notes
+    assert json.loads((out / "manifest.json").read_text())["cost_band"] == 2.0
+
+
+def test_a_run_without_a_band_writes_none_on_the_manifest(tmp_path, monkeypatch):
+    spec = _llm_spec()
+    _fake_llm_at(monkeypatch, spec, 1.0)
+    run_experiment(spec, out_dir=str(tmp_path / "run"))
+    assert "cost_band" not in json.loads((tmp_path / "run" / "manifest.json").read_text())

@@ -48,6 +48,8 @@ PINS = {
     # and again when the world began on a state the integrator holds bit for bit (levels moved <= 32 ulps;
     # every key and score unchanged).
     "catalog/examples/regulator/regulator.yaml": "e88c01d11fdfc2bff1412ad1f1f9f096867832268422a3e73f641d3b6f4a513b",
+    # Bench world 2, pinned after burn-worlds (per-seed pool order, _settle at rest) landed.
+    "catalog/examples/relay/relay.yaml": "e473f8de4217fa588e8523262977e561138f18606ddba5c02a1ce38803160d8f",
 }
 
 
