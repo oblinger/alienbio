@@ -147,7 +147,7 @@ My own list of where it is weak, most damaging first:
 5. **The chain is irreversible, which makes the solving rule a theorem.** Upstream pools are silent and the substrate is always the largest mover. That is why a one-line scripted rule scores 1.000; it is also why the world may be shallow.
 6. **All-or-nothing grading.** Right regulator and direction with the product one pool off scores 0. The grade stays all-or-nothing; since row 1434 `helpers.fieldwise` reports each field beside it, but no field-wise grader exists.
 7. **Reading late is punished.** A reader two or more turns after the pull can get the product wrong (the figure, at four seconds). Since row 1434 the question says when a change counts, so it is a stated rule rather than a trap.
-8. **Turn cost.** The intended solver uses 10–18 turns on average and up to 43 at 8 × 6; a 60-turn live episode is expensive. Pulling half the supplies at once would cut it to a logarithm, which the scripted solver does not show.
+8. **Turn cost.** The intended solver uses 10.4–15.2 turns on average and up to 38 (at 8 × 3); a 60-turn live episode is expensive. Pulling half the supplies at once would cut it to a logarithm, which the scripted solver does not show.
 9. **The foil's failure rate is an artefact of id order** (wrong when the tributary's lever sorts first), so its 0.33–0.52 is a coin, not a measure of naivety.
 10. **The probe gate never bites** (0 redraws in 360), so it has not been shown to reject a realistic bad draw — only the two hand-broken designs in the test.
 
