@@ -510,7 +510,7 @@ def run_experiment(
             f"{conformance.message} — {ended} and its outputs are in {resolved_out} "
             "(manifest.json cost_conformance); the cost model is off for this spec: set "
             "expected_prompt_tokens / expected_output_tokens / expected_cache_hit_rate from these "
-            "records, or widen --cost-band"
+            "records, or widen the band (`bio suite resume DIR --cost-band X` for this directory)"
         )
     if conformance.verdict == "warn" and say_note is not None:
         say_note(conformance.message)

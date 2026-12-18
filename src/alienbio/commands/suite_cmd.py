@@ -53,7 +53,7 @@ from alienbio.suite.store import (
 
 
 SUITE_USAGE = (
-    "bio suite run <spec.yaml> [--out DIR] [--dry] [--cost-band X] [-v] | resume <DIR> [--cost-ceiling USD] | "
+    "bio suite run <spec.yaml> [--out DIR] [--dry] [--cost-band X] [-v] | resume <DIR> [--cost-ceiling USD] [--cost-band X] | "
     "aggregate <DIR> | report <DIR> | models"
 )
 
@@ -106,6 +106,14 @@ def _parser() -> argparse.ArgumentParser:
                 "it a resume refuses when the experiment file's ceiling differs from the "
                 "run's last one",
             )
+            # The run's band rides its manifest (a resume given none keeps
+            # it), so a run that failed its band needs a way to widen it:
+            # without this flag every later resume re-raised.
+            sub.add_argument(
+                "--cost-band", metavar="X", type=float, default=None,
+                help="replace the run's cost band (X >= 1) for this and later presses; without it "
+                "a resume checks against the band the run started under",
+            )
         verbose(sub)
     verbose(verbs.add_parser("models", help="refresh the recorded models.list snapshot (free)"))
     return parser
@@ -134,7 +142,7 @@ def suite_command(args: list[str], verbose: bool = False) -> int:
         if ns.verb == "run":
             return _run(ns.spec, ns.out, ns.dry, verbose, cost_band=ns.cost_band)
         if ns.verb == "resume":
-            return _resume(ns.dir, verbose, cost_ceiling=ns.cost_ceiling)
+            return _resume(ns.dir, verbose, cost_ceiling=ns.cost_ceiling, cost_band=ns.cost_band)
         if ns.verb == "aggregate":
             return _aggregate_cmd(ns.dir, verbose)
         if ns.verb == "report":
@@ -305,7 +313,9 @@ def _report_stop(rmap, trials_planned: int) -> None:
         )
 
 
-def _resume(out_dir: str, verbose: bool, cost_ceiling: Optional[float] = None) -> int:
+def _resume(
+    out_dir: str, verbose: bool, cost_ceiling: Optional[float] = None, cost_band: Optional[float] = None
+) -> int:
     manifest_path = Path(out_dir) / "manifest.json"
     if not manifest_path.exists():
         raise FileNotFoundError(f"bio suite resume: no manifest.json in {out_dir}")
@@ -320,6 +330,15 @@ def _resume(out_dir: str, verbose: bool, cost_ceiling: Optional[float] = None) -
             # T091 BD6 — the spec's rule, the flag's name: the spec key is not
             # what the user typed.
             raise ValueError(f"bio suite resume: --cost-ceiling must be > 0, got {cost_ceiling!r}") from None
+
+    if cost_band is not None:
+        try:
+            cost_band = validate_cost_band(cost_band)
+        except ValueError:
+            raise ValueError(
+                f"bio suite resume: --cost-band must be a finite number >= 1 (a ratio either way of the "
+                f"estimate), got {cost_band!r}"
+            ) from None
 
     manifest = read_manifest(manifest_path)
     # T091 E1 — the experiment file as it is now (its helpers registered, and
@@ -363,7 +382,11 @@ def _resume(out_dir: str, verbose: bool, cost_ceiling: Optional[float] = None) -
     # without ``-v``: a plain resume restamped a store silently.
     # A ceiling the stop overshot (or one set below the spend) refuses with
     # the engine's message, which names the flag (T091 BD5).
-    rmap = run_experiment(spec, out_dir=out_dir, resume=True, progress=progress, notes=print)
+    if cost_band is not None:
+        print(f"cost band: {cost_band:g}x (replaces the run's band for this and later presses)")
+    rmap = run_experiment(
+        spec, out_dir=out_dir, resume=True, progress=progress, notes=print, cost_band=cost_band
+    )
     _report_stop(rmap, int(manifest.get("trials_planned") or len(rmap.records)))
     return 0
 
