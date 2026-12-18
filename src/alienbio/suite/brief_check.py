@@ -46,7 +46,7 @@ import inspect
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
+from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
 from .brief import render_brief
 from .dist import Seed
@@ -575,17 +575,48 @@ def judge_estimate(drafters: Sequence[str], seeds: Sequence[int], model: str) ->
     return calls, usd
 
 
+class JudgeProviderError(RuntimeError):
+    """A judge call's provider raised ``ValueError`` — re-raised as this so it
+    stops the run instead of reading as an unparseable answer."""
+
+
+#: The answer a verdict records when the judge gave no schema-valid reply
+#: within its retries — never an expected answer, so the verdict FAILs.
+UNPARSEABLE_ANSWER = "unparseable"
+
+
+def iter_judge_arms(drafter: str, llm_fn: LLMFn, seeds: Sequence[int] = (0,)) -> Iterator[JudgeVerdict]:
+    """:func:`judge_arms` one verdict at a time, so a caller can report the
+    verdicts so far when a later call fails. A judge that never answers in
+    schema is a FAIL verdict (answer :data:`UNPARSEABLE_ANSWER`) and the
+    questions go on; any other exception from ``llm_fn`` (a provider error,
+    a spend stop) propagates."""
+
+    def provider(directive: str, context: Any, seed: Seed) -> Any:
+        try:
+            return llm_fn(directive, context, seed)
+        except ValueError as exc:
+            # Keep a provider's own ValueError apart from LLMOp's schema
+            # exhaustion below: only the latter is a verdict.
+            raise JudgeProviderError(f"{type(exc).__name__}: {exc}") from exc
+
+    ops: dict[int, LLMOp[Mapping[str, Any]]] = {}
+    for seed, label, r, probe, question in judge_questions(drafter, seeds):
+        if seed not in ops:
+            ops[seed] = entailment_judge(provider, Seed(seed).child("judge"))
+        try:
+            answer = str(ops[seed]({"briefing": r.text, "question": question})["answer"])
+        except ValueError:
+            # LLMOp's schema exhaustion: the judge spoke, just not in schema —
+            # a failed entailment for this question, not a reason to stop.
+            answer = UNPARSEABLE_ANSWER
+        yield JudgeVerdict(label, seed, question, probe.expect(r.task), answer)
+
+
 def judge_arms(drafter: str, llm_fn: LLMFn, seeds: Sequence[int] = (0,)) -> list[JudgeVerdict]:
     """Every claiming arm's applicable probes put to a judge that reads only
     the rendered brief; each verdict compares the answer to the truth."""
-    ops: dict[int, LLMOp[Mapping[str, Any]]] = {}
-    verdicts: list[JudgeVerdict] = []
-    for seed, label, r, probe, question in judge_questions(drafter, seeds):
-        if seed not in ops:
-            ops[seed] = entailment_judge(llm_fn, Seed(seed).child("judge"))
-        out = ops[seed]({"briefing": r.text, "question": question})
-        verdicts.append(JudgeVerdict(label, seed, question, probe.expect(r.task), str(out["answer"])))
-    return verdicts
+    return list(iter_judge_arms(drafter, llm_fn, seeds))
 
 
 __all__ = [
@@ -598,7 +629,9 @@ __all__ = [
     "EntailmentProbe",
     "JUDGE_ANSWERS",
     "JUDGE_DIRECTIVE",
+    "JudgeProviderError",
     "JudgeVerdict",
+    "UNPARSEABLE_ANSWER",
     "RenderedArm",
     "TOLD_VARIANT_FACTS",
     "brief_check",
@@ -610,6 +643,7 @@ __all__ = [
     "judge_arms",
     "judge_estimate",
     "judge_questions",
+    "iter_judge_arms",
     "missing_quantities",
     "registry_entry",
     "render_all",

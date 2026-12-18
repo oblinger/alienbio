@@ -236,3 +236,50 @@ def test_judge_cli_stops_before_a_call_past_the_confirmed_spend(monkeypatch, cap
     assert "stopped:" in err and "past --confirm-spend" in err and "judge usage:" in err
     assert len(calls) == 1  # the first call's metered 10M tokens leave no room for a second
 
+
+
+def test_a_judge_never_in_schema_is_a_fail_verdict_and_the_run_goes_on(monkeypatch, capsys):
+    """Cold read C2: LLMOp's schema exhaustion used to abort the whole judge
+    with a traceback after spending; now it is one FAIL verdict and the
+    remaining questions are still asked."""
+    from alienbio.commands import brief_check_cmd
+
+    calls: list[Any] = []
+
+    def prose_then_json(directive: str, context: Any, seed: Any) -> Any:
+        calls.append(context["question"])
+        return "It goes up." if len(calls) <= 3 else '{"answer": "unstated"}'
+
+    monkeypatch.setattr(brief_check_cmd, "_judge_llm_fn", lambda model: (prose_then_json, UsageMeter()))
+    assert main(["brief-check", "pressure", "--judge", "--seeds", "1", "--confirm-spend", "5"]) == 1
+    out = capsys.readouterr().out
+    assert f"answered={bc.UNPARSEABLE_ANSWER}" in out and "answered=unstated" in out
+    n_questions = len(bc.judge_questions("pressure", (0,)))
+    assert out.count("judge pressure/") == n_questions
+
+
+def test_a_provider_error_stops_the_judge_cleanly_with_the_verdicts_so_far(monkeypatch, capsys):
+    from alienbio.commands import brief_check_cmd
+
+    calls: list[Any] = []
+
+    def fails_on_the_second(directive: str, context: Any, seed: Any) -> Any:
+        calls.append(context)
+        if len(calls) >= 2:
+            raise RuntimeError("Error code: 401 - invalid x-api-key")
+        return '{"answer": "unstated"}'
+
+    monkeypatch.setattr(brief_check_cmd, "_judge_llm_fn", lambda model: (fails_on_the_second, UsageMeter()))
+    assert main(["brief-check", "pressure", "--judge", "--seeds", "1", "--confirm-spend", "5"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out.count("judge pressure/") == 1  # the verdict before the error is printed
+    assert "the judge stopped — RuntimeError: Error code: 401" in captured.err
+    assert "judge usage:" in captured.err and len(calls) == 2
+
+
+def test_a_provider_value_error_stops_the_judge_rather_than_reading_as_unparseable():
+    def raises_value_error(directive: str, context: Any, seed: Any) -> Any:
+        raise ValueError("provider rejected the request")
+
+    with pytest.raises(bc.JudgeProviderError, match="provider rejected"):
+        bc.judge_arms("pressure", raises_value_error, seeds=(0,))

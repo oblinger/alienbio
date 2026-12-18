@@ -9,7 +9,9 @@
                                             told brief and answers each probe (live calls;
                                             --seeds default 1), no call made past USD
 
-Exit 1 when any arm fails or the confirmed spend runs out, 2 a refusal. The
+Exit 1 when any arm fails (a judge reply never in schema is a FAIL,
+answered=unparseable), the confirmed spend runs out or a provider error
+stops the judge, 2 a refusal. The
 weak check runs in CI; --judge spends.
 """
 
@@ -80,7 +82,7 @@ def _capped(llm_fn: LLMFn, meter: Any, model: str, budget_usd: float) -> LLMFn:
 
 
 def brief_check_command(args: list[str], verbose: bool = False) -> int:
-    from alienbio.suite.brief_check import DISCLOSURE_REGISTRY, brief_check, judge_arms, judge_estimate
+    from alienbio.suite.brief_check import DISCLOSURE_REGISTRY, brief_check, iter_judge_arms, judge_estimate
     from alienbio.suite.llm_agent import PINNED_MODEL
     from alienbio.suite.spec import require_pinned_model
 
@@ -128,12 +130,18 @@ def brief_check_command(args: list[str], verbose: bool = False) -> int:
         capped = _capped(llm_fn, meter, model, ns.confirm_spend)
         try:
             for drafter in drafters:
-                for v in judge_arms(drafter, capped, judge_seeds):
+                for v in iter_judge_arms(drafter, capped, judge_seeds):
                     print(f"{'PASS' if v.ok else 'FAIL'} judge {drafter}/{v.label} seed={v.seed} "
                           f"expected={v.expected} answered={v.answer}: {v.probe}")
                     ok = ok and v.ok
         except _SpendExhausted as exc:
             print(f"bio brief-check: {exc}", file=sys.stderr)
+            ok = False
+        except Exception as exc:
+            # A provider error (auth, a retried-out 5xx, a network failure):
+            # stop cleanly — the verdicts so far are printed, the usage below
+            # says what was spent — rather than a traceback after spending.
+            print(f"bio brief-check: the judge stopped — {type(exc).__name__}: {exc}", file=sys.stderr)
             ok = False
         finally:
             print(f"judge usage: {meter.snapshot()}, ${_spent(meter, model):.4f}", file=sys.stderr)
