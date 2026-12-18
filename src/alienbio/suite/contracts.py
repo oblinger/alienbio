@@ -164,8 +164,11 @@ class WorldContract:
     and never be named by the question (the parts of a hypothesis answer).
     ``edges``, when set, is an answer key stated as reaction edges
     (``"a->b"``, multi-species sides joined by ``+``, a source's left side
-    empty): it must be exactly the world's reaction edges, one per reaction —
-    a keyed edge no reaction carries and a reaction the key omits both fail."""
+    empty): it must be exactly the SET of the world's reaction edges — a
+    keyed edge no reaction carries and a reaction the key omits both fail.
+    Compared as sets on purpose: the key is a ``node_set`` answer, which
+    holds no multiplicity, so two parallel reactions on one edge are one
+    keyed edge."""
 
     horizon: SimConfig
     warmup: Optional[SimConfig] = None
