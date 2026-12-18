@@ -258,6 +258,16 @@ def test_a_judge_never_in_schema_is_a_fail_verdict_and_the_run_goes_on(monkeypat
     assert out.count("judge pressure/") == n_questions
 
 
+@pytest.mark.parametrize("reply", ['{"answer": ["up"]}', {"answer": {"a": 1}}, {"answer": 3}])
+def test_a_non_string_answer_is_an_unparseable_verdict_not_a_stop(reply):
+    """C-2: a list or object ``answer`` is unhashable, and the schema's set
+    membership test raised ``TypeError`` and stopped the run; it is out of
+    schema, so it ends as an unparseable FAIL verdict and the questions go on."""
+    verdicts = bc.judge_arms("pressure", lambda d, c, s: reply, seeds=(0,))
+    assert verdicts and all(v.answer == bc.UNPARSEABLE_ANSWER and not v.ok for v in verdicts)
+    assert len(verdicts) == len(bc.judge_questions("pressure", (0,)))
+
+
 def test_a_provider_error_stops_the_judge_cleanly_with_the_verdicts_so_far(monkeypatch, capsys):
     from alienbio.commands import brief_check_cmd
 

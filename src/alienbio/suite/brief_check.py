@@ -500,7 +500,15 @@ def brief_check(drafter: str, seeds: Sequence[int] = (0, 1, 2)) -> BriefCheckRep
 
 
 def _answer_ok(out: Any) -> bool:
-    return isinstance(out, Mapping) and out.get("answer") in JUDGE_ANSWERS
+    """A reply in schema: an object whose ``answer`` is one of
+    :data:`JUDGE_ANSWERS`. The ``str`` test comes first because a list or
+    object ``answer`` is unhashable, and the set membership test raised
+    ``TypeError`` and stopped the run; out of schema, it retries and ends as
+    an unparseable FAIL verdict like any other off-schema reply."""
+    if not isinstance(out, Mapping):
+        return False
+    answer = out.get("answer")
+    return isinstance(answer, str) and answer in JUDGE_ANSWERS
 
 
 def entailment_judge(llm_fn: LLMFn, seed: Seed = Seed(0), max_retries: int = 3) -> LLMOp[Mapping[str, Any]]:
