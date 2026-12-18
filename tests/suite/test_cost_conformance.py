@@ -546,3 +546,19 @@ def _store_of(tmp_path, turns):
         lines.append(json.dumps(d))
     path.write_text("\n".join(lines) + "\n")
     return path
+
+
+def test_off_a_max_turns_axis_a_cell_keeps_the_spec_s_expected_turns():
+    """Round-2 verifier: the per-cell turn cap applied on any axis, so an
+    explicit expected_turns of 10 over a fixed max_turns of 4 was priced at 4
+    on a memory axis and the over-estimate stopped being flagged. Only a
+    max_turns axis re-derives a cell's turns."""
+    from alienbio.suite import cost_conformance as cc
+
+    spec = _llm_spec(axes=(("memory", (2, 6)),), expected_turns=10)
+    import dataclasses
+
+    one = estimate_cost(dataclasses.replace(spec, axes=(("memory", (2,)),)))
+    assert one.turns_per_trial == 10
+    cell = cc._cell_usd_per_trial(spec, {"memory": 2}, {})
+    assert cell == pytest.approx(one.usd / one.llm_trials)

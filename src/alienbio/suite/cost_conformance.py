@@ -22,9 +22,10 @@ run interrupted and continued by resume, whose landed cells cost
 differently from the planned mix (a ``model``, ``memory`` or ``max_turns``
 axis) compares like with like. A full grid at the planned mix reads the
 manifest's per-trial estimate wherever ``estimate_cost`` prices each cell
-at its own cost; the one place it does not is a ``max_turns`` axis with a
-derived ``expected_turns``, which the manifest prices at the LARGEST level
-for every cell (read high on purpose, for the ceiling) — there the
+at its own cost; it does not on a ``max_turns`` axis with a derived
+``expected_turns`` or on a ``max_tokens`` axis, which the manifest prices
+at the LARGEST level for every cell (read high on purpose, for the
+ceiling) — there the
 comparison uses each cell's own turns, because a short cell can never run
 the long budget and comparing it against one reads a correct model as
 off by the turn ratio. ``spec.axes`` empty: the manifest's
@@ -48,6 +49,7 @@ ratio, never a warning or a failure.
 from __future__ import annotations
 
 import copy
+import json
 import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -55,7 +57,6 @@ from typing import Any, Optional, cast
 
 from .spec import CostEstimate, ExperimentSpec, default_expected_turns, estimate_cost
 from .store import _usage_usd, read_records
-from .trial import hashable_condition_key
 
 
 __all__ = [
@@ -218,8 +219,8 @@ def _cell_usd_per_trial(spec: ExperimentSpec, cell: dict[str, Any], cache: dict[
     (a design's contrast levels, its trials per condition) does not hold
     for one cell.
 
-    The pinned copy's ``expected_turns`` is re-derived for the cell, capped
-    at the spec's: a spec that left it unset derived it from the grid's
+    On a ``max_turns`` axis the pinned copy's ``expected_turns`` is
+    re-derived for the cell, capped at the spec's: a spec that left it unset derived it from the grid's
     LARGEST ``max_turns`` level, which a short cell's episodes can never
     run (every cell priced at the longest, so a ceiling-stopped run that
     landed only short cells read the planned mix). An explicit
@@ -227,13 +228,21 @@ def _cell_usd_per_trial(spec: ExperimentSpec, cell: dict[str, Any], cache: dict[
     capped there for the same reason. ``spec_to_dict`` writes the derived
     value back as if explicit, so the cap — not a "was it derived" flag —
     is what survives a reload."""
-    key = hashable_condition_key(tuple(sorted(cell.items())))
+    # A cache key over one grid cell (levels may be lists), not a record's
+    # bucket: canonical JSON, so the bucketing lint's one spelling stays the
+    # records' own (TrialRecord.bucket_key).
+    key = json.dumps(cell, sort_keys=True, default=repr)
     if key not in cache:
         pinned = copy.copy(spec)
         pinned_axes = tuple((name, (cell[name],)) for name, _ in spec.axes)
         object.__setattr__(pinned, "axes", pinned_axes)
-        cell_turns = default_expected_turns(spec.fixed_dials, pinned_axes)
-        object.__setattr__(pinned, "expected_turns", min(cast(int, spec.expected_turns), cell_turns))
+        if any(name == "max_turns" for name, _ in spec.axes):
+            # Only a max_turns axis makes a cell's budget differ from the
+            # grid's: off it, an explicit expected_turns above a fixed
+            # max_turns is the cost model the operator set, and capping it
+            # hid the over-estimate the conformance check exists to flag.
+            cell_turns = default_expected_turns(spec.fixed_dials, pinned_axes)
+            object.__setattr__(pinned, "expected_turns", min(cast(int, spec.expected_turns), cell_turns))
         e = estimate_cost(pinned)
         cache[key] = e.usd / e.llm_trials
     return cache[key]
