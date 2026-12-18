@@ -155,12 +155,16 @@ def test_the_intended_solver_finds_the_mechanism_and_idle_finds_nothing(rmap):
 
 def test_the_naive_foil_fails_exactly_when_the_tributary_comes_first(rmap):
     """first-mover-commit names the first supply that moves the chain; it is
-    right when the regulator's lever sorts before the tributary's, and wrong
-    otherwise — mass arriving is not a regulation."""
+    right when the regulator's supply is pulled before the tributary's, and
+    wrong otherwise — mass arriving is not a regulation. The agents pull the
+    largest supply rate first (they sorted by lever id until the opaque_naming
+    relation caught the order — and so this foil's answer — changing with
+    the names; the pin moved from id order to rate order with it)."""
     foil = _by_agent(rmap)["first-mover-commit"]
     for record in foil:
         levers = record.oracle["regulator"]["levers"]
-        assert record.objective_score == (1.0 if levers["regulator"] < levers["tributary"] else 0.0)
+        rate = {lever: s["rate"] for lever, s in record.brief.question["supplies"].items()}
+        assert record.objective_score == (1.0 if rate[levers["regulator"]] > rate[levers["tributary"]] else 0.0)
     assert 0 < sum(r.objective_score for r in foil) < len(foil)
 
 

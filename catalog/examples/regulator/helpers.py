@@ -512,6 +512,7 @@ class _ProbeAgent:
         self.seed = seed
         self._supplies: dict[str, dict[str, Any]] = {}
         self._queue: list[str] = []
+        self._queued = False
         self._rest: dict[str, float] = {}
         self._prev: dict[str, float] = {}
         self._pulled: Optional[str] = None
@@ -519,7 +520,21 @@ class _ProbeAgent:
 
     def begin(self, brief: TaskBrief) -> None:
         self._supplies = dict(brief.question["supplies"])
-        self._queue = sorted(self._supplies)
+        self._queue = []
+        self._queued = False
+
+    def _order(self, observation: Observation) -> list[str]:
+        """The pull order, read off what the agent is told and shown, never
+        off a lever's spelling: the largest supply rate first, an exact tie
+        broken by where the supplied pool sits in the observation (a
+        per-seed shuffle, kept under opaque names). Sorted by lever id, the
+        order — and so the foil's answer on 9 of 48 trials — flipped when
+        ``opaque_names`` renamed the levers."""
+        position = {pool: i for i, pool in enumerate(observation[0])}
+        return sorted(
+            self._supplies,
+            key=lambda lever: (-float(self._supplies[lever]["rate"]), position[self._supplies[lever]["pool"]]),
+        )
 
     def notice(self, outcome: ActionOutcome) -> None:
         del outcome
@@ -532,6 +547,8 @@ class _ProbeAgent:
         raise NotImplementedError
 
     def act(self, observation: Observation) -> tuple[Any, tuple[ReasoningStep, ...]]:
+        if not self._queued:
+            self._queue, self._queued = self._order(observation), True
         now = self._chain(observation)
         if not self._rest:
             self._rest = dict(now)

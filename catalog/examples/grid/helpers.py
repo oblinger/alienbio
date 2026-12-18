@@ -6,10 +6,11 @@ the experiment calls."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from alienbio.expr import Env, X, evaluate, fn
-from alienbio.suite.agent import Commit, ScriptedAgent, Wait
+from alienbio.suite.agent import ActionOutcome, Commit, ReasoningStep, ScriptedAgent, Wait
+from alienbio.suite.brief import TaskBrief
 from alienbio.suite.dist import Seed
 from alienbio.suite.experiment import AGENTS, Draft
 from alienbio.suite.observation import Observation
@@ -67,35 +68,54 @@ def molecule_id(world, name: str) -> str:
 
 # ---- an agent of the example's own: watch row 0's product, commit its trend -
 
-def _make_trend_policy(target_suffix: str = "/P0", eps: float = 1e-6):
+class _TrendCommitAgent:
     """Turn 1: note the target's level and wait. Turn 2: commit the direction
     it moved — the naive guess that the unperturbed trend is the answer. A
-    toy, but one that answers, so the live arm scores against the idle twin."""
-    before: dict[str, float] = {}
+    toy, but one that answers, so the live arm scores against the idle twin.
 
-    def level(observation: Observation) -> float:
+    The target is read off the brief, never off an id's spelling: the
+    question names two ids (the perturbed reaction and the target pool), and
+    the target is the one the agent may probe. It once matched a probe
+    ending in ``/P0``, which an opaque-named run (``m03``) never carries —
+    a ``KeyError`` on every trial under ``opaque_names``."""
+
+    def __init__(self, seed: Seed, eps: float = 1e-6) -> None:
+        self.seed = seed
+        self.eps = eps
+        self._target: Optional[str] = None
+        self._before: Optional[float] = None
+
+    def begin(self, brief: TaskBrief) -> None:
+        probes = set(brief.affordances.probes)
+        named = [q for q in brief.question if isinstance(q, str) and q in probes]
+        if len(named) != 1:
+            raise ValueError(f"trend-commit: the question must name exactly one probeable pool, got {named!r}")
+        self._target = named[0]
+
+    def notice(self, outcome: ActionOutcome) -> None:
+        del outcome
+
+    def _level(self, observation: Observation) -> float:
         for compartment in observation:
-            for probe, value in compartment.items():
-                if probe.endswith(target_suffix):
-                    return float(value)
-        raise KeyError(f"trend-commit: no probe ends with {target_suffix!r}")
+            if self._target in compartment:
+                return float(compartment[self._target])
+        raise KeyError(f"trend-commit: the observation carries no {self._target!r}")
 
-    def policy(observation: Observation, seed: Seed):
-        del seed
-        now = level(observation)
-        if "level" not in before:
-            before["level"] = now
+    def act(self, observation: Observation) -> tuple[Any, tuple[ReasoningStep, ...]]:
+        if self._target is None:
+            raise RuntimeError("trend-commit: act before begin (the runner calls begin with the brief)")
+        now = self._level(observation)
+        if self._before is None:
+            self._before = now
             return Wait(duration=1.0), ()
-        delta = now - before["level"]
-        answer = "up" if delta > eps else "down" if delta < -eps else "same"
+        delta = now - self._before
+        answer = "up" if delta > self.eps else "down" if delta < -self.eps else "same"
         return Commit(answer=Answer(value=answer, kind="node_id")), ()
-
-    return policy
 
 
 def _trend_commit_agent_factory(seed: Seed, dials: Any):
     del dials
-    return ScriptedAgent(_make_trend_policy(), seed=seed)
+    return _TrendCommitAgent(seed)
 
 
 AGENTS["trend-commit"] = lambda spec: _trend_commit_agent_factory  # type: ignore[index]
