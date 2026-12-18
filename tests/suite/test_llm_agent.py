@@ -573,3 +573,23 @@ def test_llm_agent_end_to_end_real_trial_via_scenario_runner():
 
     assert record.terminal_reason in ("committed", "budget_exhausted", "max_turns")
     assert 0.0 <= record.objective_score <= 1.0
+
+
+def test_call_with_retry_never_sleeps_while_replaying_but_keeps_the_events(monkeypatch):
+    """Cold read C3: a cassette replay of recorded 429s slept the recorded
+    backoff in real time. The events (which land in records) stay."""
+    sleeps = []
+    monkeypatch.setattr(llm_agent_mod, "_sleep", lambda s: sleeps.append(s))
+    rate_limit_cls = _renamed(_FakeRateLimitError, "RateLimitError")
+    calls = [0]
+
+    def create():
+        calls[0] += 1
+        if calls[0] < 3:
+            raise rate_limit_cls("slow down")
+        return "ok"
+
+    meter = UsageMeter()
+    assert _call_with_retry(create, meter, max_attempts=5, backoff_s=1.0, replaying=True) == "ok"
+    assert sleeps == []
+    assert [e["wait_s"] for e in meter.events] == [1.0, 2.0]

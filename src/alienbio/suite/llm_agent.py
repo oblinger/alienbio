@@ -303,6 +303,8 @@ def _call_with_retry(
     meter: Optional[UsageMeter],
     max_attempts: int,
     backoff_s: float,
+    *,
+    replaying: bool = False,
 ) -> Any:
     """Call ``create()``, retrying on a rate-limit/server/connection error.
 
@@ -312,6 +314,8 @@ def _call_with_retry(
     - 1)``, slept through the module-level :data:`_sleep` indirection. Any
     exception NOT matched by :func:`_retry_kind` propagates immediately;
     after ``max_attempts`` total attempts the last exception is re-raised.
+    ``replaying`` (a cassette replay answering recorded 429/529s) records
+    the same events but never sleeps: no server is waiting to recover.
     """
     for attempt in range(1, max_attempts + 1):
         try:
@@ -333,7 +337,8 @@ def _call_with_retry(
                 logging.getLogger(__name__).warning("LLM retry event: %s", event)
             if attempt >= max_attempts:
                 raise
-            _sleep(wait_s)
+            if not replaying:
+                _sleep(wait_s)
 
 #: The static task briefing/constitution (:data:`~alienbio.suite.types.Directive`)
 #: handed to the model as ``LLMOp``'s ``directive`` — fixed at construction,
@@ -1598,7 +1603,9 @@ def default_anthropic_llm_fn(
                 )
             return response
 
-        response = _call_with_retry(create, meter, max_attempts, backoff_s)
+        response = _call_with_retry(
+            create, meter, max_attempts, backoff_s, replaying=session is not None and session.replaying
+        )
         if probe_mode:
             # T028 — a probe reply is the text, verbatim: no JSON extraction,
             # no action schema; an empty text reply surfaces as "".

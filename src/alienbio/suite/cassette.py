@@ -233,18 +233,18 @@ def error_from_dict(d: Mapping[str, Any]) -> BaseException:
     )}
     depth = next((i for i, name in enumerate(names) if name in mirrors), None)
     if depth is None:
-        cls: type = Exception
+        cls: type[BaseException] = Exception
         depth = names.index("Exception") if "Exception" in names else len(names)
     else:
         cls = mirrors[names[depth]]
     for name in reversed(names[:depth]):
         cls = type(name, (cls,), {})
-    exc = cls.__new__(cls)
+    exc: BaseException = BaseException.__new__(cls)
     BaseException.__init__(exc, d["message"])
     if isinstance(exc, faults.APIError):
         exc.message, exc.body = d["message"], d.get("body")
     if d.get("status_code") is not None:
-        exc.status_code = int(d["status_code"])
+        setattr(exc, "status_code", int(d["status_code"]))  # not every rebuilt base declares it
     return exc
 
 
@@ -270,7 +270,9 @@ def _first_divergence(recorded: Any, fresh: Any, path: str) -> Optional[tuple[st
         at = next((i for i, (a, b) in enumerate(zip(recorded, fresh)) if a != b), min(len(recorded), len(fresh)))
         lo = max(0, at - 40)
         return f"{path} (char {at})", recorded[lo : at + 60], fresh[lo : at + 60]
-    return None if recorded == fresh else (path, recorded, fresh)
+    # Leaves match only at the same JSON type: Python's ``0 == False`` and
+    # ``1 == 1.0`` would let a bool/int or int/float change replay green.
+    return None if type(recorded) is type(fresh) and recorded == fresh else (path, recorded, fresh)
 
 
 def _describe(found: tuple[str, Any, Any]) -> str:
@@ -416,8 +418,11 @@ def secret_findings(doc: Any) -> list[str]:
             for k, v in value.items():
                 if isinstance(k, str) and k.lower() in AUTH_FIELD_NAMES:
                     found.append(f"{path}.{k}: an auth-named field")
+                if isinstance(k, str):
+                    # A mapping key is written into the file as much as a value is.
+                    walk(k, f"{path} (a mapping key)")
                 walk(v, f"{path}.{k}")
-        elif isinstance(value, list):
+        elif isinstance(value, (list, tuple)):
             for i, v in enumerate(value):
                 walk(v, f"{path}[{i}]")
         elif isinstance(value, str):
@@ -508,6 +513,7 @@ def record_cassette(
         raise CassetteError(f"bio record: refused — {violation}")
     if cassette.exists():
         raise FileExistsError(f"bio record: {cassette} already exists; a cassette is never overwritten")
+    _check_writable(cassette)
     source = spec.source or {}
     head = {
         "format": CASSETTE_FORMAT,
@@ -547,6 +553,20 @@ def record_cassette(
     return doc
 
 
+def _check_writable(cassette: Path) -> None:
+    """Refuse before any paid call when ``cassette`` could not be written:
+    create its folder and the ``.tmp`` sibling :func:`write_cassette` uses,
+    then remove the sibling. Discovering an unwritable destination only after
+    the run would have spent the whole capture."""
+    probe = cassette.with_name(cassette.name + ".tmp")
+    try:
+        cassette.parent.mkdir(parents=True, exist_ok=True)
+        probe.write_text("")
+        probe.unlink()
+    except OSError as exc:
+        raise CassetteError(f"bio record: refused before any call — {cassette} cannot be written ({exc})") from exc
+
+
 def _rescue(cassette: Path, head: Mapping[str, Any], calls: list[dict[str, Any]], records_path: Path) -> tuple[Path, int]:
     """Write a failed capture's calls (and the records that landed, when the
     records file reads) to ``<fresh temp dir>/<cassette name>``; returns the
@@ -573,13 +593,55 @@ def read_cassette(path: Path) -> dict[str, Any]:
     for name, kind in (("calls", list), ("records", list), ("spec", dict)):
         if not isinstance(doc.get(name), kind):
             raise CassetteError(f"cassette {path}: {name!r} missing or not a {kind.__name__}")
-    for call in doc["calls"]:
-        if isinstance(call, dict) and "error" in call:
+    for i, call in enumerate(doc["calls"]):
+        problem = _call_entry_problem(call, i)
+        if problem is not None:
+            raise CassetteError(f"cassette {path}: call {i}: {problem}")
+        if "error" in call:
             try:
                 error_from_dict(call["error"])
             except CassetteError as exc:
-                raise CassetteError(f"cassette {path}: call {call.get('index')}: {exc}") from exc
+                raise CassetteError(f"cassette {path}: call {i}: {exc}") from exc
     return doc
+
+
+def _call_entry_problem(call: Any, position: int) -> Optional[str]:
+    """Why one cassette call entry is malformed, or ``None``. Checked at read
+    so a hand-edited cassette fails naming the entry rather than as a
+    misleading divergence or a ``TypeError`` mid-replay — and the key must be
+    the request's own, so an edited request that was not re-keyed cannot
+    replay green against the old key."""
+    if not isinstance(call, dict):
+        return f"not an object ({type(call).__name__})"
+    for name, kind in (("key", str), ("request", dict), ("channel", str)):
+        if not isinstance(call.get(name), kind):
+            return f"{name!r} missing or not a {kind.__name__}"
+    for name in ("seed", "index"):
+        value = call.get(name)
+        if not isinstance(value, int) or isinstance(value, bool):
+            return f"{name!r} missing or not an int"
+    if call["index"] != position:
+        return f"'index' is {call['index']}, but the entry is at position {position}"
+    if "turn" not in call:
+        return "'turn' missing"
+    if ("response" in call) == ("error" in call):
+        return "carries neither or both of 'response' and 'error'; exactly one"
+    if "response" in call:
+        response = call["response"]
+        if not isinstance(response, dict) or not isinstance(response.get("usage"), dict):
+            return "'response' is not an object with a 'usage' object"
+        content = response.get("content")
+        if not isinstance(content, list) or not all(
+            isinstance(b, dict) and isinstance(b.get("type"), str) for b in content
+        ):
+            return "'response.content' is not a list of typed blocks"
+    try:
+        key = request_key(call["request"], call["seed"])
+    except (TypeError, ValueError) as exc:
+        return f"its request cannot be keyed ({exc})"
+    if key != call["key"]:
+        return "its key is not the hash of its request and seed — the request was edited without re-keying; re-record"
+    return None
 
 
 def cassette_spec(doc: Mapping[str, Any], path: Path) -> ExperimentSpec:
@@ -625,10 +687,13 @@ def replay_cassette(
     from the recorded one (modulo :data:`UNCOMPARED_RECORD_FIELDS`).
     ``update_records`` rewrites the cassette's records from the replay when
     every call matched — the free way to follow a deliberate record change
-    without a paid re-capture.
+    without a paid re-capture. It is refused when the spec differs from the
+    one the cassette records: the records would then belong to a spec the
+    cassette does not hold.
 
     Raises:
-        CassetteError: an unreadable cassette, or a spec :func:`cassette_violation` refuses.
+        CassetteError: an unreadable cassette, a spec :func:`cassette_violation`
+            refuses, or ``update_records`` under a drifted spec.
     """
     doc = read_cassette(cassette)
     spec = spec if spec is not None else cassette_spec(doc, cassette)
@@ -638,6 +703,14 @@ def replay_cassette(
     notes: list[str] = []
     drift = _first_divergence(doc["spec"], json.loads(_canonical(spec_to_dict(spec))), "spec")
     if drift is not None:
+        if update_records:
+            # --update-records follows a record change under the SAME spec;
+            # rewriting records from a drifted spec would leave the cassette's
+            # own spec unable to replay them (default `bio replay` and CI red).
+            raise CassetteError(
+                f"bio replay: --update-records refused — the spec differs from the one recorded "
+                f"({_describe(drift)}); re-record the cassette under the new spec"
+            )
         notes.append(f"note: the spec differs from the one recorded — {_describe(drift)}")
     session = CassetteSession("replay", calls=list(doc["calls"]))
     records = _run(spec, session, out_dir, progress=progress, notes=notes.append)

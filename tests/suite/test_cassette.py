@@ -428,3 +428,83 @@ def test_bio_replay_of_a_cassette_naming_no_spec_file_needs_spec(monkeypatch, tm
     # the cassette names no spec file (a dict spec), so SPEC is required
     assert bio_main(["replay", str(path)]) == 1
     assert "names no spec file" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# Cold-read fixes (C1, C3–C6, secrets hardening)
+# ---------------------------------------------------------------------------
+
+
+def test_update_records_under_a_drifted_spec_is_refused_and_leaves_the_cassette(monkeypatch, tmp_path):
+    """C1: rewriting records from a drifted spec left the cassette's own spec
+    unable to replay them; the refusal names the drift and says re-record."""
+    path, doc, _stub = _record(monkeypatch, tmp_path)
+    before = path.read_text()
+    _no_provider(monkeypatch)
+    with pytest.raises(CassetteError, match=r"--update-records refused .*spec\.axes\.agent.*re-record"):
+        replay_cassette(path, _spec(idle_baseline=True), out_dir=str(tmp_path / "rep"), update_records=True)
+    assert path.read_text() == before
+    assert replay_cassette(path, _spec(), out_dir=str(tmp_path / "rep2")).ok
+
+
+def test_replaying_recorded_rate_limits_does_not_sleep(monkeypatch, tmp_path):
+    """C3: the replay answers recorded 429s without waiting out their backoff."""
+    flaky = FlakyProvider(_fake, kinds=["rate_limit"], calls=[0, 1, 2])
+    path, _doc, _stub = _record(monkeypatch, tmp_path, provider=flaky)
+    _no_provider(monkeypatch)
+    sleeps: list[float] = []
+    monkeypatch.setattr(llm_mod, "_sleep", lambda s: sleeps.append(s))
+    result = replay_cassette(path, _spec(), out_dir=str(tmp_path / "rep"))
+    assert result.ok, result.problems
+    assert sleeps == []
+
+
+@pytest.mark.parametrize(
+    "mutate,why",
+    [
+        (lambda d: d["calls"][0].pop("key"), "call 0: 'key' missing"),
+        (lambda d: d["calls"].__setitem__(0, 3), "call 0: not an object"),
+        (lambda d: d["calls"][1].__setitem__("index", 7), "call 1: 'index' is 7"),
+        (lambda d: d["calls"][0].pop("response"), "call 0: carries neither or both"),
+        (lambda d: d["calls"][0]["request"].__setitem__("model", "some-other-model"), "call 0: its key is not the hash"),
+    ],
+)
+def test_a_malformed_or_rekey_less_call_entry_is_refused_at_read(monkeypatch, tmp_path, mutate, why):
+    """C4: a malformed entry failed as a misleading diff or a TypeError; an
+    edited request whose key was not recomputed replayed green."""
+    path, doc, _stub = _record(monkeypatch, tmp_path, spec=_spec(trials_per_condition=1))
+    broken = json.loads(json.dumps(doc))
+    mutate(broken)
+    path.write_text(json.dumps(broken))
+    with pytest.raises(CassetteError, match=why):
+        read_cassette(path)
+
+
+def test_leaves_of_different_json_types_diverge():
+    """C5: ``0 == False`` and ``1 == 1.0`` in Python, not in a record."""
+    from alienbio.suite.cassette import _first_divergence
+
+    assert _first_divergence({"a": 0}, {"a": False}, "") == (".a", 0, False)
+    assert _first_divergence({"a": 1}, {"a": 1.0}, "") == (".a", 1, 1.0)
+    assert _first_divergence({"a": [1, "x", None, 2.5]}, {"a": [1, "x", None, 2.5]}, "") is None
+
+
+def test_an_unwritable_destination_is_refused_before_any_call(monkeypatch, tmp_path):
+    """C6: the destination was first written after the whole paid run."""
+    (tmp_path / "afile").write_text("x")
+    stub = _Stub(_fake)
+    stub.install(monkeypatch)
+    with pytest.raises(CassetteError, match="before any call .* cannot be written"):
+        record_cassette(_spec(), tmp_path / "afile" / "c.json", out_dir=str(tmp_path / "rec"))
+    assert stub.requests == []
+    # and a writable one leaves no probe file behind
+    path, _doc, _stub = _record(monkeypatch, tmp_path / "ok")
+    assert sorted(p.name for p in path.parent.iterdir() if p.name.startswith("c.json")) == ["c.json"]
+
+
+def test_secret_findings_reach_tuples_and_mapping_keys():
+    from alienbio.suite.cassette import secret_findings
+
+    assert secret_findings({"a": ("sk-ant-AAAAAAAAAAAAAAAA",)})
+    found = secret_findings({"sk-ant-AAAAAAAAAAAAAAAA": 1})
+    assert found and "AAAA" not in found[0]

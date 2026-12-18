@@ -9,7 +9,8 @@ index, channel, turn and the first differing field), calls the replay never
 made, or a record differing from the recorded one (``wall_time_s`` aside).
 ``--update-records`` rewrites the cassette's records from the replay when
 every call matched — following a deliberate record change without a paid
-re-capture. Refused for a spec a cassette may not hold (row 1059 Q1 = A).
+re-capture; refused when SPEC differs from the spec the cassette records
+(re-record instead). Refused for a spec a cassette may not hold (row 1059 Q1 = A).
 """
 
 from __future__ import annotations
@@ -26,7 +27,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("spec", nargs="?", default=None, help="the experiment .yaml (default: the one the cassette names)")
     parser.add_argument("--out", metavar="DIR", default=None, help="run directory (default: a temporary one)")
     parser.add_argument("--update-records", action="store_true",
-                        help="rewrite the cassette's records from the replay when every call matched")
+                        help="rewrite the cassette's records from the replay when every call matched "
+                             "(refused under a spec that differs from the recorded one)")
     parser.add_argument("-v", "--verbose", action="store_true", help="per-trial progress")
     return parser
 
