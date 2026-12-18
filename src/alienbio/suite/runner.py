@@ -84,6 +84,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import numbers
 import time
 from typing import Any, Collection, Mapping, Optional, cast
 
@@ -246,6 +247,22 @@ def resolve_int_dial(dials: Mapping[str, Any], name: str, default: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ValueError(f"dials[{name!r}] must be a positive int, got {value!r}")
     return value
+
+
+def resolve_dt_dial(dials: Mapping[str, Any], name: str, default: float) -> float:
+    """``dials[name]`` as a positive finite step length, else ``default``
+    when absent — the ``sim_dt`` counterpart of :func:`resolve_int_dial`.
+
+    ``float()`` alone read ``True`` as a 1 s step and the string ``'0.1'``
+    as 0.1, so a mistyped dial drafted and ran a world instead of refusing:
+    a bool or a string is never a step length, whatever it converts to.
+    """
+    value = dials.get(name)
+    if value is None:
+        return float(default)
+    if isinstance(value, bool) or not isinstance(value, numbers.Real) or not (math.isfinite(float(value)) and float(value) > 0):
+        raise ValueError(f"{name} must be positive and finite (a real number, never a bool or a string), got {value!r}")
+    return float(value)
 
 
 def _is_finite_number(value: Any) -> bool:
@@ -545,7 +562,7 @@ def trial_preamble(
     sim_cfg = dataclasses.replace(
         sim_cfg,
         steps=resolve_int_dial(dials, "sim_steps", sim_cfg.steps),
-        dt=float(dials.get("sim_dt", sim_cfg.dt)),
+        dt=resolve_dt_dial(dials, "sim_dt", sim_cfg.dt),
         sample_every=resolve_int_dial(dials, "sample_every", sim_cfg.sample_every),
     )
 

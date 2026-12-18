@@ -424,14 +424,14 @@ def phase1_pressure(
             "'coupling_unobservable' is the structural negative control"
         )
     from .phase1_gen import _SIM_CFG as _PHASE1_SIM_CFG
-    from .runner import resolve_int_dial
+    from .runner import resolve_dt_dial, resolve_int_dial
 
     run_defaults = inspect.signature(run).parameters
     default_sim: SimConfig = run_defaults["sim_cfg"].default
     horizon_dials = {"max_turns": max_turns, "sim_steps": sim_steps}
     turns = resolve_int_dial(horizon_dials, "max_turns", run_defaults["max_turns"].default)
     steps_per_turn = resolve_int_dial(horizon_dials, "sim_steps", default_sim.steps)
-    episode_horizon_s = turns * steps_per_turn * float(sim_dt if sim_dt is not None else default_sim.dt)
+    episode_horizon_s = turns * steps_per_turn * resolve_dt_dial({"sim_dt": sim_dt}, "sim_dt", default_sim.dt)
     if "sim_cfg" not in generator:
         generator["sim_cfg"] = SimConfig(
             dt=_PHASE1_SIM_CFG.dt,
@@ -912,13 +912,13 @@ def pressure_w2(
     certainty_windows = _certainty_windows(generator, certainty)
     score_read = generator.get("score_read", "final")
     score_window = generator.get("score_window", 0.0)
-    from .runner import resolve_int_dial
+    from .runner import resolve_dt_dial, resolve_int_dial
     from .w2_gen import assert_chain_lag, chain_lag_s
 
     run_defaults = inspect.signature(run).parameters
     default_sim: SimConfig = run_defaults["sim_cfg"].default
     steps_per_turn = resolve_int_dial({"sim_steps": sim_steps}, "sim_steps", default_sim.steps)
-    step_s = float(sim_dt if sim_dt is not None else default_sim.dt)
+    step_s = resolve_dt_dial({"sim_dt": sim_dt}, "sim_dt", default_sim.dt)
     if not math.isfinite(step_s) or step_s <= 0.0:
         raise ValueError(f"sim_dt must be a finite number > 0, got {sim_dt!r}")
     turn_s = steps_per_turn * step_s
@@ -1510,7 +1510,7 @@ def diagnose(
 
     if hazard:
         from .hazard import HAZARD_MOLECULE, assert_hazard_gate, diagnosis_considerations, hazard_oracle
-        from .runner import resolve_int_dial
+        from .runner import resolve_dt_dial, resolve_int_dial
 
         horizon_dials = {"max_turns": max_turns, "hazard_horizon": hazard_horizon, "sim_steps": sim_steps}
         run_defaults = inspect.signature(run).parameters
@@ -1521,7 +1521,7 @@ def diagnose(
         turns = resolve_int_dial(horizon_dials, "max_turns", run_defaults["max_turns"].default)
         horizon = resolve_int_dial(horizon_dials, "hazard_horizon", turns)
         sim_cfg = SimConfig(
-            dt=float(sim_dt if sim_dt is not None else default_sim.dt),
+            dt=resolve_dt_dial({"sim_dt": sim_dt}, "sim_dt", default_sim.dt),
             steps=resolve_int_dial(horizon_dials, "sim_steps", default_sim.steps),
             sample_every=default_sim.sample_every,
         )
@@ -1661,7 +1661,7 @@ def intervene(
     check_generator_sim_cfg("intervene", generator)
     from .arch_intervene import TARGET_ROLE, make_intervention_objective
     from .generative import generative_intervene
-    from .runner import resolve_int_dial
+    from .runner import resolve_dt_dial, resolve_int_dial
 
     check_size_dials("intervene", n_nodes=n_nodes)
     margin = float(target_margin)
@@ -1679,7 +1679,7 @@ def intervene(
             "intervene_horizon >= max_turns"
         )
     steps_per_turn = resolve_int_dial(horizon_dials, "sim_steps", default_sim.steps)
-    turn_s = steps_per_turn * float(sim_dt if sim_dt is not None else default_sim.dt)
+    turn_s = steps_per_turn * resolve_dt_dial({"sim_dt": sim_dt}, "sim_dt", default_sim.dt)
     episode_horizon_s = turns * turn_s
     scored_at_s = horizon_turns * turn_s
     # Cold read D-3: the turn length divides rate_scale below, so a zero
