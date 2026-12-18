@@ -243,6 +243,7 @@ def world_contract(drafter: str, *, cases: Sequence[Mapping[str, Any]]) -> Calla
 #: ``_includes_`` registers the head and its contract.
 EXAMPLE_CONTRACT_SPECS: dict[str, str] = {
     "regulator": "catalog/examples/regulator/regulator.yaml",
+    "relay": "catalog/examples/relay/relay.yaml",
 }
 
 

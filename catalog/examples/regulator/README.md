@@ -12,8 +12,8 @@ The drafter (`helpers.regulator`) states the intended regime as two refusals, bo
 
 | Gate | Refuses |
 |---|---|
-| `regulator_passive_gate` | a design whose untouched world, or its null twin (the regulation deleted), moves any pool by more than 1e-9 of its level over the episode — so a do-nothing agent's record is the same whatever the key is |
-| `regulator_probe_gate` | a draw where one turn of a tripled supply does not move the chain both ways for the regulator (substrate the largest mover, product the largest on the other side, nothing upstream), up only for the tributary, and not at all for an inert pool; rejected draws are redrawn at child seeds (16, then a refusal) |
+| `regulator_passive_gate` | a design whose untouched world, or its null twin (the regulation deleted), moves any pool at all over the episode, its last bit included — so a do-nothing agent's record is its turn-0 levels, the same whatever the key is. Before the gates, `_settle` moves each pool's steady state at most 32 units in the last place onto a state one integration step holds exactly in both (the analytic steady state flickers in its last bit on the join and the substrate) |
+| `regulator_probe_gate` | a draw where one turn of a tripled supply does not move the chain both ways for the regulator (substrate the largest mover, product the largest on the other side, nothing upstream), up only for the tributary, and not at all for an inert pool; rejected draws, and draws with no settled state, are redrawn at child seeds (16, then a refusal) |
 
 ## The contract
 
@@ -29,7 +29,7 @@ The drafter (`helpers.regulator`) states the intended regime as two refusals, bo
 | `first_mover_commit` | commit the first supply whose pull moves the chain at all | 0.438 (wrong exactly when the tributary's lever sorts first) |
 | `idle` | never acts | 0.000 |
 
-Field-wise on the same zero (`fieldwise.py`): `first_mover_commit` is right on the regulator 0.438, the effect 0.750, the substrate 0.688 and the product 0.625; `probe_commit` 1.000 and `idle` 0.000 on every field.
+Field-wise on the same zero (`fieldwise.py`; a run with no `agent` axis is one row, `(one agent)`): `first_mover_commit` is right on the regulator 0.438, the effect 0.750, the substrate 0.688 and the product 0.625; `probe_commit` 1.000 and `idle` 0.000 on every field.
 
 ## Run it
 

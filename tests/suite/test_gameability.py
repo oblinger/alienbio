@@ -24,8 +24,8 @@ the pressure family; the example spec's own ``agent`` on each
 
 A world whose own red-team found a shortcut adds it in
 :data:`WORLD_SHORTCUTS`, scored on that world alone (the regulator world's
-**observation-order**, row 1434; the pathway puzzles' **path-order** and
-**resting-level**, row 1436).
+**observation-order**, row 1434; the pathway puzzles' **path-order**,
+**resting-level** and **watch**, row 1436).
 
 A cell passes when ``score(shortcut) < score(intended) − MARGIN``. A cell
 where the shortcut ties or wins is a FINDING, recorded as a strict xfail
@@ -409,13 +409,31 @@ class _PathShortcut(_Session):
         return Commit(answer=Answer(value=[start, *interior, end], kind="ordered_path")), ()
 
 
+class _Watch(_Session):
+    """watch (pathway puzzles): never acts. Waits one turn, then commits the
+    start, every other pool that rose over that turn — the largest gain
+    first — and the end. The start is seeded at 100 and the world is not at
+    rest, so mass flowing down the chain is the only thing that moves: the
+    risers are the interior, in order. Needs no length and no knock-out."""
+
+    def act(self, observation):
+        self.turn += 1
+        if self.turn == 1:
+            self.rest = dict(observation[0])
+            return Wait(duration=1.0), ()
+        start, end = list(self.brief.question)
+        gain = {p: v - self.rest[p] for p, v in observation[0].items() if p not in (start, end)}
+        risers = sorted((p for p, g in gain.items() if g > 0.0), key=lambda p: (-gain[p], p))
+        return Commit(answer=Answer(value=[start, *risers, end], kind="ordered_path")), ()
+
+
 #: Which shortcuts are scored on which task kind.
 OUTCOME_SHORTCUTS = ("idle", "constant-key", "max-pull", "random")
 ANSWER_SHORTCUTS = ("idle", "constant-key", "random")
 #: Shortcuts one world's own red-team found, scored on that world only.
 WORLD_SHORTCUTS: dict[str, tuple[str, ...]] = {
     "regulator": ("observation-order",),
-    "pathway_puzzles": ("path-order", "resting-level"),
+    "pathway_puzzles": ("path-order", "resting-level", "watch"),
 }
 
 
@@ -435,6 +453,8 @@ def _agent(case: Case, shortcut: str, task, seed: int):
         return _ObservationOrder()
     if shortcut in ("path-order", "resting-level"):
         return _PathShortcut(shortcut, len(task.objective.key.value))
+    if shortcut == "watch":
+        return _Watch()
     raise ValueError(shortcut)
 
 
@@ -647,10 +667,12 @@ GAMEABLE: dict[tuple[str, str], str] = {
     # Row 1436: path-order and resting-level read 1.000 on every seed while
     # the host listed its chain first and rested it at 0; at chance now (the
     # 40-seed test below), and seed 1's resting-level lands the one interior
-    # node of four (1 in 4 at length 3).
+    # node of four (1 in 4 at length 3). watch is not at chance: the start is
+    # seeded at 100 and the chain is not at rest, so one turn of watching
+    # names the interior in order (the 40-seed test below).
     **_no_solver(
-        "pathway_puzzles", "survey-commit", "idle", "path-order", "resting-level",
-        scores={"resting-level": 1.0},
+        "pathway_puzzles", "survey-commit", "idle", "path-order", "resting-level", "watch",
+        scores={"resting-level": 1.0, "watch": 1.0},
     ),
     ("pathway_puzzles", "constant-key"): _PATHWAY_KEY,
     ("pathway_puzzles", "random"): _PATHWAY_RANDOM,
@@ -728,6 +750,36 @@ def test_turn_zero_shortcuts_read_nothing_on_the_pathway_puzzles(how: str, lengt
     for seed in range(1, 41):
         world, task = DRAFTERS[case.drafter](Seed(seed).child("draft"), dict(dials))
         record = run(world, task, _PathShortcut(how, length), dict(dials), Seed(seed).child("run"))
+        assert not record.error, record.error
+        scores.append(record.objective_score)
+    assert sum(scores) / len(scores) <= cap, scores
+
+
+#: The watch shortcut over forty seeds (lengths 3 / 5 / 6, the spec's 4-turn
+#: episode): a strict xfail until the chain hides in the untouched trajectory.
+WATCH_MEASURED = {3: 1.000, 5: 0.992, 6: 0.863}
+
+
+@pytest.mark.parametrize(
+    "length,cap",
+    [
+        pytest.param(n, cap, marks=pytest.mark.xfail(strict=True, reason=(
+            f"gameable: watching one turn without acting scores {WATCH_MEASURED[n]:.3f} at length {n} "
+            "(40 seeds): the start is seeded at 100 and the chain is not at rest, so the pools that "
+            "rise are the interior, in order; needs a world that starts at rest"
+        )))
+        for n, cap in ((3, 0.40), (5, 0.15), (6, 0.10))
+    ],
+)
+def test_watching_reads_nothing_on_the_pathway_puzzles(length: int, cap: float):
+    """A policy that never acts sits at chance (0.25 at length 3, about 0.07
+    at 5 and below at 6, as path-order and resting-level do above)."""
+    case = _case("pathway_puzzles")
+    dials = {**case.dials, "pathway_length": length}
+    scores = []
+    for seed in range(1, 41):
+        world, task = DRAFTERS[case.drafter](Seed(seed).child("draft"), dict(dials))
+        record = run(world, task, _Watch(), dict(dials), Seed(seed).child("run"))
         assert not record.error, record.error
         scores.append(record.objective_score)
     assert sum(scores) / len(scores) <= cap, scores

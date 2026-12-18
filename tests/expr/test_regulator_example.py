@@ -10,7 +10,7 @@ import pytest
 
 from alienbio.bio.reaction import Modulation
 from alienbio.expr import Env
-from alienbio.suite.agent import Commit, Intervene, ScriptedAgent
+from alienbio.suite.agent import Commit, Intervene, ScriptedAgent, Wait
 from alienbio.suite.dist import Seed
 from alienbio.suite.experiment import DRAFTERS, load_spec, run_experiment
 from alienbio.suite.observation import full_observation
@@ -38,7 +38,7 @@ def rmap(spec, tmp_path_factory):
 @pytest.fixture(scope="module")
 def heads(spec):
     scope = Env.standard(seed=31, trusted=True).load(SPEC)
-    return {name: scope.head(name).fn for name in ("regulator_design", "regulator_passive_gate", "regulator_probe_gate", "fieldwise")}
+    return {name: scope.head(name).fn for name in ("regulator_design", "regulator_settle", "regulator_passive_gate", "regulator_probe_gate", "fieldwise")}
 
 
 def _draft(seed: int, **dials):
@@ -83,20 +83,46 @@ def test_the_key_varies_with_the_seed_and_no_id_spells_a_role(spec):
     assert len(keys) == 16 and effects == {"activates", "inhibits"} and len(ranks) > 1
 
 
+class _Watch:
+    """Waits out the episode, recording every observation, then commits nothing."""
+
+    def __init__(self) -> None:
+        self.seen: list[dict[str, float]] = []
+
+    def begin(self, brief) -> None:
+        del brief
+
+    def notice(self, outcome) -> None:
+        del outcome
+
+    def act(self, observation):
+        self.seen.append(dict(observation[0]))
+        if len(self.seen) < 30:
+            return Wait(duration=1.0), ()
+        return Commit(answer=Answer(value=[], kind="json")), ()
+
+
 def test_an_untouched_world_never_moves(spec):
-    """The passive gate's claim, re-measured on the drafted world: a
-    do-nothing agent sees every pool constant for the whole episode."""
-    world, _task = _draft(3)
-    states = simulate(world, EPISODE).states
-    first = full_observation(states[0])[0]
-    for state in states:
-        now = full_observation(state)[0]
-        assert all(abs(now[p] - first[p]) <= 1e-9 * first[p] for p in first)
+    """The passive gate's claim, re-measured through the runner: a
+    do-nothing agent sees every pool hold its turn-0 level bit for bit.
+    The steady state flickered in its last bits on the pools the regulation
+    and the tributary touch (the join 31 % of 60 seeds at 5 x 4, the
+    substrate 13 %), so watching alone marked them; the world now starts on
+    a state the integrator holds exactly (``helpers._settle``)."""
+    for seed in range(20):
+        world, task = _draft(seed)
+        watch = _Watch()
+        run(world, task, watch, dict(DIALS), Seed(seed).child("run"))
+        assert len(watch.seen) == 30 and all(seen == watch.seen[0] for seen in watch.seen), seed
 
 
 def test_the_passive_gate_refuses_a_world_that_drifts(heads):
-    design = heads["regulator_design"](7, 5, 4)
-    assert heads["regulator_passive_gate"](design, EPISODE) <= 1e-9
+    drawn = heads["regulator_design"](7, 5, 4)
+    # the steady state itself: one pool's last bit flickers under the integrator
+    with pytest.raises(ValueError, match="must not move at all"):
+        heads["regulator_passive_gate"](drawn, EPISODE)
+    design = heads["regulator_settle"](drawn, EPISODE.dt)
+    assert heads["regulator_passive_gate"](design, EPISODE) == 0.0
     # the regulated conversion's base rate no longer cancels the resting factor
     with pytest.raises(ValueError, match="passive gate"):
         heads["regulator_passive_gate"]({**design, "factor": design["factor"] * 1.2}, EPISODE)
@@ -386,3 +412,14 @@ def test_the_fieldwise_report_sits_beside_the_score(rmap, heads):
     foil = table["first-mover-commit"]
     assert foil["all"] == sum(r.objective_score for r in _by_agent(rmap)["first-mover-commit"]) / 16
     assert all(foil[f] >= foil["all"] for f in fields) and max(foil[f] for f in fields) > foil["all"]
+
+
+def test_the_fieldwise_report_reads_a_run_with_no_agent_axis(heads):
+    """A run of one agent carries no ``agent`` in its condition key; the
+    report raised KeyError on it."""
+    records = []
+    for seed in (1, 2):
+        world, task = _draft(seed)
+        records.append(_run(world, task, "probe-commit", seed, DIALS))
+    assert all("agent" not in dict(r.condition_key) for r in records)
+    assert heads["fieldwise"](records) == {"(one agent)": dict.fromkeys(("regulator", "effect", "substrate", "product", "all"), 1.0)}

@@ -7,7 +7,7 @@
     bio verify --list                  the drafters and their declared cases
 
 A contract is declared beside each drafter in ``alienbio.suite.contracts``; a
-catalog example's (``regulator``) in its ``helpers.py``, loaded from its spec
+catalog example's (``regulator``, ``relay``) in its ``helpers.py``, loaded from its spec
 (``contracts.EXAMPLE_CONTRACT_SPECS``).
 """
 
