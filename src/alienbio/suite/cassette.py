@@ -480,6 +480,11 @@ def write_cassette(path: Path, doc: Mapping[str, Any]) -> None:
     try:
         with os.fdopen(fd, "w") as f:
             f.write(text)
+        # mkstemp makes the file 0600; a cassette is a committed fixture and
+        # was written 0644 under the usual umask before the unique name.
+        umask = os.umask(0)
+        os.umask(umask)
+        os.chmod(tmp, 0o666 & ~umask)
         os.replace(tmp, path)
     except BaseException:
         if os.path.exists(tmp):
@@ -688,8 +693,9 @@ def _response_problem(response: Any) -> Optional[str]:
             continue
         if not isinstance(block.get("input"), dict):
             return f"'response.content[{j}]' is a tool_use block whose 'input' is missing or not an object"
-        if not isinstance(block.get("name"), str):
-            return f"'response.content[{j}]' is a tool_use block whose 'name' is missing or not a string"
+        # No 'name' check: the provider fn never reads it, and record wrote
+        # blocks without one (the repo's own FakeAnthropic), so requiring it
+        # here refused cassettes record had just written.
     return None
 
 

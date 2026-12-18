@@ -549,3 +549,21 @@ def test_secret_findings_reach_tuples_and_mapping_keys():
     assert secret_findings({"a": ("sk-ant-AAAAAAAAAAAAAAAA",)})
     found = secret_findings({"sk-ant-AAAAAAAAAAAAAAAA": 1})
     assert found and "AAAA" not in found[0]
+
+
+def test_a_tool_use_block_without_a_name_reads_and_the_cassette_is_world_readable(monkeypatch, tmp_path):
+    """Round-2 verifier: read demanded a string ``name`` on every tool_use
+    block that record never checked (the repo's FakeAnthropic writes none),
+    so a cassette record had just written refused to read; and the unique
+    temp name made every cassette 0600."""
+    import os
+    import stat
+
+    path, doc, _stub = _record(monkeypatch, tmp_path, spec=_spec(trials_per_condition=1))
+    umask = os.umask(0)
+    os.umask(umask)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o666 & ~umask
+    nameless = json.loads(json.dumps(doc))
+    _tool_block(nameless).pop("name", None)
+    path.write_text(json.dumps(nameless))
+    assert read_cassette(path)["calls"] == nameless["calls"]
