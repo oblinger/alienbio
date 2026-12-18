@@ -43,9 +43,9 @@ import itertools
 import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, cast
 
-from .spec import CostEstimate, ExperimentSpec, estimate_cost
+from .spec import CostEstimate, ExperimentSpec, default_expected_turns, estimate_cost
 from .store import _usage_usd, read_records
 from .trial import hashable_condition_key
 
@@ -206,11 +206,24 @@ def _cell_usd_per_trial(spec: ExperimentSpec, cell: dict[str, Any], cache: dict[
     every axis pinned to the cell's level. The pinned copy skips the spec's
     validation: ``spec`` already passed it, and a rule over the whole grid
     (a design's contrast levels, its trials per condition) does not hold
-    for one cell."""
+    for one cell.
+
+    The pinned copy's ``expected_turns`` is re-derived for the cell, capped
+    at the spec's: a spec that left it unset derived it from the grid's
+    LARGEST ``max_turns`` level, which a short cell's episodes can never
+    run (every cell priced at the longest, so a ceiling-stopped run that
+    landed only short cells read the planned mix). An explicit
+    ``expected_turns`` below the cell's budget stands; one above it is
+    capped there for the same reason. ``spec_to_dict`` writes the derived
+    value back as if explicit, so the cap — not a "was it derived" flag —
+    is what survives a reload."""
     key = hashable_condition_key(tuple(sorted(cell.items())))
     if key not in cache:
         pinned = copy.copy(spec)
-        object.__setattr__(pinned, "axes", tuple((name, (cell[name],)) for name, _ in spec.axes))
+        pinned_axes = tuple((name, (cell[name],)) for name, _ in spec.axes)
+        object.__setattr__(pinned, "axes", pinned_axes)
+        cell_turns = default_expected_turns(spec.fixed_dials, pinned_axes)
+        object.__setattr__(pinned, "expected_turns", min(cast(int, spec.expected_turns), cell_turns))
         e = estimate_cost(pinned)
         cache[key] = e.usd / e.llm_trials
     return cache[key]

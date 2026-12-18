@@ -17,8 +17,12 @@ taint, probes answered in the declared vocabulary, no schema-invalid reply,
 token and cost ceilings respected, our usage equal to the provider's. A live
 pass runs only the arms the guards admit for a live model and names every
 skipped arm and why; it appends one line to --ledger, an INTERRUPTED one
-with the arms' recorded spend when it raises after an arm ran. Exit 0 pass, 1 a
-violation, 2 a refusal.
+with the arms' recorded spend when it raises after an arm ran. The ledger
+must open for append before any arm runs; a write that still fails after
+the pass prints the line on stderr instead. Exit 0 pass, 1 a violation, an
+INCOMPLETE pass (the budget left an arm or a trial unrun) or a failed ledger
+write, 2 a refusal — including an --inject pass in which no arm tripped the
+injected check (the injection did not fire, so it proved nothing).
 """
 
 from __future__ import annotations
@@ -163,6 +167,13 @@ def conformance_command(args: list[str], verbose: bool = False) -> int:
             return refuse("no Anthropic API key is set (ANTHROPIC_API_KEY)")
         if not admitted:
             return refuse("the guards admit no arm for a live model; nothing to spend on")
+        # The ledger is written after money is spent: a path that will not
+        # open for append (a directory, no permission) is refused before.
+        try:
+            with open(ns.ledger, "a"):
+                pass
+        except OSError as exc:
+            return refuse(f"--ledger {ns.ledger} cannot be opened for append: {exc}")
         stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         out_dir = Path(ns.out or f"runs/conformance-live-{stamp}")
     else:
@@ -214,22 +225,35 @@ def conformance_command(args: list[str], verbose: bool = False) -> int:
         if isinstance(exc, ValueError):
             return refuse(str(exc))
         raise
-    if ns.live:
-        with open(ns.ledger, "a") as fh:
-            fh.write(
-                ledger_line(
-                    report,
-                    confirmed_usd=ns.confirm_spend,
-                    drafters=sorted({a.drafter for a in arms}),
-                    trials=ns.trials,
-                )
-                + "\n"
-            )
+    # The report first: a ledger write that fails must not hide what was spent.
     for line in report.lines():
         print(line)
     if ns.live:
+        line = ledger_line(
+            report,
+            confirmed_usd=ns.confirm_spend,
+            drafters=sorted({a.drafter for a in arms}),
+            trials=ns.trials,
+        )
+        try:
+            with open(ns.ledger, "a") as fh:
+                fh.write(line + "\n")
+        except OSError as exc:
+            print(
+                f"bio conformance: could not ledger the pass to {ns.ledger}: {exc}; "
+                f"the line, for the ledger by hand:\n{line}",
+                file=sys.stderr,
+            )
+            return 1
         print(
             f"bio conformance: ledgered to {ns.ledger}; run directories in {out_dir}",
             file=sys.stderr,
+        )
+    if report.injection_fired is False:
+        from alienbio.suite.conformance import INJECTIONS
+
+        return refuse(
+            f"the injection did not fire: --inject {ns.inject} tripped {INJECTIONS[ns.inject]} on no arm "
+            "(a turn the episode never reaches, a ceiling it never crosses, or no arm with a secret to leak)"
         )
     return 0 if report.ok else 1

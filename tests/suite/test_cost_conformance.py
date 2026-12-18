@@ -448,3 +448,48 @@ def test_a_run_without_a_band_writes_none_on_the_manifest(tmp_path, monkeypatch)
     _fake_llm_at(monkeypatch, spec, 1.0)
     run_experiment(spec, out_dir=str(tmp_path / "run"))
     assert "cost_band" not in json.loads((tmp_path / "run" / "manifest.json").read_text())
+
+
+def test_a_max_turns_axis_prices_each_cell_at_its_own_turns():
+    """A4: a derived ``expected_turns`` is the grid's largest ``max_turns``
+    level; each pinned cell re-derives it, so a short cell prices short and a
+    ceiling-stopped run that landed only short cells weighs them so."""
+    from alienbio.suite import cost_conformance as cc
+
+    def mk(levels):
+        return spec_from_dict({"name": "t", "drafter": "identify_pathway", "agent": "llm",
+                               "temperature": "provider-fixed", "axes": {"max_turns": levels},
+                               "trials_per_condition": 2, "base_seed": 1})
+
+    spec = mk([2, 20])
+    assert spec.expected_turns == 20
+    alone = {t: estimate_cost(mk([t])) for t in (2, 20)}
+    per = {t: alone[t].usd / alone[t].llm_trials for t in (2, 20)}
+    cache: dict = {}
+    for t in (2, 20):
+        assert cc._cell_usd_per_trial(spec, {"max_turns": t}, cache) == pytest.approx(per[t])
+    assert per[2] < per[20]
+    assert cc._landed_mix(spec, [{"max_turns": 2}] * 2) == pytest.approx(per[2] / ((per[2] + per[20]) / 2))
+    assert cc._landed_mix(spec, [{"max_turns": 2}, {"max_turns": 20}]) == pytest.approx(1.0)
+    # An explicit expected_turns below every cell's budget stands for each cell.
+    explicit = spec_from_dict({"name": "t", "drafter": "identify_pathway", "agent": "llm",
+                               "temperature": "provider-fixed", "axes": {"max_turns": [2, 20]},
+                               "trials_per_condition": 2, "base_seed": 1, "expected_turns": 2})
+    assert cc._landed_mix(explicit, [{"max_turns": 2}] * 2) == pytest.approx(1.0)
+
+
+def test_a_band_failed_run_resumes_to_exit_0_under_a_wider_band(tmp_path, monkeypatch, capsys):
+    """The band rides the manifest, so ``resume`` takes ``--cost-band`` to
+    widen it: without the flag every later resume re-raised the failure."""
+    spec = _llm_spec()
+    _fake_llm_at(monkeypatch, spec, 9.0)
+    out = tmp_path / "run"
+    with pytest.raises(CostBandError, match=r"bio suite resume DIR --cost-band X"):
+        run_experiment(spec, out_dir=str(out), cost_band=2.0)
+    assert suite_command(["resume", str(out)]) == 1
+    assert "carried from the run's manifest" in capsys.readouterr().out
+    assert suite_command(["resume", str(out), "--cost-band", "20"]) == 0
+    assert json.loads((out / "manifest.json").read_text())["cost_band"] == 20.0
+    assert suite_command(["resume", str(out)]) == 0
+    assert suite_command(["resume", str(out), "--cost-band", "0.5"]) == 1
+    assert "--cost-band must be a finite number >= 1" in capsys.readouterr().err

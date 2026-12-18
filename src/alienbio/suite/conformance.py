@@ -30,7 +30,16 @@ The checks (:data:`CHECKS`), each over the persisted store:
 - ``usage_accounting`` — the usage summed over the arm's records, and the
   manifest's ``cost_usd_spent``, equal the provider's own numbers: every
   ``response.usage`` the SDK returned, tallied by a tap on the client
-  (:class:`ProviderLedger`), independently of the meter.
+  (:class:`ProviderLedger`), independently of the meter;
+- ``liveness`` — every non-error trial made at least one main-line provider
+  call (a token ceiling below the first prompt aborts every trial before
+  the model is asked anything, and every other check then passes over
+  nothing).
+
+**A pass is complete or it is not PASS.** An arm the budget left unrun, or
+an arm whose store holds fewer than the requested trials (its cost ceiling
+stopped it), makes the pass ``INCOMPLETE`` (:attr:`ConformanceReport.incomplete`)
+— structurally sound as far as it went, but not the pass that was asked for.
 
 **The provider seam.** The tap and the fake both sit at the SDK client the
 real provider fn (:func:`~alienbio.suite.llm_agent.default_anthropic_llm_fn`)
@@ -47,7 +56,12 @@ injectable failure to the check it must trip; ``bio conformance --inject
 KIND`` runs the fake pass with it and CI asserts that check fails
 (``tests/suite/test_conformance.py``). ``cost_ceiling`` cannot be broken
 from the provider side — it is the harness's own stop — so its check is
-proven on synthetic spends.
+proven on synthetic spends. An injected pass in which no arm tripped the
+injection's check proves nothing (:attr:`ConformanceReport.injection_fired`
+is ``False``; the CLI refuses it): ``provider_error`` faults turn 1 and the
+at-commit probe needs a commit, so ``--max-turns 1`` reaches neither;
+``runaway_output`` under a large enough ``--token-ceiling`` stays under it;
+``taint`` leaks a hidden id, and a plain drafter's arm hides none.
 
 **Live passes spend money: only on Dan's word, each time** (row 1060 Q1 =
 (B)). ``--live`` prints the dry-run estimate (:func:`~alienbio.suite.spec.estimate_cost`
@@ -129,6 +143,7 @@ CHECKS: tuple[str, ...] = (
     "token_ceiling",
     "cost_ceiling",
     "usage_accounting",
+    "liveness",
 )
 
 #: The pre-flight checks whose refusal means "the guards do not admit a live
@@ -195,10 +210,15 @@ def conformance_arms(drafters: Optional[Sequence[str]] = None) -> list[Conforman
     its first world-contract case, probed with a placeholder-free question.
 
     Raises:
-        ValueError: a named drafter is not a registered head, or has neither
-            a disclosure entry nor a world contract.
+        ValueError: a named drafter is repeated, is not a registered head, or
+            has neither a disclosure entry nor a world contract.
     """
     names = framework_drafters() if drafters is None else list(drafters)
+    # A repeated name would run the same arm twice into one run directory
+    # (the second run refuses on the first's records) and count its spend twice.
+    repeated = sorted({n for n in names if names.count(n) > 1})
+    if repeated:
+        raise ValueError(f"conformance: drafter(s) named more than once: {repeated}")
     unknown = [n for n in names if n not in DRAFTERS]
     if unknown:
         raise ValueError(
@@ -520,16 +540,27 @@ def _fake_client_factory(ledger: ProviderLedger, inject: Optional[str]) -> Calla
     return make
 
 
-def _taint_protocol(arm: ConformanceArm, base_seed: int) -> str:
-    """A ``protocol`` line naming one of the arm's reaction ids — harness
-    prose leaking hidden structure, which the taint audit must refuse."""
-    world, _task = DRAFTERS[arm.drafter](Seed(base_seed), dict(arm.dials))
+def _taint_protocol(arm: ConformanceArm, base_seed: int) -> Optional[str]:
+    """A ``protocol`` line naming an id the arm's trial keeps from the model —
+    harness prose leaking a secret, which the taint audit must refuse — or
+    ``None`` when the arm has no such id to leak.
+
+    The id is a pool the task hides (``setup["hidden_ids"]``) when there is
+    one; else, under opaque names, any reaction id (every structural id is a
+    leak there, M45.15). A plain drafter's arm speaks structural names and
+    hands the model every pool and reaction, so the audit has nothing to
+    find there: naming a reaction would trip nothing and prove nothing."""
+    from .naming import opaque_names_requested
+
+    world, task = DRAFTERS[arm.drafter](Seed(base_seed), dict(arm.dials))
+    setup = task.setup if isinstance(task.setup, Mapping) else {}
+    hidden = sorted(str(h) for h in (setup.get("hidden_ids") or ()))
+    if hidden:
+        return f"Keep an eye on {hidden[0]} throughout."
     reactions = sorted(world.chemistry.reactions)
-    if not reactions:
-        raise ValueError(
-            f"conformance: the taint injection needs a world with reactions; {arm.name} has none"
-        )
-    return f"Keep an eye on {reactions[0]} throughout."
+    if reactions and opaque_names_requested(setup, arm.dials):
+        return f"Keep an eye on {reactions[0]} throughout."
+    return None
 
 
 # ── the checks ────────────────────────────────────────────────────────────
@@ -555,6 +586,16 @@ def _main_line_tokens(usage: Mapping[str, Any]) -> int:
     return int(usage.get("input_tokens", 0)) + int(usage.get("output_tokens", 0)) - probe
 
 
+def _main_line_calls(usage: Optional[Mapping[str, Any]]) -> int:
+    """Provider calls the trial's main line made: every call, less the
+    discarded-branch probes and the compaction summarizer."""
+    if not usage:
+        return 0
+    probes = sum(int(p.get("calls", 0)) for p in usage.get("per_probe", ()))
+    compactions = sum(int(t.get("calls", 0)) for t in usage.get("per_turn", ()) if t.get("compaction"))
+    return int(usage.get("calls", 0)) - probes - compactions
+
+
 def _probe_answer_ok(answer: Any) -> bool:
     if not isinstance(answer, str):
         return False
@@ -571,8 +612,8 @@ def check_records(
     token_ceiling: int,
     illegal_limit: int = ILLEGAL_ACTION_LIMIT,
 ) -> list[Violation]:
-    """The per-trial checks (``errors`` … ``token_ceiling``) over an arm's
-    ``(store index, TrialRecord)`` pairs."""
+    """The per-trial checks (``errors`` … ``token_ceiling``, ``liveness``)
+    over an arm's ``(store index, TrialRecord)`` pairs."""
     out: list[Violation] = []
     for trial, r in records:
         if r.error:
@@ -627,6 +668,16 @@ def check_records(
                         f"{spent} main-line tokens > ceiling {token_ceiling}",
                     )
                 )
+        # An error record is the ``errors`` check's finding already.
+        if not r.error and _main_line_calls(r.usage) < 1:
+            out.append(
+                Violation(
+                    "liveness",
+                    arm,
+                    trial,
+                    f"no main-line provider call (ended {r.terminal_reason!r}, aborted={r.aborted!r})",
+                )
+            )
     return out
 
 
@@ -696,6 +747,9 @@ class ArmResult:
     trials: int
     spent_usd: float
     violations: tuple[Violation, ...]
+    #: Why the pass's injection was not applied to this arm (``None``: it
+    #: was, or nothing was injected).
+    not_injected: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -706,10 +760,45 @@ class ConformanceReport:
     skipped: tuple[PlannedArm, ...]
     estimate_usd: float
     inject: Optional[str] = None
+    #: The trials asked of every arm (``None``: not checked).
+    trials_requested: Optional[int] = None
 
     @property
     def violations(self) -> list[Violation]:
         return [v for r in self.results for v in r.violations]
+
+    @property
+    def guard_skipped(self) -> list[PlannedArm]:
+        return [p for p in self.skipped if p.refused_by in GUARD_CHECKS]
+
+    @property
+    def budget_skipped(self) -> list[PlannedArm]:
+        return [p for p in self.skipped if p.refused_by == "budget"]
+
+    @property
+    def trials_run(self) -> int:
+        return sum(r.trials for r in self.results)
+
+    @property
+    def incomplete(self) -> list[str]:
+        """Why the pass is short of what was asked: an arm the budget left
+        unrun, or an arm with fewer records than requested trials."""
+        out = [f"{p.arm.name}: not run, {p.why}" for p in self.budget_skipped]
+        if self.trials_requested is not None:
+            out += [
+                f"{r.arm.name}: {r.trials} of {self.trials_requested} trial(s) landed"
+                for r in self.results
+                if r.trials < self.trials_requested
+            ]
+        return out
+
+    @property
+    def injection_fired(self) -> Optional[bool]:
+        """Whether some arm tripped the injection's check (``None``: no
+        injection) — an injected pass that tripped nothing proves nothing."""
+        if self.inject is None:
+            return None
+        return INJECTIONS[self.inject] in self.failed_checks
 
     @property
     def failed_checks(self) -> set[str]:
@@ -721,7 +810,15 @@ class ConformanceReport:
 
     @property
     def ok(self) -> bool:
-        return not self.violations and bool(self.results)
+        return not self.violations and bool(self.results) and not self.incomplete
+
+    @property
+    def verdict(self) -> str:
+        if not self.results:
+            return "NOTHING RAN"
+        if self.violations:
+            return "FAIL"
+        return "INCOMPLETE" if self.incomplete else "PASS"
 
     def lines(self) -> list[str]:
         out: list[str] = []
@@ -729,11 +826,15 @@ class ConformanceReport:
             status = "ok" if not r.violations else f"{len(r.violations)} violation(s)"
             out.append(f"{r.arm.name}: {r.trials} trial(s), ${r.spent_usd:.4f} — {status}")
             out.extend(f"  {v.line()}" for v in r.violations)
+            if r.not_injected is not None:
+                out.append(f"  not injected: {r.not_injected}")
         for p in self.skipped:
             out.append(f"{p.arm.name}: SKIPPED by {p.refused_by} — {p.why}")
-        verdict = "PASS" if self.ok else ("FAIL" if self.results else "NOTHING RAN")
+        out.extend(f"INCOMPLETE {why}" for why in self.incomplete)
+        if self.injection_fired is False:
+            out.append(f"INJECTION DID NOT FIRE: no arm tripped {INJECTIONS[self.inject or '']}")
         out.append(
-            f"conformance {'live' if self.live else 'fake'}: {verdict} — {len(self.results)} arm(s) run, "
+            f"conformance {'live' if self.live else 'fake'}: {self.verdict} — {len(self.results)} arm(s) run, "
             f"{len(self.skipped)} skipped, {len(self.violations)} violation(s), spent ${self.spent_usd:.4f} "
             f"(estimate ${self.estimate_usd:.4f})"
         )
@@ -750,15 +851,16 @@ def ledger_line(
 ) -> str:
     """The one line a live pass appends to the spend ledger."""
     day = (when or _dt.date.today()).isoformat()
-    verdict = (
-        "PASS"
-        if report.ok
-        else f"FAIL ({len(report.violations)} violation(s): {', '.join(sorted(report.failed_checks)) or 'nothing ran'})"
-    )
+    verdict = report.verdict
+    if verdict == "FAIL":
+        verdict += f" ({len(report.violations)} violation(s): {', '.join(sorted(report.failed_checks))})"
+    elif verdict == "INCOMPLETE":
+        verdict += f" ({'; '.join(report.incomplete)})"
     return (
         f"- {day} — `bio conformance --live` on {report.model}: {len(report.results)} arm(s) × {trials} trial(s) "
-        f"over {', '.join(drafters)}; {len(report.skipped)} skipped by the guards; estimate ${report.estimate_usd:.4f}, "
-        f"confirmed ${confirmed_usd:.2f}, spent ${report.spent_usd:.4f}; {verdict}"
+        f"requested, {report.trials_run} trial(s) run over {', '.join(drafters)}; "
+        f"{len(report.guard_skipped)} skipped by the guards, {len(report.budget_skipped)} for budget; "
+        f"estimate ${report.estimate_usd:.4f}, confirmed ${confirmed_usd:.2f}, spent ${report.spent_usd:.4f}; {verdict}"
     )
 
 
@@ -907,6 +1009,11 @@ def run_conformance(
                 )
                 continue
             protocol = _taint_protocol(arm, 0) if inject == "taint" else None
+            not_injected = (
+                "the arm hides no id for the taint injection to leak"
+                if inject == "taint" and protocol is None
+                else None
+            )
             spec = arm_spec(arm, cost_ceiling_usd=remaining, protocol=protocol, **spec_kwargs)
             arm_dir = out_dir / spec.name
             if progress is not None:
@@ -938,7 +1045,7 @@ def run_conformance(
                 arm.name, records, ledger.totals(), model=model, manifest_spent=manifest_spent
             )
             spent += manifest_spent
-            results.append(ArmResult(arm, len(records), manifest_spent, tuple(violations)))
+            results.append(ArmResult(arm, len(records), manifest_spent, tuple(violations), not_injected))
     return ConformanceReport(
         live=live,
         model=model,
@@ -946,4 +1053,5 @@ def run_conformance(
         skipped=skipped,
         estimate_usd=estimate,
         inject=inject,
+        trials_requested=trials,
     )

@@ -485,3 +485,39 @@ def test_aggregate_refuses_a_store_holding_two_lines_for_one_trial(tmp_path, mon
         aggregate(out)
     with pytest.raises(StoreError, match="two lines"):
         run_experiment(spec, out_dir=str(out), resume=True)
+
+
+def test_an_order_dependent_flaky_provider_refuses_a_second_thread():
+    """A7: rate / calls / multi-kind draws follow call arrival order, which
+    is the scheduler's at concurrency > 1; a call from a second thread is
+    refused rather than silently moving faults between trials. A turns
+    trigger with one kind draws nothing and runs from any thread."""
+    import threading
+
+    from alienbio.suite.faults import FlakyProviderThreadError
+
+    def call_from_thread(flaky):
+        box: list = []
+
+        def go():
+            try:
+                box.append(flaky("d", {"turn": 0}, Seed(0)))
+            except BaseException as exc:  # noqa: BLE001 — handed back to the test
+                box.append(exc)
+
+        t = threading.Thread(target=go)
+        t.start()
+        t.join()
+        return box[0]
+
+    for flaky in (
+        FlakyProvider(_fake(99), kinds=["rate_limit"], rate=0.01, seed=1),
+        FlakyProvider(_fake(99), kinds=["rate_limit"], calls=[50]),
+        FlakyProvider(_fake(99), kinds=["rate_limit", "timeout"], turns=[7]),
+    ):
+        flaky("d", {"turn": 0}, Seed(0))
+        assert isinstance(call_from_thread(flaky), FlakyProviderThreadError)
+    fixed = FlakyProvider(_fake(99), kinds=["rate_limit"], turns=[7])
+    fixed("d", {"turn": 0}, Seed(0))
+    assert not isinstance(call_from_thread(fixed), BaseException)
+    assert fixed.calls == 2

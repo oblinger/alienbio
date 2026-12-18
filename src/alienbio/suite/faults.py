@@ -38,12 +38,25 @@ marker key), its turn, and how many calls on that channel and turn came
 before it. A discarded-branch probe therefore never shifts which main-line
 calls fault, so a probes-on and a probes-off run see the same main-line
 faults.
+
+**One thread.** The ``k`` in that key — and the ``calls`` trigger's
+position — count calls in arrival order, and the call carries no trial
+identity to count within instead (the SDK request holds no seed, and a
+fake client hands every call the same one). At ``concurrency > 1`` trials
+reach the provider in scheduler order, so which TRIAL a fault lands on
+would change run to run. A wrapper whose draws depend on that order
+(``rate``, ``calls``, or more than one ``kinds``) therefore refuses a call
+from a second thread (:class:`FlakyProviderThreadError`, a ``RuntimeError``,
+so the provider fn's retry never mistakes it for an API error). A
+``turns`` trigger with a single kind draws nothing and runs at any
+concurrency; its counters are locked.
 """
 
 from __future__ import annotations
 
 import json
 import random
+import threading
 from collections.abc import Collection
 from typing import Any, Mapping, Optional, Sequence
 
@@ -183,6 +196,11 @@ def _int_set(name: str, values: Optional[Collection[int]]) -> Optional[frozenset
     return frozenset(out)
 
 
+class FlakyProviderThreadError(RuntimeError):
+    """An order-dependent :class:`FlakyProvider` called from a second thread
+    (see the module docstring's *One thread*)."""
+
+
 class FlakyProvider:
     """An :data:`~alienbio.suite.ops.LLMFn` that fails chosen calls of ``inner``.
 
@@ -230,6 +248,10 @@ class FlakyProvider:
         self.calls = 0
         self.injected: list[dict[str, Any]] = []
         self._per_key: dict[tuple[str, Optional[int]], int] = {}
+        self._lock = threading.Lock()
+        self._thread: Optional[int] = None
+        #: Whether a fault's placement depends on call arrival order.
+        self.order_dependent = self.rate is not None or self.calls_at is not None or len(self.kinds) > 1
 
     def _draw(self, channel: str, turn: Optional[int]) -> random.Random:
         k = self._per_key.get((channel, turn), 0)
@@ -250,14 +272,27 @@ class FlakyProvider:
         return self.kinds[rng.randrange(len(self.kinds))]
 
     def __call__(self, directive: Directive, context: Any, seed: Seed) -> Any:
-        index = self.calls
-        self.calls += 1
         channel = call_channel(context)
         turn = _call_turn(context)
-        kind = self._fault_for(index, channel, turn)
+        with self._lock:
+            if self.order_dependent:
+                me = threading.get_ident()
+                if self._thread is None:
+                    self._thread = me
+                elif me != self._thread:
+                    raise FlakyProviderThreadError(
+                        "FlakyProvider: called from a second thread — its rate / calls / multi-kind "
+                        "draws follow call arrival order, so at concurrency > 1 which trial faults "
+                        "would depend on the scheduler; run at concurrency 1, or use a turns "
+                        "trigger with one kind"
+                    )
+            index = self.calls
+            self.calls += 1
+            kind = self._fault_for(index, channel, turn)
+            if kind is not None:
+                self.injected.append({"call": index, "channel": channel, "turn": turn, "kind": kind})
         if kind is None:
             return self.inner(directive, context, seed)
-        self.injected.append({"call": index, "channel": channel, "turn": turn, "kind": kind})
         if kind in RAISING_KINDS:
             raise fault_exception(kind)
         out = self.inner(directive, context, seed)
@@ -281,6 +316,7 @@ __all__ = [
     "CONTENT_KINDS",
     "FAULT_KINDS",
     "FlakyProvider",
+    "FlakyProviderThreadError",
     "InternalServerError",
     "MALFORMED_ACTION",
     "RAISING_KINDS",

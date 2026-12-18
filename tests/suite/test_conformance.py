@@ -93,7 +93,8 @@ def test_each_injected_failure_trips_its_check(tmp_path, kind):
     report = _run(tmp_path, inject=kind, max_turns=max_turns)
     assert not report.ok
     assert INJECTIONS[kind] in report.failed_checks, "\n".join(report.lines())
-    assert set(INJECTIONS.values()) | {"cost_ceiling"} == set(CHECKS)
+    assert set(INJECTIONS.values()) | {"cost_ceiling", "liveness"} == set(CHECKS)
+    assert report.injection_fired is True
 
 
 def test_injection_refusals(tmp_path):
@@ -143,9 +144,10 @@ def test_the_record_checks_on_synthetic_records():
         parse_failures=0,
         aborted=None,
         usage={
+            "calls": 2,
             "input_tokens": 900,
             "output_tokens": 200,
-            "per_probe": [{"input_tokens": 100, "output_tokens": 50}],
+            "per_probe": [{"calls": 1, "input_tokens": 100, "output_tokens": 50}],
         },
     )
     found = {(v.check, v.trial) for v in check_records("a", [(4, rec)], token_ceiling=950)}
@@ -155,6 +157,9 @@ def test_the_record_checks_on_synthetic_records():
     }  # 1100 - 150 = 950: at the ceiling, not over
     found = {v.check for v in check_records("a", [(4, rec)], token_ceiling=949)}
     assert "token_ceiling" in found
+    # Liveness: the one call left is the probe's — the main line asked nothing.
+    rec.usage = {**rec.usage, "calls": 1}
+    assert ("liveness", 4) in {(v.check, v.trial) for v in check_records("a", [(4, rec)], token_ceiling=950)}
 
 
 def _stub_sdk(ledger: ProviderLedger) -> types.ModuleType:
@@ -191,6 +196,14 @@ def test_the_live_budget_caps_the_pass(tmp_path, monkeypatch):
     assert any(p.refused_by == "budget" for p in report.skipped)
     assert not report.failed_checks - {"cost_ceiling"}
     assert report.spent_usd < 0.002 + 0.01  # the crossing trial, no more
+    # A2: a pass the budget cut short is not PASS, and its ledger line
+    # counts the trials that ran and names budget skips apart from guard ones.
+    assert not report.ok and report.verdict in {"INCOMPLETE", "FAIL"} and report.incomplete
+    from alienbio.suite.conformance import ledger_line
+
+    line = ledger_line(report, confirmed_usd=0.002, drafters=["diagnose", "predict"], trials=1)
+    assert f"{report.trials_run} trial(s) run" in line and "0 skipped by the guards, 1 for budget" in line
+    assert not line.endswith("PASS")
 
 
 # ── the CLI ───────────────────────────────────────────────────────────────
@@ -274,7 +287,7 @@ def test_cli_live_names_the_guard_skips_and_ledgers_the_pass(tmp_path, capsys, m
     assert lines[0] == "## Ledger" and len(lines) == 2
     assert "`bio conformance --live` on claude-sonnet-5: 1 arm(s) × 1 trial(s)" in lines[1]
     assert (
-        "1 skipped by the guards" in lines[1]
+        "1 skipped by the guards, 0 for budget" in lines[1]
         and "confirmed $5.00" in lines[1]
         and lines[1].endswith("PASS")
     )
@@ -334,6 +347,8 @@ def test_cli_a_failed_ledger_write_keeps_the_original_error(tmp_path, monkeypatc
 
     def second_arm_dies(spec, **kwargs):
         if ran:
+            # Locked mid-pass: a ledger that will not open is refused up front.
+            ledger.chmod(0o444)
             raise KeyboardInterrupt("stopped mid-pass")
         ran.append(spec.name)
         return real_run(spec, **kwargs)
@@ -343,9 +358,112 @@ def test_cli_a_failed_ledger_write_keeps_the_original_error(tmp_path, monkeypatc
     ledger.write_text("")
     args = ("--live", "--drafters", "diagnose", "predict", "--trials", "1", "--ledger", str(ledger),
             "--confirm-spend", "5", "--out", str(tmp_path / "runs"))
-    ledger.chmod(0o444)
     try:
         with pytest.raises(KeyboardInterrupt, match="stopped mid-pass"):
             _cli(*args)
     finally:
         ledger.chmod(0o644)
+
+
+def test_a_repeated_drafter_is_refused(tmp_path, capsys):
+    """A3: a repeated name ran the arm twice into one directory and counted its spend twice."""
+    with pytest.raises(ValueError, match="more than once"):
+        conformance_arms(["diagnose", "predict", "diagnose"])
+    assert _cli("--drafters", "diagnose", "diagnose", "--trials", "1", "--out", str(tmp_path)) == 2
+    assert "more than once" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+
+
+def test_cli_live_refuses_a_ledger_that_will_not_open_before_any_spend(tmp_path, capsys, monkeypatch):
+    """A1: a directory as --ledger crashed after the pass spent, with no report."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setitem(sys.modules, "anthropic", _stub_sdk(ProviderLedger()))
+    ledger = tmp_path / "ledgerdir"
+    ledger.mkdir()
+    runs = tmp_path / "runs"
+    args = ("--live", "--drafters", "diagnose", "--trials", "1", "--ledger", str(ledger),
+            "--confirm-spend", "5", "--out", str(runs))
+    assert _cli(*args) == 2
+    assert "cannot be opened for append" in capsys.readouterr().err
+    assert not runs.exists()
+
+
+def test_cli_a_ledger_write_failing_after_the_pass_prints_report_and_line(tmp_path, capsys, monkeypatch):
+    from alienbio.suite import conformance
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setitem(sys.modules, "anthropic", _stub_sdk(ProviderLedger()))
+    ledger = tmp_path / "ledger.md"
+    real = conformance.run_conformance
+
+    def then_lock_the_ledger(*a, **kw):
+        report = real(*a, **kw)
+        ledger.chmod(0o444)
+        return report
+
+    monkeypatch.setattr(conformance, "run_conformance", then_lock_the_ledger)
+    args = ("--live", "--drafters", "diagnose", "--trials", "1", "--ledger", str(ledger),
+            "--confirm-spend", "5", "--out", str(tmp_path / "runs"))
+    try:
+        assert _cli(*args) == 1
+    finally:
+        ledger.chmod(0o644)
+    out = capsys.readouterr()
+    assert "conformance live: PASS" in out.out
+    assert "could not ledger the pass" in out.err and "`bio conformance --live`" in out.err
+
+
+def test_a_budget_cut_live_pass_exits_nonzero(tmp_path, capsys, monkeypatch):
+    """A2: a pass the budget cut short reported PASS and exit 0."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setitem(sys.modules, "anthropic", _stub_sdk(ProviderLedger()))
+    from alienbio.suite import conformance
+
+    real = conformance.run_conformance
+    monkeypatch.setattr(conformance, "run_conformance", lambda *a, **kw: real(*a, **{**kw, "budget_usd": 0.002}))
+    ledger = tmp_path / "ledger.md"
+    args = ("--live", "--drafters", "diagnose", "predict", "--trials", "2", "--ledger", str(ledger),
+            "--confirm-spend", "5", "--out", str(tmp_path / "runs"))
+    assert _cli(*args) == 1
+    assert "INCOMPLETE" in capsys.readouterr().out
+    (line,) = ledger.read_text().splitlines()
+    assert "INCOMPLETE" in line and "1 for budget" in line
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ("--max-turns", "1", "--inject", "provider_error"),
+        ("--max-turns", "1", "--inject", "probe_vocabulary"),
+        ("--token-ceiling", "100000000", "--inject", "runaway_output"),
+        ("--inject", "taint"),
+    ],
+)
+def test_cli_an_injection_that_did_not_fire_is_refused(tmp_path, capsys, extra):
+    """A5: each of these injected nothing on diagnose (a turn never reached, a
+    ceiling never crossed, no hidden id to leak) and still read PASS, exit 0."""
+    assert _cli("--drafters", "diagnose", "--trials", "1", "--out", str(tmp_path), *extra) == 2
+    out = capsys.readouterr()
+    assert "the injection did not fire" in out.err and "INJECTION DID NOT FIRE" in out.out
+
+
+def test_the_taint_injection_leaks_a_hidden_id_when_the_task_hides_one():
+    from alienbio.suite.conformance import _taint_protocol
+    from alienbio.suite.dist import Seed
+
+    (plain,) = conformance_arms(["diagnose"])
+    assert _taint_protocol(plain, 0) is None  # structural names, nothing hidden
+    (withheld,) = _one_arm()
+    _world, task = DRAFTERS[withheld.drafter](Seed(0), dict(withheld.dials))
+    hidden = sorted(task.setup.get("hidden_ids") or ())
+    protocol = _taint_protocol(withheld, 0)
+    assert protocol is not None
+    if hidden:
+        assert hidden[0] in protocol
+
+
+def test_a_pass_with_no_main_line_call_fails_liveness(tmp_path):
+    """A6: a token ceiling below the first prompt aborted every trial before
+    any call, and every check passed over nothing."""
+    report = _run(tmp_path, token_ceiling=1)
+    assert not report.ok and "liveness" in report.failed_checks, "\n".join(report.lines())
