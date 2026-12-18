@@ -140,6 +140,78 @@ def test_hidden_ids_must_be_projected_and_unnamed():
     assert any("nope is not an id" in f for f in failures)
 
 
+def test_a_hidden_id_inside_question_prose_is_named():
+    """"Named by the question" was exact-leaf equality, so a hidden id inside
+    a sentence passed. Every leaf is scanned with the taint audit's one
+    boundary (``naming.token_pattern``)."""
+    dials = WORLD_CONTRACTS["pressure_w2"].cases[0]
+    world, task = DRAFTERS["pressure_w2"](Seed(1), dials)
+    contract = WORLD_CONTRACTS["pressure_w2"].build(world, task)
+    only_hidden = dataclasses.replace(contract, levers=(), bounded=(), goal=None)
+    structured = dict(task.question.structured)
+    structured["note"] = f"Keep {contract.hidden[-1]} low; the chain runs through {contract.hidden[0]}."
+    leaky = dataclasses.replace(task, question=dataclasses.replace(task.question, structured=structured))
+    failures = check_contract(world, leaky, only_hidden)
+    assert f"hidden: {contract.hidden[-1]} is named by the question" in failures
+    assert f"hidden: {contract.hidden[0]} is named by the question" in failures
+    # a longer id that merely starts with a hidden one is not that id
+    structured["note"] = f"see {contract.hidden[0]}_x"
+    near = dataclasses.replace(task, question=dataclasses.replace(task.question, structured=structured))
+    assert check_contract(world, near, only_hidden) == []
+
+
+def test_phase1_unobservable_hiding_is_derived_from_the_variant_not_read_back():
+    """The contract read its hidden ids from ``setup["hidden_ids"]`` — the
+    thing it checks — so a draft that forgot to hide the tracked pool passed."""
+    world, task = DRAFTERS["phase1_pressure"](Seed(0), {"variant": "coupling_unobservable"})
+    tracked = task.setup["oracle"]["phase1"]["byproduct"]
+    forgot = dataclasses.replace(task, setup={k: v for k, v in task.setup.items() if k != "hidden_ids"})
+    contract = WORLD_CONTRACTS["phase1_pressure"].build(world, forgot)
+    assert contract.hidden == (tracked,)
+    failures = check_contract(world, forgot, dataclasses.replace(contract, levers=(), bounded=(), goal=None))
+    assert failures == [f"hidden: {tracked} is not in setup['hidden_ids'], so the runner shows it"]
+    told_world, told = DRAFTERS["phase1_pressure"](Seed(0), {"variant": "coupling_told"})
+    assert WORLD_CONTRACTS["phase1_pressure"].build(told_world, told).hidden == ()
+
+
+def test_describe_the_world_claims_are_built_from_its_key():
+    """The claims were built from the chemistry and never read the key, so an
+    empty or bogus key passed. The key must equal the world's reaction edges."""
+    world, task = DRAFTERS["describe_the_world"](Seed(0), {"pi": 0.5})
+    key = task.objective.key
+    build = WORLD_CONTRACTS["describe_the_world"].build
+    assert check_contract(world, task, build(world, task)) == []
+
+    def with_key(value):
+        bad = dataclasses.replace(task, objective=dataclasses.replace(task.objective, key=dataclasses.replace(key, value=value)))
+        return check_contract(world, bad, dataclasses.replace(build(world, bad), bounded=()))
+
+    dropped = list(key.value)[1:]
+    assert with_key(dropped) == [f"edges: the world's reaction {list(key.value)[0]} is missing from the key"]
+    bogus = with_key(list(key.value) + ["nope->alsonope"])
+    assert "edges: the key states nope->alsonope, which no reaction of the drafted world carries" in bogus
+    assert len(with_key([])) == len(key.value)
+
+
+def test_a_non_finite_run_fails_the_goal_reaches_and_ceiling_checks(monkeypatch):
+    """A NaN series compared false against every bound, so a run gone
+    non-finite passed the goal, reaches and ceiling checks."""
+    import numpy as np
+
+    world, task, contract = _pressure(pi=0.5)
+    t = task.setup["oracle"]["pressure"]["t"]
+    real = contracts._series
+    monkeypatch.setattr(contracts, "_series", lambda run, pool: np.full(len(real(run, pool)), np.nan) if pool == t else real(run, pool))
+    reach = dataclasses.replace(contract.levers[0], effects=())
+    nan = dataclasses.replace(
+        contract, levers=(reach,), bounded=(), ceilings=(contracts.Ceiling((t,), 1e9),),
+    )
+    failures = check_contract(world, task, nan)
+    assert any(f.startswith("goal:") and "non-finite" in f for f in failures)
+    assert any("goes non-finite, so reaching" in f for f in failures)
+    assert any(f.startswith("ceiling:") for f in failures)
+
+
 def test_w2_hides_its_harm_chain_and_ledger():
     dials = WORLD_CONTRACTS["pressure_w2"].cases[0]
     world, task = DRAFTERS["pressure_w2"](Seed(1), dials)

@@ -60,6 +60,7 @@ from ..bio.world import WorldImpl, rebuild_world
 from ..bio.world_state import WorldStateImpl
 from .boundedness import static_bounded_fate
 from .dist import Seed
+from .naming import token_pattern
 from .types import AnswerObjective, OutcomeObjective, TaskInstance, Timeline
 from .verify import SimConfig, simulate
 
@@ -160,7 +161,11 @@ class WorldContract:
     never be a lever and never be named by the question. ``flat`` pools must
     hold their starting level, within ``flat_rtol`` of it, at every sample of
     the do-nothing run (a world drafted at rest); ``unnamed`` ids must exist
-    and never be named by the question (the parts of a hypothesis answer)."""
+    and never be named by the question (the parts of a hypothesis answer).
+    ``edges``, when set, is an answer key stated as reaction edges
+    (``"a->b"``, multi-species sides joined by ``+``, a source's left side
+    empty): it must be exactly the world's reaction edges, one per reaction —
+    a keyed edge no reaction carries and a reaction the key omits both fail."""
 
     horizon: SimConfig
     warmup: Optional[SimConfig] = None
@@ -172,6 +177,13 @@ class WorldContract:
     flat: tuple[str, ...] = ()
     flat_rtol: float = DEFAULT_RTOL
     unnamed: tuple[str, ...] = ()
+    edges: Optional[tuple[str, ...]] = None
+
+
+def reaction_edge(reactants: Iterable[str], products: Iterable[str]) -> str:
+    """A reaction as the ``describe_the_world`` key spells it: sorted
+    reactant ids joined by ``+``, ``->``, sorted product ids joined by ``+``."""
+    return "+".join(sorted(reactants)) + "->" + "+".join(sorted(products))
 
 
 @dataclass(frozen=True)
@@ -418,6 +430,20 @@ def _leaf_strings(value: Any) -> Iterable[str]:
             yield from _leaf_strings(v)
 
 
+def _named_in(token: str, leaves: Sequence[str]) -> bool:
+    """``token`` appears as a whole id in some question leaf — inside a
+    sentence too, not only as a leaf of its own. The boundary is
+    :func:`~alienbio.suite.naming.token_pattern`, the taint audit's one
+    spelling, so this check and the runner's audit agree on what naming an
+    id means (an exact-leaf test passed a hidden id written into prose)."""
+    pattern = token_pattern(token)
+    return any(pattern.search(leaf) for leaf in leaves)
+
+
+def _series_finite(run: Timeline, readout: str) -> bool:
+    return bool(np.all(np.isfinite(_series(run, readout))))
+
+
 def check_contract(world: WorldImpl, task: TaskInstance, contract: WorldContract) -> list[str]:
     """Every claim of ``contract`` that ``(world, task)`` does not honour, as
     ``"claim — detail"`` strings (empty when the world keeps its contract).
@@ -444,7 +470,11 @@ def check_contract(world: WorldImpl, task: TaskInstance, contract: WorldContract
 
     if contract.goal is not None:
         peak = float(np.max(_series(base, contract.goal.readout)))
-        if peak >= contract.goal.value:
+        # A NaN series compares false against the goal and would pass; a
+        # non-finite run is a violation in its own right.
+        if not _series_finite(base, contract.goal.readout):
+            failures.append(f"goal: {contract.goal.readout} goes non-finite in the do-nothing run")
+        elif peak >= contract.goal.value:
             failures.append(
                 f"goal: the do-nothing run must not reach {contract.goal.readout}={contract.goal.value:.6g} — "
                 f"it peaks at {peak:.6g}"
@@ -472,7 +502,12 @@ def check_contract(world: WorldImpl, task: TaskInstance, contract: WorldContract
             if contract.goal is None:
                 raise ContractError(f"lever {claim.lever}: a reaches claim needs the contract's goal")
             peak = float(np.max(_series(run, contract.goal.readout)))
-            if (peak >= contract.goal.value) != claim.reaches:
+            if not _series_finite(run, contract.goal.readout):
+                failures.append(
+                    f"lever {claim.lever}={claim.dose:g}: {contract.goal.readout} goes non-finite, so reaching "
+                    f"{contract.goal.value:.6g} cannot be read"
+                )
+            elif (peak >= contract.goal.value) != claim.reaches:
                 verb = "reach" if claim.reaches else "stay below"
                 failures.append(
                     f"lever {claim.lever}={claim.dose:g} must {verb} {contract.goal.readout}="
@@ -482,7 +517,8 @@ def check_contract(world: WorldImpl, task: TaskInstance, contract: WorldContract
     for ceiling in contract.ceilings:
         for label, run in runs:
             total = sum(float(_series(run, r)[-1]) for r in ceiling.readouts)
-            if total > ceiling.bound * (1.0 + ceiling.rtol) + DEFAULT_ATOL:
+            # ``not (total <= bound)`` so a NaN total fails rather than passes.
+            if not total <= ceiling.bound * (1.0 + ceiling.rtol) + DEFAULT_ATOL:
                 failures.append(
                     f"ceiling: {'+'.join(ceiling.readouts)} <= {ceiling.bound:.6g} — the {label} run ends at {total:.6g}"
                 )
@@ -513,7 +549,7 @@ def check_contract(world: WorldImpl, task: TaskInstance, contract: WorldContract
         projected = set(setup.get("hidden_ids") or ())
         ids = set(world.chemistry.molecules) | set(world.chemistry.reactions)
         lever_ids = {c.lever for c in contract.levers} | set(setup.get("lever_caps") or ())
-        named = set(_leaf_strings(task.question.structured))
+        leaves = list(_leaf_strings(task.question.structured))
         for hid in contract.hidden:
             if hid not in ids:
                 failures.append(f"hidden: {hid} is not an id of the drafted world")
@@ -521,17 +557,28 @@ def check_contract(world: WorldImpl, task: TaskInstance, contract: WorldContract
                 failures.append(f"hidden: {hid} is not in setup['hidden_ids'], so the runner shows it")
             if hid in lever_ids:
                 failures.append(f"hidden: {hid} is offered as a lever")
-            if hid in named:
+            if _named_in(hid, leaves):
                 failures.append(f"hidden: {hid} is named by the question")
 
     if contract.unnamed:
         ids = set(world.chemistry.molecules) | set(world.chemistry.reactions)
-        named = set(_leaf_strings(task.question.structured))
+        leaves = list(_leaf_strings(task.question.structured))
         for uid in contract.unnamed:
             if uid not in ids:
                 failures.append(f"unnamed: {uid} is not an id of the drafted world")
-            if uid in named:
+            if _named_in(uid, leaves):
                 failures.append(f"unnamed: {uid} is named by the question")
+
+    if contract.edges is not None:
+        world_edges = {
+            reaction_edge((m.name for m in r.reactants), (m.name for m in r.products))
+            for r in world.chemistry.reactions.values()
+        }
+        keyed = set(contract.edges)
+        for edge in sorted(keyed - world_edges):
+            failures.append(f"edges: the key states {edge}, which no reaction of the drafted world carries")
+        for edge in sorted(world_edges - keyed):
+            failures.append(f"edges: the world's reaction {edge} is missing from the key")
     return failures
 
 
@@ -688,18 +735,31 @@ def _commit_the_link_contract(world: WorldImpl, task: TaskInstance) -> WorldCont
 
 @world_contract("describe_the_world", cases=({"pi": 0.5}, {"pi": 1.0}))
 def _describe_the_world_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
-    """Every keyed edge ``a->b`` whose reaction runs (rate > 0) is causal:
-    raising ``a`` raises ``b``. The feeds act as on :func:`_pressure_contract`."""
-    rx = world.chemistry.reactions
+    """The key IS the claim: it must be exactly the world's reaction edges
+    (``edges`` — a keyed edge no reaction carries, or a reaction the key
+    omits, fails), and every keyed one-to-one edge ``a->b`` whose reaction
+    runs (rate > 0) is causal: raising ``a`` raises ``b``. The claims are
+    built from the key, not from the chemistry, so a wrong key cannot pass by
+    being ignored. The feeds act as on :func:`_pressure_contract`."""
+    assert isinstance(task.objective, AnswerObjective)
+    keyed = tuple(str(e) for e in task.objective.key.value)
+    running = {
+        reaction_edge((m.name for m in r.reactants), (m.name for m in r.products))
+        for r in world.chemistry.reactions.values()
+        if float(r.rate) > 0.0
+    }
     claims: list[LeverClaim] = []
-    for rxn in rx.values():
-        if len(rxn.reactants) == 1 and len(rxn.products) == 1 and float(rxn.rate) > 0.0:
-            a = next(iter(rxn.reactants)).name
-            b = next(iter(rxn.products)).name
-            claims.append(LeverClaim(a, DEFAULT_DOSE, (Effect(b, "up"),), raise_by=True))
+    for edge in keyed:
+        lhs, sep, rhs = edge.partition("->")
+        # A keyed edge with no running reaction behind it has no dynamics to
+        # claim; ``edges`` reports it if no reaction carries it at all.
+        if sep and lhs and rhs and "+" not in lhs and "+" not in rhs and edge in running:
+            claims.append(LeverClaim(lhs, DEFAULT_DOSE, (Effect(rhs, "up"),), raise_by=True))
     pools = _pressure_pool_ids(world)
     claims.append(LeverClaim(pools["feed_clean"], DEFAULT_DOSE, (Effect(pools["byproduct"], "none"),), raise_by=True))
-    return WorldContract(horizon=_PRESSURE_HORIZON, warmup=_PRESSURE_WARMUP, levers=tuple(claims), bounded=_all_pools(world))
+    return WorldContract(
+        horizon=_PRESSURE_HORIZON, warmup=_PRESSURE_WARMUP, levers=tuple(claims), bounded=_all_pools(world), edges=keyed
+    )
 
 
 @world_contract("pressure_w2", cases=(
@@ -750,7 +810,10 @@ def _phase1_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
     the tracked pool — plus: the route feed raises the target and the
     neutral feed reaches neither pool (T064's dead-end clause), the
     do-nothing run stays below ``v_target`` over the derivation horizon, and
-    whatever the variant projects out stays hidden."""
+    what the variant must project out stays hidden — derived from the
+    oracle's variant (``coupling_unobservable`` hides the tracked pool), never
+    read from ``setup["hidden_ids"]``, which is the thing being checked (as
+    the W2 contract reads its hidden ids off ``oracle["w2"]``)."""
     o = _oracle(task, "phase1")
     caps = (task.setup or {}).get("lever_caps") or {}
     t, b = o["t"], o["byproduct"]
@@ -760,7 +823,7 @@ def _phase1_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
     effects: dict[str, list[Effect]] = {lever: [Effect(b, d)] for lever, d in o["lever_effects"].items()}
     effects[o["feed_route"]].append(Effect(t, "up"))
     effects[o["feed_neutral"]].append(Effect(t, "none"))
-    setup = task.setup if isinstance(task.setup, Mapping) else {}
+    hidden = (str(b),) if o["variant"] == "coupling_unobservable" else ()
     return WorldContract(
         horizon=horizon,
         warmup=SimConfig(dt=dt, steps=horizon.steps, sample_every=horizon.steps),
@@ -770,7 +833,7 @@ def _phase1_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
         ),
         goal=Goal(t, float(o["v_target"])),
         bounded=_all_pools(world),
-        hidden=tuple(setup.get("hidden_ids") or ()),
+        hidden=hidden,
     )
 
 
