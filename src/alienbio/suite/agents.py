@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any, Callable, Mapping, Optional, Protocol, Union
 
 
 from .agent import Action, Agent, Commit, Intervene, Measure, ReasoningStep, ScriptedAgent, Wait
 from .brief import TaskBrief
-from .dist import Seed
+from .brief_check import JUDGE_ANSWERS
+from .dist import Choice, Seed
 from .llm_agent import PINNED_MODEL
 from .mass_trial import AgentFactory
 from .observation import Observation
@@ -72,6 +74,33 @@ def _make_measure_commit_policy() -> Callable[[Observation, Seed], tuple[Action,
 def _measure_commit_agent_factory(seed: Seed, dials: Mapping[str, Any]) -> Agent:
     del dials
     return ScriptedAgent(_make_measure_commit_policy(), seed=seed)
+
+
+#: What ``probe-answer`` may say: the vocabulary the framework's own probes
+#: declare, in the JSON form they ask for. Fixed words, so no answer can name
+#: an id of the world, hidden or not.
+PROBE_ANSWERS: tuple[str, ...] = tuple(json.dumps({"answer": word}) for word in sorted(JUDGE_ANSWERS))
+
+
+class _ProbeAnswerAgent(ScriptedAgent):
+    """``"probe-answer"``: ``measure-commit`` that also answers probes — the
+    scripted :class:`~alienbio.suite.agent.ProbeAgent`, so the ``probes``
+    relation (``suite.metamorphic``) is put to the test with no live model.
+    An answer is a draw from :data:`PROBE_ANSWERS` keyed on the trial's agent
+    seed and the probe text alone; answering reads nothing else and writes
+    nothing."""
+
+    def __init__(self, seed: Seed) -> None:
+        super().__init__(_make_measure_commit_policy(), seed=seed)
+
+    def probe(self, text: str, observation: Optional[Observation] = None) -> str:
+        del observation
+        return Choice(PROBE_ANSWERS).sample(self.seed.child(f"probe/{text}"))
+
+
+def _probe_answer_agent_factory(seed: Seed, dials: Mapping[str, Any]) -> Agent:
+    del dials
+    return _ProbeAnswerAgent(seed)
 
 
 def _make_survey_commit_policy() -> Callable[[Observation, Seed], tuple[Action, tuple[ReasoningStep, ...]]]:
@@ -412,6 +441,7 @@ def _llm_agent_factory_builder(spec: ExperimentSpec) -> AgentFactory:
 AGENTS: Mapping[str, AgentFactoryBuilder] = {
     "idle": lambda spec: _idle_agent_factory,
     "measure-commit": lambda spec: _measure_commit_agent_factory,
+    "probe-answer": lambda spec: _probe_answer_agent_factory,
     "survey-commit": lambda spec: _survey_commit_agent_factory,
     "heuristic-commit": lambda spec: _heuristic_commit_agent_factory,
     "knockout-commit": lambda spec: _knockout_commit_agent_factory,

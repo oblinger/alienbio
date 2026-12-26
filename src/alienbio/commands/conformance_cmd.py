@@ -14,7 +14,9 @@
 
 Asserts structure only — no error trials, no illegal-action limit hit, no
 taint, probes answered in the declared vocabulary, no schema-invalid reply,
-token and cost ceilings respected, our usage equal to the provider's. A live
+token and cost ceilings respected, our usage equal to the provider's. The
+fake pass also runs each arm with the scripted probe-answer agent, probes on
+and off, and fails unless transcript and actions are identical. A live
 pass runs only the arms the guards admit for a live model and names every
 skipped arm and why; it appends one line to --ledger, an INTERRUPTED one
 with the arms' recorded spend when it raises after an arm ran. The ledger

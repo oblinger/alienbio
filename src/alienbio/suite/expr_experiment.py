@@ -9,7 +9,7 @@ existing suite classes. Layer 4, the ten drafters, live beside
 head whose dials are its declared keyword parameters. Layer 6 is the agent
 side: ``brief`` and ``episode`` declare the brief-side / episode-side dials
 (what the agent is told, how long it runs), ``power`` is the statistical
-design, and the eight agent heads are the ``AGENTS`` registry by identifier.
+design, and the agent heads are the ``AGENTS`` registry by identifier.
 
 **The experiment file.** An experiment is one ``!experiment`` call whose
 world is a *quoted* drafter call and whose agent side is a quoted ``brief``
@@ -467,6 +467,7 @@ def _scripted_agent_head(identifier: str, registry_name: str, summary: str) -> N
 
 _scripted_agent_head("idle", "idle", "always Wait — the do-nothing baseline")
 _scripted_agent_head("measure_commit", "measure-commit", "measure once, then commit nothing")
+_scripted_agent_head("probe_answer", "probe-answer", "measure_commit that also answers probes, from a fixed vocabulary")
 _scripted_agent_head("survey_commit", "survey-commit", "measure every visible probe, then commit nothing")
 _scripted_agent_head("heuristic_commit", "heuristic-commit", "commit the biggest candidate seen")
 _scripted_agent_head("knockout_commit", "knockout-commit", "spend the destructive action first")

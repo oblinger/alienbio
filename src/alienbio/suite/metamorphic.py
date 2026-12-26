@@ -245,8 +245,9 @@ def _check_probes(spec: ExperimentSpec, runs: Runs) -> Verdict:
     on = read_store(runs.run("probes_on", on_spec))
     diff = compare_stores(off, on, fields=PROBE_INVARIANT_FIELDS)
     # Only a probe the agent was asked counts: an agent that is not a
-    # ProbeAgent (every scripted one) leaves an unanswered record, and a probe
-    # nobody answered cannot have touched the transcript.
+    # ProbeAgent (every scripted one but ``probe-answer``) leaves an
+    # unanswered record, and a probe nobody answered cannot have touched the
+    # transcript.
     answered = sum(
         1 for line in on.values() for probe in line.get("probes") or ()
         if probe.get("answer") is not None or probe.get("error")

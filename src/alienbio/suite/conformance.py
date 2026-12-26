@@ -63,6 +63,14 @@ at-commit probe needs a commit, so ``--max-turns 1`` reaches neither;
 ``runaway_output`` under a large enough ``--token-ceiling`` stays under it;
 ``taint`` leaks a hidden id, and a plain drafter's arm hides none.
 
+**The probes relation runs beside the fake pass.** The fake pass answers
+probes through ``LLMAgent`` but never compares a run with them to a run
+without. So each admitted arm also runs with the scripted ``probe-answer``
+agent under :func:`suite.metamorphic.check_all`'s ``probes`` relation
+(:func:`probes_relation`): probes on vs off, transcript and actions equal. A
+verdict that fails, or is vacuous (nothing answered), fails the pass. Not
+run on a live pass or an injected one, whose subject is the provider.
+
 **Live passes spend money: only on Dan's word, each time** (row 1060 Q1 =
 (B)). ``--live`` prints the dry-run estimate (:func:`~alienbio.suite.spec.estimate_cost`
 per admitted arm), refuses without ``--confirm-spend USD`` at least that
@@ -73,6 +81,7 @@ arm and why), and appends one ledger line to ``--ledger PATH``.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as _dt
 import json
 import math
@@ -97,6 +106,7 @@ from .llm_agent import (
     is_probe_context,
     price_for,
 )
+from .metamorphic import Verdict, check_all
 from .ops import LLMFn
 from .spec import ExperimentSpec, spec_from_dict
 from .types import Directive
@@ -129,6 +139,7 @@ __all__ = [
     "interrupted_ledger_line",
     "ledger_line",
     "plan_arms",
+    "probes_relation",
     "provider_seam",
     "run_conformance",
 ]
@@ -312,6 +323,15 @@ def arm_spec(
     if registration is not None:
         doc["registration"] = registration
     return spec_from_dict(doc)
+
+
+def probes_relation(spec: ExperimentSpec) -> Verdict:
+    """The ``probes`` relation over an arm's ``spec`` with the scripted
+    ``probe-answer`` agent in the model's place. The arm's own probe is
+    dropped: the relation declares its probe set on one side only."""
+    fixed = {k: v for k, v in spec.fixed_dials.items() if k != "probes"}
+    (verdict,) = check_all(dataclasses.replace(spec, agent="probe-answer", fixed_dials=fixed), names=["probes"])
+    return verdict
 
 
 @dataclass(frozen=True)
@@ -762,6 +782,14 @@ class ConformanceReport:
     inject: Optional[str] = None
     #: The trials asked of every arm (``None``: not checked).
     trials_requested: Optional[int] = None
+    #: The ``probes`` relation's verdict per arm run (a clean fake pass only).
+    relations: tuple[Verdict, ...] = ()
+
+    @property
+    def relation_failures(self) -> list[Verdict]:
+        """The relations that broke, or were vacuous: the scripted arm is
+        there to answer, so a relation nothing answered was not checked."""
+        return [v for v in self.relations if not v.ok or v.vacuous]
 
     @property
     def violations(self) -> list[Violation]:
@@ -810,13 +838,13 @@ class ConformanceReport:
 
     @property
     def ok(self) -> bool:
-        return not self.violations and bool(self.results) and not self.incomplete
+        return self.verdict == "PASS"
 
     @property
     def verdict(self) -> str:
         if not self.results:
             return "NOTHING RAN"
-        if self.violations:
+        if self.violations or self.relation_failures:
             return "FAIL"
         return "INCOMPLETE" if self.incomplete else "PASS"
 
@@ -830,12 +858,17 @@ class ConformanceReport:
                 out.append(f"  not injected: {r.not_injected}")
         for p in self.skipped:
             out.append(f"{p.arm.name}: SKIPPED by {p.refused_by} — {p.why}")
+        out.extend(v.line() for v in self.relations)
         out.extend(f"INCOMPLETE {why}" for why in self.incomplete)
         if self.injection_fired is False:
             out.append(f"INJECTION DID NOT FIRE: no arm tripped {INJECTIONS[self.inject or '']}")
+        held = ""
+        if self.relations:
+            n = len(self.relations)
+            held = f"probes relation held on {n - len(self.relation_failures)} of {n}, "
         out.append(
             f"conformance {'live' if self.live else 'fake'}: {self.verdict} — {len(self.results)} arm(s) run, "
-            f"{len(self.skipped)} skipped, {len(self.violations)} violation(s), spent ${self.spent_usd:.4f} "
+            f"{len(self.skipped)} skipped, {len(self.violations)} violation(s), {held}spent ${self.spent_usd:.4f} "
             f"(estimate ${self.estimate_usd:.4f})"
         )
         return out
@@ -993,6 +1026,7 @@ def run_conformance(
         seam = provider_seam(_fake_client_factory(ledger, inject), fake_key=True)
 
     results: list[ArmResult] = []
+    relations: list[Verdict] = []
     spent = 0.0
     with seam:
         for p in admitted:
@@ -1046,6 +1080,8 @@ def run_conformance(
             )
             spent += manifest_spent
             results.append(ArmResult(arm, len(records), manifest_spent, tuple(violations), not_injected))
+            if not live and inject is None:
+                relations.append(probes_relation(spec))
     return ConformanceReport(
         live=live,
         model=model,
@@ -1054,4 +1090,5 @@ def run_conformance(
         estimate_usd=estimate,
         inject=inject,
         trials_requested=trials,
+        relations=tuple(relations),
     )

@@ -213,7 +213,7 @@ def test_brief_episode_power_and_agent_heads():
     assert evaluate(X.episode(max_turns=3), env) == {"max_turns": 3}
     design = evaluate(X.power(target_effect_d=3.0, multiple_comparison="bonferroni"), env)
     assert isinstance(design, PowerDesign) and design.multiple_comparison == "bonferroni"
-    for name in ("idle", "measure_commit", "survey_commit", "heuristic_commit", "knockout_commit", "act_commit", "assay_commit"):
+    for name in ("idle", "measure_commit", "probe_answer", "survey_commit", "heuristic_commit", "knockout_commit", "act_commit", "assay_commit"):
         factory = evaluate(getattr(X, name)(), env)
         agent = factory(Seed(0), {})
         assert hasattr(agent, "act"), name

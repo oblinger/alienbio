@@ -18,6 +18,7 @@ from alienbio.suite.conformance import (
     INJECTIONS,
     FakeAnthropic,
     ProviderLedger,
+    arm_name,
     check_cost_ceiling,
     check_records,
     conformance_arms,
@@ -85,6 +86,33 @@ def test_the_fake_pass_over_every_drafter_is_clean_and_names_what_the_guards_ski
     assert set(guarded_drafters()) <= skipped
     assert all(p.refused_by in {"no-peeking", "registration"} and p.why for p in report.skipped)
     assert "PASS" in report.lines()[-1]
+    # Row 1441: every arm run also put the probes relation to the test.
+    assert [v.subject for v in report.relations] == [arm_name(r.arm) for r in report.results]
+    assert all(v.ok and not v.vacuous for v in report.relations), "\n".join(report.lines())
+    assert "probes relation held on 8 of 8" in report.lines()[-1]
+
+
+def test_a_probe_that_touches_the_main_line_fails_the_fake_pass(tmp_path, monkeypatch):
+    from alienbio.suite.agents import AGENTS, _ProbeAnswerAgent
+
+    class _Leaks(_ProbeAnswerAgent):
+        def probe(self, text, observation=None):
+            self.act(observation)
+            return super().probe(text, observation)
+
+    monkeypatch.setitem(AGENTS, "probe-answer", lambda spec: (lambda seed, dials: _Leaks(seed)))
+    report = _run(tmp_path)
+    assert not report.violations and report.verdict == "FAIL" and not report.ok
+    assert any(line.startswith("FAIL probes") and "action_log" in line for line in report.lines())
+
+
+def test_a_probes_relation_nobody_answered_fails_the_fake_pass(tmp_path, monkeypatch):
+    """The scripted arm is there to answer: a vacuous verdict checked nothing."""
+    from alienbio.suite.agents import AGENTS
+
+    monkeypatch.setitem(AGENTS, "probe-answer", AGENTS["measure-commit"])
+    report = _run(tmp_path)
+    assert report.relations[0].vacuous and report.verdict == "FAIL"
 
 
 @pytest.mark.parametrize("kind", sorted(INJECTIONS))
@@ -95,6 +123,7 @@ def test_each_injected_failure_trips_its_check(tmp_path, kind):
     assert INJECTIONS[kind] in report.failed_checks, "\n".join(report.lines())
     assert set(INJECTIONS.values()) | {"cost_ceiling", "liveness"} == set(CHECKS)
     assert report.injection_fired is True
+    assert report.relations == ()
 
 
 def test_injection_refusals(tmp_path):
@@ -177,6 +206,7 @@ def test_the_live_path_taps_the_real_client_and_checks_usage(tmp_path, monkeypat
     before, key_fn = sys.modules.get("anthropic"), config.get_api_key
     report = _run(tmp_path, live=True, budget_usd=5.0, sdk=_stub_sdk(ProviderLedger()))
     assert report.live and report.ok, "\n".join(report.lines())
+    assert report.relations == ()
     assert report.spent_usd > 0
     # The seam is gone after the pass.
     assert sys.modules.get("anthropic") is before and config.get_api_key is key_fn
