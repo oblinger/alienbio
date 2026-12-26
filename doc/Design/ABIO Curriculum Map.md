@@ -65,5 +65,6 @@ Not applied; for the orchestrator.
 
 # BRIEF
 
+- 2026-12-26 — Row 1440: `puzzles-rest.yaml` sits beside the shipped `pathway_puzzles` spec and starts at rest. A do-nothing watcher reads 0.000 at lengths 3/5/6 (shipped spec: 1.000/0.992/0.863) and the scripted `trace-commit` solves it at 1.000, so the table's "no scripted solver" holds for the shipped spec only.
 - 2026-10-27 — Verdicts come from each spec's task head, each example's own test (the four `down` keys, cascade's `S1` binding, grid's `prior-commit` = 1.0) and one scripted `$0` run per example, shipped agent vs `idle`. Not determined: whether `pathway_puzzles` is solvable from concentrations within its turn budget (no scripted solver exists, and nothing was run live), and whether the predict-by-running-the-lever shortcut actually works in a run (read from code — levers default to every reaction id and nothing in `brief.py` or `runner.py` narrows them for predict — not executed).
 - 2026-10-29 — rows `microcosm` and `ecosystem` re-read from [test_gameability.py](ha://~/ob/grove/alienbio/tests/suite/test_gameability.py) at `fab20be`: microcosm scored on the pond (T091 E2) puts `measure-commit` at passive reach (0.351 vs `idle` 0.355); ecosystem's live world scores 0.001–0.046, not 0.0 (T091 E12).
