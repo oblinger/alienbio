@@ -1,7 +1,7 @@
 ---
 description: "`report` + `commands/report_cmd`: `bio report` — one pytest run to JUnit, the four sections it lays out (the capability matrix with each proving test's sentence and outcome, the broader suites, the examples run fresh, the runs on disk), the verdict read off the page, and the Markdown and self-contained HTML it writes. Source: `src/alienbio/report.py`, `src/alienbio/commands/report_cmd.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO Report](ha://pop/ABIO~Report) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO Report](ABIO%20Report.md) 
 # ABIO Report
 The page for `bio report`: where each row's outcome and sentence come from, what the four sections hold, how the verdict in the title is decided, and what is written where.
 
@@ -56,7 +56,7 @@ Path constants, the outcome readers, four row builders, `build`, and the two ren
     Passed, failed, skipped, xfailed and xpassed counts per `SUITES` module (by stem) and its docstring's first paragraph, a leading milestone tag (`M48.5 — `) removed. The counts are per test case from `case_counts`; without it (no JUnit file), one per function from `outcomes`. Until `9b66478` they were per function, so `test_golden_experiments.py` read `2 passed` for fifteen hashed zeros and its pin test. ^suite-rows
 
 **example_rows**`(outcomes, runner=None) -> list[ExampleRow]`
-    For each folder under `catalog/examples/` with a YAML file, runs `<folder>.yaml` (else its one `*.yaml`; several with none named after the folder is an `error` row) with `run_experiment` into a temporary directory, refusing a spec whose `estimate_cost` counts any live-model trial as an `error` row, and records trials, failed trials, the mean objective score over non-error records, wall time, the outcome of its `test_<folder>_example` module, and the first non-heading line of its README. An exception becomes an `error` row instead of stopping the report. `runner` is injectable for tests. ^example-rows
+    For each folder under `catalog/examples/` with a YAML file, runs its main spec, `<folder>.yaml` (else the one `*.yaml` every other's name extends; several with neither is an `error` row), and each variant `<main>-<suffix>.yaml` as its own row `<folder>_<suffix>`, with `run_experiment` into a temporary directory, refusing a spec whose `estimate_cost` counts any live-model trial as an `error` row, and records trials, failed trials, the mean objective score over non-error records, wall time, the outcome of its `test_<row>_example` module, and the first non-heading line of its README. An exception becomes an `error` row instead of stopping the report. `runner` is injectable for tests. ^example-rows
 
 **run_rows**`(notes=None) -> list[RunRow]`
     For each `runs/<name>/manifest.json`: the model label (a live run has one, a scripted run none), trials completed and failed, the aborted trials (non-error lines of `records.jsonl` carrying `aborted` — a token-ceiling or parse-exhaustion abort; the manifest counts errors, not aborts; an unparsable line is not counted), `cost_usd_spent` from the manifest, the start date, and `key.png` with the readout and caption from `key.json` when present. Live runs sort first. A folder whose manifest or `key.json` will not read (`OSError`, `ValueError`, `TypeError`, `KeyError`) is skipped with a `runs/<name> skipped: …` line appended to `notes`. ^run-rows
@@ -148,7 +148,7 @@ The title reads `ALL PASSED` when `Report.ok` holds, else names the reason (pyte
 
 
 ## Cost
-Every example under `catalog/examples/` runs fresh: the spec named after its folder, else its only spec. A spec whose `estimate_cost` counts a live-model trial is refused as an `error` row before anything runs, so `bio report` spends nothing whatever the file names (`agent_loop/live.yaml` is never chosen: `agent_loop.yaml` is named after the folder).
+Every example under `catalog/examples/` runs fresh: the spec named after its folder, else the one the others' names extend, and each `<main>-<suffix>.yaml` variant beside it (`pathway_puzzles/puzzles-rest.yaml` is the row `pathway_puzzles_rest`). A spec whose `estimate_cost` counts a live-model trial is refused as an `error` row before anything runs, so `bio report` spends nothing whatever the file names (`agent_loop/live.yaml` is never chosen: `agent_loop.yaml` is named after the folder).
 
 
 
