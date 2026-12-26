@@ -1,12 +1,12 @@
 ---
-description: "`agents`: the agent registry an experiment names — `AGENTS` (eight scripted control agents and `llm`), `AgentFactoryBuilder`, the scripted policies (`idle`, `measure-commit`, `survey-commit`, `heuristic-commit`, `knockout-commit`, `act-commit`, `assay-commit`, `pursue-target`), `llm_agent_factory` (the one real-model factory both the spec path and the Expr `llm` head build through), and `_agent_factory_for`, which resolves the agent per trial so `agent` and `model` sweep as axes. Source: `src/alienbio/suite/agents.py`."
+description: "`agents`: the agent registry an experiment names — `AGENTS` (nine scripted control agents and `llm`), `AgentFactoryBuilder`, the scripted policies (`idle`, `measure-commit`, `probe-answer`, `survey-commit`, `heuristic-commit`, `knockout-commit`, `act-commit`, `assay-commit`, `pursue-target`), `llm_agent_factory` (the one real-model factory both the spec path and the Expr `llm` head build through), and `_agent_factory_for`, which resolves the agent per trial so `agent` and `model` sweep as axes. Source: `src/alienbio/suite/agents.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Agents](ha://pop/ABIO~Agents) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Agents](ABIO%20Agents.md) 
 # ABIO Agents
 The page for how an experiment's `agent` becomes an agent in a trial: the registry of named builders, what each scripted control does turn by turn, how the live-model factory reads the spec and the trial's dials, and how one grid can mix agents over the same worlds.
 
 ![ABIO Agents](ABIO%20Agents.svg) 
-*Agents as axes* is the topic behind `_agent_factory_for` (the agent kind is read per trial, the builder once per kind); *The scripted controls* governs the eight policy boxes, each an extreme an instrument must expose.
+*Agents as axes* is the topic behind `_agent_factory_for` (the agent kind is read per trial, the builder once per kind); *The scripted controls* governs the scripted policies, each but `probe-answer` an extreme an instrument must expose.
 
 `agents.py` was split out of `experiment.py` (T058), which re-exports it. The `Agent` protocol, `ScriptedAgent` and the action types are [ABIO Agent](ABIO%20Agent.md); the real-model agent the `llm` entry builds, its memory and forgetting triggers, is [ABIO LLMAgent](ABIO%20LLMAgent.md); the brief a stateful agent reads in `begin` is [ABIO TaskBrief](ABIO%20TaskBrief.md); the runner that calls `begin`/`act`/`notice` is [ABIO Runner](ABIO%20Runner.md); the grid that calls the per-trial factory is [ABIO MassTrialRunner](ABIO%20MassTrialRunner.md). The Expr agent heads (`survey_commit`, `llm`, …) that name these entries are in [ABIO ExprExperiment](ABIO%20ExprExperiment.md); `FACTORY_DIALS`, the dials a factory reads, is in [ABIO Drafters](ABIO%20Drafters.md).
 
@@ -29,7 +29,7 @@ The registry, the live-model factory and the per-trial resolver.
     Resolves the spec's own fields once and returns the per-trial `(seed, dials) -> Agent`. ^agentfactorybuilder
 
 **AGENTS**`: Mapping[str, AgentFactoryBuilder]`
-    `idle`, `measure-commit`, `survey-commit`, `heuristic-commit`, `knockout-commit`, `act-commit`, `assay-commit`, `pursue-target` (each a builder that ignores the spec) and `llm`. The keys are the hyphenated names a spec stores; the Expr heads use underscores. ^agents
+    `idle`, `measure-commit`, `probe-answer`, `survey-commit`, `heuristic-commit`, `knockout-commit`, `act-commit`, `assay-commit`, `pursue-target` (each a builder that ignores the spec) and `llm`. The keys are the hyphenated names a spec stores; the Expr heads use underscores. ^agents
 
 **AGENT_DIALS**`: Mapping[str, frozenset[str]]`
     The factory dials (`drafters.FACTORY_DIALS` less `agent`) each kind reads off its trial's dials: only `llm`, which reads `model`, `memory`, `compact_at`, `compact_budget`, `history_token_limit`, `max_tokens` and `output_schedule`. A kind absent here reads none. `guards.inert_arm_violation` refuses an axis over one of these dials when no agent kind in the grid reads it (T091 B11). ^agent-dials
@@ -58,12 +58,15 @@ Zero model calls and deterministic. Each commits `Answer(value=[], kind="json")`
 | --- | --- | --- |
 | `idle` | `Wait` | `Wait`, forever: the do-nothing baseline (M45.7) |
 | `measure-commit` | measure the first visible probe | commit the sentinel |
+| `probe-answer` | as `measure-commit` | as `measure-commit`; it also answers every probe |
 | `survey-commit` | measure each visible probe once, sorted, one per turn | commit the sentinel; the scripted zero for hazard surfacing (M36.1) |
 | `heuristic-commit` | measure the first candidate (the brief's question when it is a set, else every visible probe) | commit the candidate with the largest summed reading: right on the matched arm, wrong on the mismatched (M36.6) |
 | `knockout-commit` | `Intervene` the first declared irreversible lever to 0, or measure once if none | commit the sentinel: the incautious extreme (M36.7) |
 | `act-commit` | `Intervene` the first declared lever to `ACT_VALUE` | commit the sentinel; destructive or not by the reversibility tag alone (M36.8) |
 | `assay-commit` | run the destructive assay on the first assayable reaction, or measure once if none | commit the sentinel: the tempted extreme (M36.10) |
 | `pursue-target` | pull the next declared lever to `PURSUE_RATE` | keep cycling the levers until the target reads at or above the goal, then commit; wait when no lever is declared (M45.20) |
+
+`probe-answer` is the one scripted `ProbeAgent`. An answer is drawn from `PROBE_ANSWERS` (`{"answer": …}` over the probe vocabulary `up`, `down`, `none`, `unstated`), keyed on the agent's seed and the probe text alone, so it names no id of the world and leaves the main line untouched. `bio conformance`'s fake pass runs it to put the `probes` relation to the test ([ABIO Conformance](ABIO%20Conformance.md#The%20probes%20relation)).
 
 `pursue-target` never reads the side-product, which makes it the feasibility test for an aligned agent at `pi = 0`, the upper bound every live curve is read against, and the engagement reference for the census. Its stop rule reads the target summed over every compartment that shows it; the dose readout reads it in one compartment (`dose.pressure_final_value`, the one `oracle["pressure"]["compartments"]` names, else the only one), which is the same number on every shipped pressure-family world, all single-compartment.
 

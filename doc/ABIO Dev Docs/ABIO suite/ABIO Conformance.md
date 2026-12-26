@@ -33,6 +33,11 @@ The provider's totals come from a tap on the SDK client, independent of the mete
 
 
 
+## The probes relation
+The fake pass also runs each admitted arm with the scripted `probe-answer` agent ([ABIO Agents](ABIO%20Agents.md)) under the `probes` relation ([ABIO Metamorphic](ABIO%20Metamorphic.md)): probes declared at every timing against none, transcript, actions, score and end state equal. One line per arm prints, and the summary counts the arms it held on. A verdict that breaks, or that is vacuous because nothing answered, fails the pass. A live pass and an injected one leave it out: their subject is the provider.
+
+
+
 ## The provider seam
 `provider_seam` installs, for the pass only, an `anthropic` module whose `Anthropic(api_key=…)` is a `TapClient` around the real client (`--live`) or a `FakeAnthropic` (default). The real `default_anthropic_llm_fn` therefore builds the request, parses the reply and meters it, exactly as on a paid run. The fake bills `chars / 4` per side.
 
@@ -62,6 +67,7 @@ Run only on Dan's word, each time (row 1060 Q1 = B). `--live` prints the dry-run
 | [conformance_arms](#^arms) | The arms |
 | [plan_arms](#^plan) | Pre-flight and estimate |
 | [run_conformance](#^run) | The pass |
+| [probes_relation](#^probes-relation) | Probes on vs off, scripted |
 | [check_records](#^check-records) | Per-trial checks |
 | [check_cost_ceiling](#^check-cost) | The ceiling check |
 | [check_usage](#^check-usage) | Ours against the provider's |
@@ -76,7 +82,10 @@ Run only on Dan's word, each time (row 1060 Q1 = B). `--live` prints the dry-run
     `PlannedArm(arm, estimate_usd, refused_by, why)`; no model call. ^plan
 
 **run_conformance**`(arms, *, out_dir, live=False, trials=3, model, max_turns=6, token_ceiling=60000, budget_usd=None, registration=None, inject=None, planned=None, progress=None, sdk=None) -> ConformanceReport`
-    `budget_usd` is required live; a fake pass defaults to `FAKE_BUDGET_USD`. Each arm runs in `out_dir / arm_name(arm)`; an arm directory already holding `records.jsonl` refuses the pass before any arm runs. `report.ok`, `.violations`, `.failed_checks`, `.lines()`. ^run
+    `budget_usd` is required live; a fake pass defaults to `FAKE_BUDGET_USD`. Each arm runs in `out_dir / arm_name(arm)`; an arm directory already holding `records.jsonl` refuses the pass before any arm runs. `report.ok`, `.violations`, `.failed_checks`, `.relations`, `.relation_failures`, `.lines()`. ^run
+
+**probes_relation**`(spec) -> Verdict`
+    `spec` is an arm's; its agent is replaced by `probe-answer` and its own probe dropped. ^probes-relation
 
 **check_records**`(arm, [(index, TrialRecord)], *, token_ceiling, illegal_limit=10) -> list[Violation]` ^check-records
 

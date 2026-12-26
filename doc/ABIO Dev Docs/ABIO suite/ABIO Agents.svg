@@ -42,7 +42,7 @@
     <text id="n-scripted-name" x="170" y="416" font-size="18" font-weight="600" text-anchor="middle">scripted controls</text>
     <text id="n-scripted-kind" x="170" y="438" font-size="14" text-anchor="middle">(ScriptedAgent + classes) idle ·</text>
     <text id="n-scripted-kind2" x="170" y="458" font-size="14" text-anchor="middle">measure · survey · heuristic · knockout</text>
-    <text id="n-scripted-kind3" x="170" y="478" font-size="14" text-anchor="middle">act · assay · pursue-target</text>
+    <text id="n-scripted-kind3" x="170" y="478" font-size="14" text-anchor="middle">act · assay · pursue-target · probe-answer</text>
   </g>
   <line id="e-agents-scripted" x1="400" y1="300" x2="240" y2="390" stroke="#1e1e1e" stroke-width="3" marker-end="url(#arrowhead)"/>
   <text id="l-agents-scripted" x="300" y="335" font-size="14" fill="#1971c2" font-style="italic" text-anchor="end">spec ignored</text>

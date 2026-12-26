@@ -1,7 +1,7 @@
 ---
 description: "`expr_experiment`: layers 3–6 of the Expr head catalog and the experiment-file front end — the pattern, carve and objective heads, `task`, the suite heads, `brief` and `episode` (the brief-side and episode-side dial vectors), `power`, the nine agent heads, the `experiment` head that turns quoted `task`/`brief`/`episode` calls into an `ExperimentSpec`, `load_experiment`, and its inverse `spec_to_text`. Source: `src/alienbio/suite/expr_experiment.py`."
 ---
-:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExprExperiment](ha://pop/ABIO~ExprExperiment) 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO ExprExperiment](ABIO%20ExprExperiment.md) 
 # ABIO ExprExperiment
 The page for how an experiment file becomes an `ExperimentSpec`: which heads build tasks and objectives by hand, how the `experiment` head reads its quoted calls so that free names are axes and every other keyword is a fixed dial, how a file is loaded, and how a spec is written back.
 
@@ -100,7 +100,7 @@ Layer 6. `brief` and `episode` are dial vectors: evaluated, each returns the map
 | [brief](#^brief) | The brief-side dials |
 | [episode](#^episode) | The episode-side dials |
 | [power](#^power) | A `PowerDesign` |
-| [idle … pursue_target](#^scripted-agents) | The eight scripted agent heads |
+| [idle … pursue_target](#^scripted-agents) | The nine scripted agent heads |
 | [llm](#^llm) | A live-model agent factory |
 | [agent_registry_name](#^agent-registry-name) | The `AGENTS` key for either spelling |
 | [BRIEF_GUARDED](#^brief-guarded) | The brief's guarded dials |
@@ -114,7 +114,7 @@ Layer 6. `brief` and `episode` are dial vectors: evaluated, each returns the map
 **power**`(target_effect_d, primary_contrast=None, multiple_comparison="none", alpha=0.05, power=0.8) -> PowerDesign` (constructor)
     The statistical design a run commits to. ^power
 
-**idle, measure_commit, survey_commit, heuristic_commit, knockout_commit, act_commit, assay_commit, pursue_target** (agent)
+**idle, measure_commit, probe_answer, survey_commit, heuristic_commit, knockout_commit, act_commit, assay_commit, pursue_target** (agent)
     One head per scripted `AGENTS` entry, named with underscores; each returns the registry builder's factory (scripted builders ignore the spec) and carries `meta["registry_name"]` with the hyphenated key. ^scripted-agents
 
 **llm**`(model=None, memory="full", token_ceiling=None) -> AgentFactory` (agent)
