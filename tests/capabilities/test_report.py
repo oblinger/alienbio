@@ -163,10 +163,21 @@ def test_bio_report_runs_the_spec_named_after_its_folder_and_never_a_live_one(tm
         seen.append(spec)
         return 1, 0, 0.0
 
-    example_rows({}, runner)
-    by_folder = {p.parent.name: p.name for p in seen}
-    assert by_folder["agent_loop"] == "agent_loop.yaml"
-    assert by_folder["pathway_puzzles"] == "puzzles.yaml"
+    outcomes = {("test_pathway_puzzles_rest_example", "test_x"): "passed"}
+    rows = example_rows(outcomes, runner)
+    by_row = {row.name: p.name for row, p in zip(rows, seen, strict=True)}
+    assert by_row["agent_loop"] == "agent_loop.yaml" and "live.yaml" not in by_row.values()
+    # a variant spec beside the folder's main one gets its own row and test (row 1440)
+    assert by_row["pathway_puzzles"] == "puzzles.yaml"
+    assert by_row["pathway_puzzles_rest"] == "puzzles-rest.yaml"
+    tested = {row.name: row.test_outcome for row in rows}
+    assert (tested["pathway_puzzles"], tested["pathway_puzzles_rest"]) == ("not run", "passed")
+
+    # several specs, none named after the folder and none the others extend
+    for name in ("a.yaml", "b.yaml"):
+        (tmp_path / name).write_text("")
+    with __import__("pytest").raises(ValueError, match="none the others extend"):
+        report._example_specs(tmp_path)
 
     with __import__("pytest").raises(ValueError, match="live-model arm"):
         report._run_example(report.EXAMPLES / "agent_loop" / "live.yaml", tmp_path / "run")

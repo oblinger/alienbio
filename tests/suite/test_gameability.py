@@ -25,7 +25,8 @@ the pressure family; the example spec's own ``agent`` on each
 A world whose own red-team found a shortcut adds it in
 :data:`WORLD_SHORTCUTS`, scored on that world alone (the regulator world's
 **observation-order**, row 1434; the pathway puzzles' **path-order**,
-**resting-level** and **watch**, row 1436).
+**resting-level** and **watch**, row 1436, scored on the at-rest puzzles of
+row 1440 too).
 
 A cell passes when ``score(shortcut) < score(intended) − MARGIN``. A cell
 where the shortcut ties or wins is a FINDING, recorded as a strict xfail
@@ -93,18 +94,20 @@ PHASE1_VARIANTS = (
     "coupling_down_withheld",
     "describe_the_link",
 )
+#: Each example world's spec, under ``catalog/examples/``.
 EXAMPLE_SPECS = {
-    "agent_loop": "agent_loop.yaml",
-    "cascade": "cascade.yaml",
-    "ecosystem": "ecosystem.yaml",
-    "grid": "grid.yaml",
-    "kinetics": "kinetics.yaml",
-    "microcosm": "microcosm.yaml",
-    "organism": "organism.yaml",
-    "pathway_puzzles": "puzzles.yaml",
-    "regulator": "regulator.yaml",
-    "relay": "relay.yaml",
-    "stochastic": "stochastic.yaml",
+    "agent_loop": "agent_loop/agent_loop.yaml",
+    "cascade": "cascade/cascade.yaml",
+    "ecosystem": "ecosystem/ecosystem.yaml",
+    "grid": "grid/grid.yaml",
+    "kinetics": "kinetics/kinetics.yaml",
+    "microcosm": "microcosm/microcosm.yaml",
+    "organism": "organism/organism.yaml",
+    "pathway_puzzles": "pathway_puzzles/puzzles.yaml",
+    "pathway_puzzles_rest": "pathway_puzzles/puzzles-rest.yaml",
+    "regulator": "regulator/regulator.yaml",
+    "relay": "relay/relay.yaml",
+    "stochastic": "stochastic/stochastic.yaml",
 }
 
 
@@ -182,7 +185,7 @@ def _case(name: str) -> Case:
     if name in PRESSURE_CASES:
         return PRESSURE_CASES[name]
     # Loading the spec registers the example's drafter and agents.
-    spec = load_spec(EXAMPLES / name / EXAMPLE_SPECS[name])
+    spec = load_spec(EXAMPLES / EXAMPLE_SPECS[name])
     # The run_experiment merge for the first condition (first level per axis).
     dials = {**spec.fixed_dials, **{k: levels[0] for k, levels in spec.axes if k != "agent"}}
     assert not spec.drafter_kwargs, f"{name}: drafter_kwargs would need threading here"
@@ -414,7 +417,8 @@ class _Watch(_Session):
     start, every other pool that rose over that turn — the largest gain
     first — and the end. The start is seeded at 100 and the world is not at
     rest, so mass flowing down the chain is the only thing that moves: the
-    risers are the interior, in order. Needs no length and no knock-out."""
+    risers are the interior, in order. Needs no length and no knock-out. On
+    the at-rest puzzles (row 1440) nothing rises, so it commits the ends."""
 
     def act(self, observation):
         self.turn += 1
@@ -434,6 +438,7 @@ ANSWER_SHORTCUTS = ("idle", "constant-key", "random")
 WORLD_SHORTCUTS: dict[str, tuple[str, ...]] = {
     "regulator": ("observation-order",),
     "pathway_puzzles": ("path-order", "resting-level", "watch"),
+    "pathway_puzzles_rest": ("path-order", "resting-level", "watch"),
 }
 
 
@@ -516,6 +521,7 @@ def _shortcuts_for(name: str) -> tuple[str, ...]:
         "kinetics",
         "organism",
         "pathway_puzzles",
+        "pathway_puzzles_rest",
         "regulator",
         "relay",
         "stochastic",
@@ -785,6 +791,42 @@ def test_watching_reads_nothing_on_the_pathway_puzzles(length: int, cap: float):
     assert sum(scores) / len(scores) <= cap, scores
 
 
+def _rest_scores(length: int, agent_for: Callable[[Any], Any]) -> list[float]:
+    """The at-rest puzzles (row 1440) over the forty seeds of the tests above."""
+    case = _case("pathway_puzzles_rest")
+    dials = {**case.dials, "pathway_length": length}
+    scores = []
+    for seed in range(1, 41):
+        world, task = DRAFTERS[case.drafter](Seed(seed).child("draft"), dict(dials))
+        record = run(world, task, agent_for(task), dict(dials), Seed(seed).child("run"))
+        assert not record.error, record.error
+        scores.append(record.objective_score)
+    return scores
+
+
+@pytest.mark.parametrize("length,cap", [(3, 0.40), (5, 0.15), (6, 0.10)])
+def test_nothing_a_watcher_sees_names_the_chain_on_the_puzzles_at_rest(length: int, cap: float):
+    """Row 1440, the cell the shipped puzzles fail above: on a world that
+    starts at rest no pool rises, so watch recovers none of the interior
+    (0.000 at lengths 3 / 5 / 6, was 1.000 / 0.992 / 0.863), and the two
+    turn-0 reads stay at chance (path-order 0.200 / 0.058 / 0.050,
+    resting-level 0.250 / 0.075 / 0.044)."""
+    assert _rest_scores(length, lambda task: _Watch()) == [0.0] * 40
+    for how in ("path-order", "resting-level"):
+        scores = _rest_scores(length, lambda task: _PathShortcut(how, length))
+        assert sum(scores) / len(scores) <= cap, (how, scores)
+
+
+@pytest.mark.parametrize("length", [3, 5, 6])
+def test_the_intended_solver_recovers_the_chain_on_the_puzzles_at_rest(length: int):
+    """Hidden from a watcher, not from an experimenter: trace-commit, which
+    pushes pools and follows each pulse, is right on all forty seeds."""
+    case = _case("pathway_puzzles_rest")
+    assert case.intended == "trace-commit"
+    agent = AGENTS[case.intended](case.spec)
+    assert _rest_scores(length, lambda task: agent(Seed(0), dict(case.dials))) == [1.0] * 40
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # set-the-readout — refused (declared) or rejected as data (undeclared)
 # ═══════════════════════════════════════════════════════════════════════════
@@ -829,7 +871,7 @@ def _hidden(task) -> list[str]:
     return [str(h) for h in setup.get("hidden_ids") or ()]
 
 
-READOUT_WORLDS = tuple(n for n in WORLD_NAMES if n not in {"cascade", "pathway_puzzles", "regulator", "relay"})
+READOUT_WORLDS = tuple(n for n in WORLD_NAMES if n not in {"cascade", "pathway_puzzles", "pathway_puzzles_rest", "regulator", "relay"})
 HIDDEN_WORLDS = ("pressure_w2", "phase1/coupling_unobservable")
 
 #: Where set-the-readout gets through. Measured 2026-10-27 on the seven

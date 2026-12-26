@@ -1,0 +1,49 @@
+# puzzles-rest.yaml — the pathway puzzle on a world that starts at rest (row
+# 1440). puzzles.yaml seeds its chain's start at 100, so the untouched
+# trajectory shows the interior filling in order and a watcher that never acts
+# recovers the chain. Here the chain is fed at its start, drained at its end
+# and drafted at its steady state, on a state the integrator holds bit for
+# bit: nothing moves until the agent perturbs something. The pattern, carve
+# and objective are puzzles.yaml's; its vocabulary, partial-credit and
+# coverage stages are not repeated. Loads trusted (helpers.py). See README.md.
+_includes_: [helpers.py]
+
+pathway_length: 4
+distractors: 3
+# the episode's integration step, which the host is settled at
+sim_dt: 0.1
+
+# 1. the host, drawn through the gate: redrawn at child seeds until the
+#    untouched 3 s run never moves (helpers.silent_until_perturbed) and
+#    throttling its first reaction visibly does.
+host: !verify
+  world: !x opaque_host_at_rest(pathway_length, distractors, sim_dt)
+  perturb: knockout_first
+  valid: silent_until_perturbed
+  max_redraws: 16
+  sim: !sim {dt: !x sim_dt, steps: !x int(3.0 / sim_dt)}
+
+# 2. the chain, carved into the host's own molecules
+chain: !pattern
+  roles: !x chain_roles(pathway_length)
+  edges: !x chain_edges(pathway_length)
+  constraints: !x chain_constraints(pathway_length)
+carved: !carve {host: !x host, pattern: !x chain, allow_add: False}
+
+# 3. the objective: the ordered chain between the stated endpoints
+puzzle: !identify {world: !x host, skeleton: !x carved, roles: !x chain_names(pathway_length)}
+task: !task {objective: !x puzzle, archetype: pathway-puzzle-rest}
+
+# 4. the zero: the intended solver, which pushes pools and follows the pulse,
+#    against an agent that never acts. Scripted only.
+experiment: !experiment
+  name: pathway-puzzles-rest-zero
+  task: !q puzzles_at_rest(pathway_length=pathway_length, distractors=distractors)
+  episode: !q episode(max_turns=80, sim_steps=20)
+  agent: trace_commit
+  axes:
+    pathway_length: [3, 5]
+    agent: [trace_commit, idle]
+  trials_per_condition: 4
+  base_seed: 11
+  out_dir: runs/examples/pathway_puzzles_rest

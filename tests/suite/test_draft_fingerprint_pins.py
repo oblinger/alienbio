@@ -43,6 +43,8 @@ PINS = {
     "catalog/examples/stochastic/stochastic.yaml": "096d72b447306a59e7543e548883e9403ccef00ad4af33b56bdd4fb0568c21ad",
     # Re-pinned by row 1436: molecules declared in a per-seed shuffle, resting levels drawn whatever the role.
     "catalog/examples/pathway_puzzles/puzzles.yaml": "87de4a0ef9f432289ec8d280966a17557b574dbbb68dcead84e93f2f7882e22c",
+    # Row 1440: the same puzzle on a host at rest, a new spec beside puzzles.yaml.
+    "catalog/examples/pathway_puzzles/puzzles-rest.yaml": "ff4a3293f7f81f2f41ea45f1299d63f164c93d28d4e6c1e35c72ee649aa2e9db",
     # Bench world 1, pinned on acceptance (row 1433); re-pinned by row 1434 (molecule
     # order shuffled per seed, chain levels drawn and rates derived, the ask states the read clock),
     # and again when the world began on a state the integrator holds bit for bit (levels moved <= 32 ulps;

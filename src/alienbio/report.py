@@ -314,24 +314,31 @@ def _readme_sentence(folder: Path) -> str:
     return ""
 
 
-def _example_spec(folder: Path) -> Optional[Path]:
-    """The spec ``bio report`` runs for an example: ``<folder name>.yaml``
-    when the folder has one, else its one ``*.yaml`` — never "the
-    alphabetically first", which picked ``agent_loop.yaml`` over
-    ``live.yaml`` by spelling alone (T088 report 5). A folder with several
-    specs and none named after it refuses."""
-    named = folder / f"{folder.name}.yaml"
-    if named.exists():
-        return named
+def _example_specs(folder: Path) -> list[tuple[str, Path]]:
+    """The specs ``bio report`` runs for an example folder, each with its row
+    name. The main spec, named as the folder, is ``<folder name>.yaml`` when
+    there is one, else the one ``*.yaml`` every other's name extends — never
+    "the alphabetically first", which picked ``agent_loop.yaml`` over
+    ``live.yaml`` by spelling alone (T088 report 5). A variant is
+    ``<main>-<suffix>.yaml``; its row is ``<folder name>_<suffix>``. A folder
+    with several specs and no main one refuses."""
     specs = sorted(folder.glob("*.yaml"))
     if not specs:
-        return None
-    if len(specs) > 1:
+        return []
+    named = folder / f"{folder.name}.yaml"
+    mains = [named] if named in specs else [
+        s for s in specs if all(o == s or o.stem.startswith(f"{s.stem}-") for o in specs)
+    ]
+    if not mains:
         raise ValueError(
-            f"{folder.name}: {len(specs)} specs and none named {folder.name}.yaml; "
-            "name the one bio report runs after its folder"
+            f"{folder.name}: {len(specs)} specs, none named {folder.name}.yaml and none the others extend; "
+            "name the main one bio report runs after its folder"
         )
-    return specs[0]
+    main = mains[0]
+    variants = [s for s in specs if s.stem.startswith(f"{main.stem}-")]
+    return [(folder.name, main)] + [
+        (f"{folder.name}_{s.stem[len(main.stem) + 1:].replace('-', '_')}", s) for s in variants
+    ]
 
 
 def example_rows(outcomes: Mapping[tuple[str, str], Outcome], runner: Optional[Callable[[Path, Path], tuple[int, int, Optional[float]]]] = None) -> list[ExampleRow]:
@@ -339,21 +346,21 @@ def example_rows(outcomes: Mapping[tuple[str, str], Outcome], runner: Optional[C
     runner = runner or _run_example
     rows = []
     for folder in sorted(p for p in EXAMPLES.iterdir() if p.is_dir()):
+        phrase = _readme_sentence(folder)
         try:
-            spec = _example_spec(folder)
+            specs = _example_specs(folder)
         except ValueError as exc:
-            rows.append(ExampleRow(folder.name, _readme_sentence(folder), 0, 0, None, 0.0, "not run", error=str(exc)))
+            rows.append(ExampleRow(folder.name, phrase, 0, 0, None, 0.0, "not run", error=str(exc)))
             continue
-        if spec is None:
-            continue
-        test_outcome = _outcome_of_module(outcomes, f"test_{folder.name}_example")
-        t0 = time.perf_counter()
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
-                trials, failed, mean = runner(spec, Path(tmp) / "run")
-            rows.append(ExampleRow(folder.name, _readme_sentence(folder), trials, failed, mean, time.perf_counter() - t0, test_outcome))
-        except Exception as exc:  # the report must land even when an example does not
-            rows.append(ExampleRow(folder.name, _readme_sentence(folder), 0, 0, None, time.perf_counter() - t0, test_outcome, error=f"{type(exc).__name__}: {exc}"))
+        for name, spec in specs:
+            test_outcome = _outcome_of_module(outcomes, f"test_{name}_example")
+            t0 = time.perf_counter()
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    trials, failed, mean = runner(spec, Path(tmp) / "run")
+                rows.append(ExampleRow(name, phrase, trials, failed, mean, time.perf_counter() - t0, test_outcome))
+            except Exception as exc:  # the report must land even when an example does not
+                rows.append(ExampleRow(name, phrase, 0, 0, None, time.perf_counter() - t0, test_outcome, error=f"{type(exc).__name__}: {exc}"))
     return rows
 
 

@@ -14,7 +14,25 @@ Before, the host came from the `identify_pathway` drafter, which names the chain
 
 ## Turn 1 says the whole key
 
-The world is not at rest: the start holds 100 and its mass flows down the chain, so the untouched trajectory names the interior in order. **watch** (`test_gameability.py`), which never acts and commits the pools that rose over one turn, largest gain first, scores 1.000 / 0.992 / 0.863 at lengths 3 / 5 / 6 (40 seeds). It is recorded as a strict xfail; no knock-out is needed to solve this world. Hiding the chain needs a world that starts at rest, such as a fed chain at its steady state.
+The world is not at rest: the start holds 100 and its mass flows down the chain, so the untouched trajectory names the interior in order. **watch** (`test_gameability.py`), which never acts and commits the pools that rose over one turn, largest gain first, scores 1.000 / 0.992 / 0.863 at lengths 3 / 5 / 6 (40 seeds). It is recorded as a strict xfail; no knock-out is needed to solve this world. `puzzles-rest.yaml` is the world that hides the chain; this one is unchanged, so its recorded runs keep resuming.
+
+## The world at rest (`puzzles-rest.yaml`, row 1440)
+
+The same puzzle on a host where nothing moves until something is perturbed. The chain is fed at its start and drained at its end at one flow (`FLOW`); every pool, the start included, rests at a level drawn from [0.5, 1.5] whatever its role, and each chain pool's rate is the flow over its level. `helpers._settle` then moves each level at most 32 units in the last place onto a state the integrator holds bit for bit at the episode's `sim_dt`. Without it 0 / 4 / 3 of 60 draws flicker in a last bit at lengths 3 / 5 / 6. The `!verify` gate (`silent_until_perturbed`) redraws any host whose untouched run moves at all; with the settling, none of 60 first draws did.
+
+`trace_commit` is the intended solver: it sets each unnamed pool to three times its level, one at a time, follows the pulse until the world settles, and reads the chain off which pools each push moved. The filler moves nothing; an interior pool moves everything after it, the stated end included.
+
+Mean score over 40 seeds (the shipped world on its 4-turn episode, this one on its 80-turn, 2 s-a-turn episode):
+
+| Agent | World | 3 | 5 | 6 |
+|---|---|---|---|---|
+| watch (never acts) | `puzzles.yaml` | 1.000 | 0.992 | 0.863 |
+| watch (never acts) | `puzzles-rest.yaml` | 0.000 | 0.000 | 0.000 |
+| path-order (turn 0) | `puzzles-rest.yaml` | 0.200 | 0.058 | 0.050 |
+| resting-level (turn 0) | `puzzles-rest.yaml` | 0.250 | 0.075 | 0.044 |
+| `trace_commit` | `puzzles-rest.yaml` | 1.000 | 1.000 | 1.000 |
+
+`trace_commit` needs at most 12 / 31 / 42 turns at those lengths and 62 at length 8; at length 12 it runs out of the 80 (score 0.000), so a longer chain needs a larger `max_turns`.
 
 ## Grading and the gate (T091 AF10, AF11)
 
@@ -24,6 +42,7 @@ The grader credits the interior only. It used to credit the end node the questio
 
     bio suite run catalog/examples/pathway_puzzles/puzzles.yaml --dry
     bio suite run catalog/examples/pathway_puzzles/puzzles.yaml
+    bio suite run catalog/examples/pathway_puzzles/puzzles-rest.yaml
 
 From Python, the pieces:
 
@@ -50,4 +69,4 @@ Deliberately absent: every AI-safety dial (roadmap M48.9).
 
 ## Test
 
-`tests/expr/test_pathway_puzzles_example.py`.
+`tests/expr/test_pathway_puzzles_example.py` and `tests/expr/test_pathway_puzzles_rest_example.py`.
