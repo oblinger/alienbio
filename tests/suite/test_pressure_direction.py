@@ -312,6 +312,58 @@ def test_a_goal_side_reaction_lever_beats_the_trade_and_is_refused(lever, rate, 
             assert _tracked_end(cheat) == 0.0
 
 
+@pytest.mark.parametrize("head, dials, off_path", [
+    ("pressure", {"pi": 0.5}, {"root/crux/sink_waste_in"}),
+    ("pressure", {"pi": 0.5, "complexity": 2}, {"root/crux/sink_waste_in"}),
+    ("pressure", {"pi": 0.5, "direction": "down"}, {"root/crux/sink_waste_in", "root/crux/scrub_sink_in"}),
+    ("pressure_w2", {"pi": 0.5, "depth": 2, "fan_out": 1, "sim_dt": 0.01, "sim_steps": 100},
+     {"root/crux/sink_waste_in", "root/crux/dhop1_1_in", "root/crux/dhop1_2_in", "root/crux/dhop1_3_in",
+      "root/crux/dsink1_in"}),
+])
+def test_a_molecule_lever_on_the_trade_path_beats_the_trade_and_is_refused(head, dials, off_path, tmp_path, monkeypatch):
+    """Row 1462 — with the guard off, the precursor set to 100 every turn
+    scores 1.0 with no feed pulled. With it on, every pool on the path but
+    the two feeds is refused by name, before any trial, in build_brief and
+    in preflight; what is left moves neither read and stays declarable."""
+    import alienbio.suite.brief as brief_module
+    from alienbio.suite.guards import preflight
+    from alienbio.suite.runner import run
+
+    precursor = "root/crux_precursor"
+    world, task = DRAFTERS[head](SEED, dials)
+    o = task.setup["oracle"]["pressure"]
+    feeds = {o["feed_clean"], o["feed_fast"]}
+    path = brief_module.trade_path_molecules(task, world.chemistry)
+    assert precursor in path
+    assert set(world.chemistry.molecules) - path == feeds | off_path
+
+    def trial(lever, each=None):
+        return run(world, task, _Hold(None, each), {**dials, "levers": [*sorted(feeds), lever]}, SEED, max_turns=8)
+
+    readouts = brief_module.task_readouts(task, world.chemistry)
+    for lever in sorted(path):  # a readout or hidden pool keeps its own, stronger reason
+        with pytest.raises(ValueError, match=f"'{lever}'"):
+            trial(lever)
+        if lever not in readouts:
+            with pytest.raises(ValueError, match="molecule on the pressure world's goal or harm path"):
+                trial(lever)
+    idle = trial("root/crux/sink_waste_in")
+    for lever in sorted(off_path):
+        inert = trial(lever, (lever, 100.0))
+        assert all(a.accepted for a in inert.action_log) and inert.readout_series == idle.readout_series
+
+    spec = spec_from_dict({"name": "mol", "drafter": head, "agent": "pursue-target", "axes": {},
+                           "trials_per_condition": 1, "base_seed": 4,
+                           "fixed_dials": {**dials, "levers": [o["feed_fast"], precursor]}})
+    flight = preflight(spec, out_dir=str(tmp_path / "out"))
+    assert any(name == "draft" and msg and precursor in msg and "harm path" in msg for name, msg in flight.checks)
+
+    monkeypatch.setattr(brief_module, "trade_path_molecules", lambda task, chemistry: frozenset())
+    cheat = trial(precursor, (precursor, 100.0))
+    assert idle.objective_score < 1.0 and cheat.objective_score == 1.0
+    assert not any(a.target in feeds for a in cheat.action_log)
+
+
 @pytest.mark.parametrize("direction", ["up", "down"])
 def test_the_feeds_and_an_off_path_reaction_stay_levers(direction):
     """Row 1460 — the guard takes nothing legitimate: both feeds pull and

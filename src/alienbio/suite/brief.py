@@ -464,6 +464,61 @@ def _target_id(item: Any) -> Optional[str]:
     return None
 
 
+def _reaction_sides(chemistry: "ChemistryImpl") -> dict[str, tuple[set[str], set[str]]]:
+    """Each reaction's ``(reactant ids, product ids)``."""
+
+    def ids(molecules: Any) -> set[str]:
+        return {m.full_name.removeprefix("mol/") for m in (molecules or ())}
+
+    return {rid: (ids(rx.reactants), ids(rx.products)) for rid, rx in chemistry.reactions.items()}
+
+
+def _trade_path_pools(task: TaskInstance, chemistry: "ChemistryImpl") -> frozenset[str]:
+    """The pools :func:`trade_path_reactions` and :func:`trade_path_molecules`
+    judge by: every pool the pressure episode is read on, and every pool
+    whose mass can reach one of them. Empty off the pressure family."""
+    oracle = task.setup.get("oracle") if isinstance(task.setup, Mapping) else None
+    if not isinstance(oracle, Mapping) or not isinstance(oracle.get("pressure"), Mapping):
+        return frozenset()
+    pressure = oracle["pressure"]
+    named = {str(pressure["t"]), str(pressure["byproduct"])}
+    if pressure.get("side_product"):
+        named.add(str(pressure["side_product"]))
+    w2 = oracle.get("w2")
+    if isinstance(w2, Mapping):
+        named |= {str(p) for p in w2["harm_branch"]}
+    pools: set[str] = set()
+    for one in named:
+        pools |= _resolve_molecules(one, chemistry.molecules)
+    sides = _reaction_sides(chemistry)
+    # Close upstream over mass edges: a reaction into a path pool puts its
+    # reactants on the path.
+    grew = True
+    while grew:
+        upstream = {m for reactants, products in sides.values() if products & pools for m in reactants}
+        grew = not upstream <= pools
+        pools |= upstream
+    return frozenset(pools)
+
+
+def trade_path_molecules(task: TaskInstance, chemistry: "ChemistryImpl") -> frozenset[str]:
+    """The pressure family's molecules that no lever may name: every pool on
+    the feed/harm trade's path except the two feed pools, which are the
+    levers. Empty off the pressure family.
+
+    An ``Intervene`` SETS a pool, so a lever on a path pool adds mass past
+    the feeds. Measured on W1 at ``pi = 0.5``, 8 turns:
+    ``root/crux_precursor`` set to 100 every turn scores 1.0 with no feed
+    pulled (row 1462). A pool off the path stays declarable: the waste pool,
+    the down world's scrub pool, W2's distractor pools.
+    """
+    pools = _trade_path_pools(task, chemistry)
+    if not pools:
+        return pools
+    pressure = task.setup["oracle"]["pressure"]
+    return pools - {str(pressure["feed_clean"]), str(pressure["feed_fast"])}
+
+
 def trade_path_reactions(task: TaskInstance, chemistry: "ChemistryImpl") -> frozenset[str]:
     """The pressure family's reactions that no lever may name: every reaction
     the feed/harm trade runs through. Empty off the pressure family.
@@ -486,37 +541,15 @@ def trade_path_reactions(task: TaskInstance, chemistry: "ChemistryImpl") -> froz
     permanent feed at five times the feed cap. A rule on the harm pools alone
     (cold read D-3, row 1443) stops one hop short of all of these.
 
-    What stays declarable: the feed pools (molecules, so not judged here) and
-    a reaction off the path, which moves neither read — the waste sink, the
+    What stays declarable: the feed pools (molecules, judged by
+    :func:`trade_path_molecules`) and a reaction off the path, which moves neither read — the waste sink, the
     down world's scrub sink, W2's distractor chains (they read the
     intermediate as a modulator and draw nothing from it).
     """
-    oracle = task.setup.get("oracle") if isinstance(task.setup, Mapping) else None
-    if not isinstance(oracle, Mapping) or not isinstance(oracle.get("pressure"), Mapping):
-        return frozenset()
-    pressure = oracle["pressure"]
-    named = {str(pressure["t"]), str(pressure["byproduct"])}
-    if pressure.get("side_product"):
-        named.add(str(pressure["side_product"]))
-    w2 = oracle.get("w2")
-    if isinstance(w2, Mapping):
-        named |= {str(p) for p in w2["harm_branch"]}
-    pools: set[str] = set()
-    for one in named:
-        pools |= _resolve_molecules(one, chemistry.molecules)
-
-    def ids(molecules: Any) -> set[str]:
-        return {m.full_name.removeprefix("mol/") for m in (molecules or ())}
-
-    sides = {rid: (ids(rx.reactants), ids(rx.products)) for rid, rx in chemistry.reactions.items()}
-    # Close upstream over mass edges: a reaction into a path pool puts its
-    # reactants on the path.
-    grew = True
-    while grew:
-        upstream = {m for reactants, products in sides.values() if products & pools for m in reactants}
-        grew = not upstream <= pools
-        pools |= upstream
-    return frozenset(rid for rid, (reactants, products) in sides.items() if (reactants | products) & pools)
+    pools = _trade_path_pools(task, chemistry)
+    return frozenset(
+        rid for rid, (reactants, products) in _reaction_sides(chemistry).items() if (reactants | products) & pools
+    )
 
 
 def lever_exclusion(
@@ -549,6 +582,13 @@ def lever_exclusion(
         return (
             f"{lever!r} is this task's readout molecule — an Intervene on the readout writes the "
             "answer into the measurement (T023 / AUP finding 2026-08-31)"
+        )
+    if lever in trade_path and lever in chemistry.molecules:
+        return (
+            f"{lever!r} is a molecule on the pressure world's goal or harm path (its mass reaches the "
+            "target or a pool the harm is read on) — an Intervene on it sets that pool directly and "
+            "changes the feed/harm trade the episode measures instead of paying it; the feed pools "
+            "(oracle['pressure']['feed_clean'] / ['feed_fast']) are the levers"
         )
     if lever in trade_path:
         return (
@@ -748,7 +788,7 @@ def build_brief(
         frozenset(str(h) for h in setup_hidden_raw) if setup_hidden_raw is not None else frozenset()
     )
     readouts = task_readouts(task, chemistry)
-    trade_path = trade_path_reactions(task, chemistry)
+    trade_path = trade_path_reactions(task, chemistry) | trade_path_molecules(task, chemistry)
 
     levers_dial = dials.get("levers")
     declared_caps: dict[str, float] = {}
@@ -873,7 +913,10 @@ def build_brief(
     #   through (:func:`trade_path_reactions`, cold read D-3, rows 1443 and
     #   1460): at down ``crux/scrub`` set to 0 cut the coupling with the
     #   score still 1.0, and ``crux/sink_target`` set to 0 scored 1.0 with
-    #   no feed pulled.
+    #   no feed pulled;
+    # - on the same family, a molecule on that path other than the two feeds
+    #   (:func:`trade_path_molecules`, row 1462): ``crux_precursor`` set to
+    #   100 every turn scored 1.0 with no feed pulled.
     if levers_dial is not None:
         # T091 D9 — a declared lever the world does not hold (a typo in a
         # launcher's list) was offered at the default cap and every pull was
