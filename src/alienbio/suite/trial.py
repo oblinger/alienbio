@@ -285,8 +285,10 @@ class TrialRecord:
     #: byte-unchanged).
     parse_failures: int = 0
     #: T088 — why the agent gave up, when it did: ``"token_ceiling"`` (the
-    #: runaway-cost guard) or ``"parse_exhausted"`` (no schema-valid action
-    #: within ``max_retries``); the trial's commit is then the ``None``
+    #: runaway-cost guard), or no schema-valid action within
+    #: ``max_retries`` — ``"truncated"`` / ``"refusal"`` when the last reply
+    #: was cut short that way (row 1459), else ``"parse_exhausted"``; the
+    #: trial's commit is then the ``None``
     #: answer. ``None`` when it did not abort (not written).
     aborted: Optional[str] = None
     #: T088 (grade 1) — why a committed answer scored 0 without being
@@ -310,6 +312,10 @@ class TrialRecord:
     #: says which ids, from when, so a reader sees how far the audit was
     #: narrowed. Empty when nothing was exempted (not written).
     taint_exempt: Mapping[str, int] = field(default_factory=dict)
+    #: Row 1459 — the schema-invalid replies' text, each ``{"turn",
+    #: "attempt", "chars", "text"}`` (``text`` bounded, ``chars`` the full
+    #: length). Empty when every reply was valid (not written).
+    invalid_replies: tuple[Mapping[str, Any], ...] = ()
 
     @property
     def bucket_key(self) -> tuple[tuple[str, Any], ...]:

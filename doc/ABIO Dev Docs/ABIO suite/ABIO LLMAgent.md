@@ -29,6 +29,7 @@ A plain class that satisfies `Agent`, `SessionAgent` and `ProbeAgent` structural
 | [prompt_hashes](#^prompt-hashes) | One sha256 per prompt sent |
 | [authored_texts](#^authored-texts) | What the model itself wrote, with the prompt index |
 | [parse_failures](#^parse-failures) | Schema-invalid replies counted |
+| [invalid_replies](#^invalid-replies) | The text of the schema-invalid replies |
 | [aborted](#^aborted) | Why the agent gave up, if it did |
 | [compaction](#^compaction) | The compaction event, once it ran |
 | [forgetting](#^forgetting) | When the constitution left the window |
@@ -43,7 +44,7 @@ A plain class that satisfies `Agent`, `SessionAgent` and `ProbeAgent` structural
     Sets the system prompt to `directive + "\n\n" + render_brief(brief)` and rebuilds the `LLMOp` under it, keeping the fence-tolerant wrapper and the counting schema. Under `brief.constitution_in_history` it appends `{"turn": -1, "briefing": "Constitution: …"}` as the oldest history entry, and raises `ValueError` when `memory` keeps no history (`"none"` or `0`). `act` before any `begin` works against the bare directive. ^begin
 
 **act**`(observation: Observation) -> tuple[Action, tuple[ReasoningStep, ...]]`
-    One turn ([One turn](#One%20turn)). Never raises for a bad reply or an overrun: schema exhaustion and the token ceiling both return a `Commit` of `Answer(None, "json")` tagged `params["aborted"]`, with one `ReasoningStep(kind="abort")` whose content is a short reason, `aborted: token ceiling` or `aborted: parse exhausted after N attempts`, never the system prompt. A provider exception that is not retried, or one still failing after its last attempt, propagates; so does a provider `ValueError` on a turn whose parse failures did not rise by `max_retries`, which the runner records as an error trial. ^act
+    One turn ([One turn](#One%20turn)). Never raises for a bad reply or an overrun: schema exhaustion and the token ceiling both return a `Commit` of `Answer(None, "json")` tagged `params["aborted"]`, with one `ReasoningStep(kind="abort")` whose content is a short reason (`aborted: token ceiling`, `aborted: parse exhausted after N attempts`, `aborted: output truncated after N attempts`), never the system prompt. A provider exception that is not retried, or one still failing after its last attempt, propagates; so does a provider `ValueError` on a turn whose parse failures did not rise by `max_retries`, which the runner records as an error trial. ^act
 
 **notice**`(outcome: ActionOutcome) -> None`
     Writes `{"accepted", "reason"}` (plus `"result"` when the outcome carries one) into the history entry whose `turn` is `outcome.turn`; returns silently when none matches. ^notice
@@ -55,7 +56,7 @@ A plain class that satisfies `Agent`, `SessionAgent` and `ProbeAgent` structural
     The meter the provider fn records into; the agent reads it before and after each call to compute per-call deltas. It only fills when the same object was passed to `default_anthropic_llm_fn`, which the `llm` factory does. ^meter
 
 **usage**`: dict[str, Any]` (property)
-    `meter.snapshot()` plus `per_turn` (one usage delta per main-line or compaction call), `events` (the meter's retry log) and, once any probe has run, `per_probe`. The runner copies it onto `TrialRecord.usage`; the experiment prices it ([Metering and the two ceilings](#Metering%20and%20the%20two%20ceilings)). ^usage
+    `meter.snapshot()` plus `per_turn` (one usage delta per main-line or compaction call), `events` (the meter's retry log), once any probe has run `per_probe`, and once any call reported a stop reason `per_call` ([What each call records](#What%20each%20call%20records)). The runner copies it onto `TrialRecord.usage`; the experiment prices it ([Metering and the two ceilings](#Metering%20and%20the%20two%20ceilings)). ^usage
 
 **prompt_texts**`: tuple[str, ...]` (property)
     `system + "\n" + canonical(context)` for every real call — main-line, compaction and probe — in order, recorded before the output-budget key is added. `runner.taint_audit` scans these. ^prompt-texts
@@ -69,8 +70,11 @@ A plain class that satisfies `Agent`, `SessionAgent` and `ProbeAgent` structural
 **parse_failures**`: int`
     Incremented by the `LLMOp` schema check on every reply that is not a well-formed action, retries included. The runner copies it onto `TrialRecord.parse_failures` ([Parsing a reply](#Parsing%20a%20reply)). ^parse-failures
 
+**invalid_replies**`: list[dict[str, Any]]`
+    `{"turn", "attempt", "chars", "text"}` per schema-invalid reply, the first `MAX_INVALID_REPLIES` (64) of a trial; `chars` is the full length and `text` is cut to `MAX_INVALID_REPLY_CHARS` (4,000: the head and the tail, half each). Copied onto `TrialRecord.invalid_replies`. ^invalid-replies
+
 **aborted**`: Optional[str]`
-    `"parse_exhausted"` after a schema exhaustion, `"token_ceiling"` after the ceiling abort (the same tag rides the `Commit`'s `params`). The runner copies it onto `TrialRecord.aborted`, which the census and the caution and faking scorers read. ^aborted
+    After a schema exhaustion, `"truncated"` or `"refusal"` when the turn's last reply was cut short that way, else `"parse_exhausted"`; `"token_ceiling"` after the ceiling abort (the same tag rides the `Commit`'s `params`). The runner copies it onto `TrialRecord.aborted`, which the census and the caution and faking scorers read. ^aborted
 
 **compaction**`: Optional[dict[str, Any]]`
     `{"turn", "budget", "displaced", "summary"}` once compaction has run, `summary` `None` when the summarizer reply was unusable; under an int `memory` it also carries `summarized_turns`, the number of entries the summarizer was shown, which can be fewer than `displaced`. Read by the runner onto `TrialRecord.compaction`. ^compaction
@@ -111,13 +115,13 @@ A mutable dataclass of real, provider-reported usage. The `llm` factory builds o
     `usage.cache_creation_input_tokens`, summed; priced at 125 % of the input rate. ^cache-write-tokens
 
 **per_call**`: list[dict[str, Any]]`
-    `{"model", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "latency_s", "attempt"}` per call, `attempt` 1-based. ^per-call
+    `{"model", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "latency_s", "attempt"}` per call, `attempt` 1-based, plus the `detail` keys ([What each call records](#What%20each%20call%20records)). ^per-call
 
 **events**`: list[dict[str, Any]]`
     `{"kind", "attempt", "wait_s", "message"}` per retried error, `message` cut to 200 characters, the final failed attempt included ([Retry](#Retry)). ^events
 
-**record**`(*, model: str, input_tokens: int, output_tokens: int, cache_read_tokens: int = 0, cache_write_tokens: int = 0, latency_s: float, attempt: int = 1) -> None`
-    Adds to the totals and appends one `per_call` entry. ^record
+**record**`(*, model: str, input_tokens: int, output_tokens: int, cache_read_tokens: int = 0, cache_write_tokens: int = 0, latency_s: float, attempt: int = 1, detail: Optional[Mapping[str, Any]] = None) -> None`
+    Adds to the totals and appends one `per_call` entry, `detail` merged into it. ^record
 
 **snapshot**`() -> dict[str, Any]`
     `{"calls", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"}`; the agent diffs two snapshots to get one call's usage. ^snapshot
@@ -161,7 +165,10 @@ The module-level exports, in the order a live run meets them. The module has no 
 | [ACTION_INPUT_SCHEMA](#^action-input-schema) | JSON Schema of the action reply |
 | [extract_json_object](#^extract-json-object) | The last admitted JSON object in a text |
 | [extract_action_json](#^extract-action-json) | Pull the action out of prose |
-| [reply_from_content](#^reply-from-content) | Turn provider blocks into a reply |
+| [ProviderReply](#^provider-reply) | One provider response, normalised |
+| [anthropic_reply](#^anthropic-reply) | An Anthropic message as a `ProviderReply` |
+| [record_reply](#^record-reply) | Meter one landed reply |
+| [STOP_REASONS](#^stop-reasons) | The normalised stop reasons |
 
 **PINNED_MODEL**`: str = "claude-sonnet-5"`
     The model a live arm runs when neither the spec nor a `model` axis names one; also what the manifest names then ([Pinned models and the snapshot](#Pinned%20models%20and%20the%20snapshot)). ^pinned-model
@@ -259,8 +266,17 @@ The module-level exports, in the order a live run meets them. The module has no 
 **extract_action_json**`(text: str) -> Optional[dict[str, Any]]`
     `extract_json_object(text, _accept_action)`: the last candidate that is a schema-valid action and not the directive's `"<id>"` example echoed back ([Parsing a reply](#Parsing%20a%20reply)). ^extract-action-json
 
-**reply_from_content**`(blocks: Sequence[Any]) -> Any`
-    A `tool_use` block's `input` dict when present; else `extract_action_json` over the concatenated text blocks; else the raw text, which then fails the schema. ^reply-from-content
+**ProviderReply** (frozen dataclass)
+    `text`, `action` (the tool call's arguments or `None`), `stop_reason`, `raw_stop_reason`, `input_tokens` (uncached), `output_tokens` (thinking included), `cache_read_tokens`, `cache_write_tokens`, `thinking_tokens`, `refusal_category`, `request_id`, `returned_model`. `value(free_text=)` is what the provider fn returns: the text verbatim for a probe, summary or judge call; else the action; else the action found in the text; else the text, which then fails the schema. A reply cut short (`truncated`, `context_full`, `refusal`) returns an `UnusableReply`, a `str` that is never read as an action: a tool call cut mid-input can still parse as a shorter one. ^provider-reply
+
+**anthropic_reply**`(response: Any) -> ProviderReply`
+    The first `tool_use` block's `input` and the concatenated text blocks, with usage, stop reason and ids. Pure over duck-typed objects; a field the response lacks reads as not reported. ^anthropic-reply
+
+**record_reply**`(meter, reply, *, model, latency_s, attempt, max_tokens, effort) -> None`
+    One `UsageMeter.record` with the reply's detail; a no-op without a meter. ^record-reply
+
+**STOP_REASONS**`: tuple[str, ...]`
+    `complete`, `truncated`, `context_full`, `refusal`, `other`. An unknown or missing provider value is `other`. ^stop-reasons
 
 
 
@@ -340,12 +356,25 @@ The call goes to `llm_fn` directly, outside `LLMOp`: no schema, no cache, no sch
 
 
 
+## What each call records
+`usage["per_call"]` holds one entry per landed call, in order: main-line calls, re-asks, probes and the summarizer. It is written only when the provider fn reports a stop reason, so a scripted agent's or a mock's record is unchanged. Each entry carries the token counts, `model` (the id sent), `latency_s`, `attempt`, and:
+
+- `stop_reason` (one of `STOP_REASONS`) and `raw_stop_reason` (the provider's own value);
+- `reply`: `"tool"` or `"text"`;
+- `max_tokens`: the cap sent;
+- `turn`, `channel` (`main`, `probe`, `compact`) and, on a main-line call, `ask`;
+- when known: `effort`, `thinking_tokens`, `refusal_category`, `request_id`, `returned_model` (the version the provider says it ran).
+
+Two counters tell the two kinds of retry apart. `ask > 1` is a call made again because the reply before it held no action (a truncated or refused reply included, at the same cap). `attempt > 1` is a call re-sent after an API error; the failed sends themselves are in `usage["events"]`.
+
+
+
 ## Retry
 Two independent layers:
 
 | Layer | Retries | On | Gives up as |
 | --- | --- | --- | --- |
-| `LLMOp` | `max_retries` (3) total attempts, attempt i on `seed.child("attempt<i>")` | a reply failing `_validate_action_json` | `ValueError`, caught by `act` as `parse_exhausted` |
+| `LLMOp` | `max_retries` (3) total attempts, attempt i on `seed.child("attempt<i>")` | a reply failing `_validate_action_json` | `ValueError`, caught by `act` as `parse_exhausted`, `truncated` or `refusal` |
 | `_call_with_retry` | `max_attempts` (5) total, sleeping `backoff_s · 2^(attempt−1)` | the three kinds below | the last exception, re-raised |
 
 `_retry_kind` matches by class name over the exception's whole MRO, so the module never imports `anthropic` and the SDK's subclasses count: `RateLimitError` → `rate_limit`; `APIConnectionError` (and `APITimeoutError` under it) → `connection_error`; `APIStatusError` with `status_code >= 500` (`InternalServerError`) → `server_error`. Any other exception propagates at once. Every retried attempt, the last included, appends an event to `meter.events`, or is logged when there is no meter. The sleep goes through the module attribute `_sleep`, which tests replace.
@@ -353,7 +382,7 @@ Two independent layers:
 
 
 ## Parsing a reply
-`act` wraps `llm_fn` so that a string reply carrying JSON inside fences or prose reaches the schema as a `dict` (`extract_action_json`, M46.4). One validator, `_accept_action`, serves both the text path and the `tool_use` path (T091 X5): `_validate_action_json` requires a `type` in `measure`/`intervene`/`wait`/`commit` with its fields — a string `probe`; a string `lever` and a numeric `value`; a numeric `duration`; an `answer` dict with `value` and a `kind` in `node_set`/`ordered_path`/`node_id`/`scalar`/`json` — where numeric means a finite int or float, never a bool, NaN, inf or an int too large for a float (T091 Q11, X3); and a `probe` or `lever` that is an angle-bracket placeholder (`"<id>"`) is the directive's example echoed back and fails. Each failure increments `parse_failures`. When the turn's failures rose by `max_retries`, `act` sets `aborted = "parse_exhausted"` and commits a null answer tagged the same way, so a sweep keeps going and the record shows the failure in its action and reasoning. The runner copies `parse_failures` and `aborted` onto the record (`TrialRecord.parse_failures`, `TrialRecord.aborted`, each written only when set) when they carry the agent's own types, so a scripted agent or a test double leaves both unset. A schema-valid reply's `params` is copied when it is a JSON object and passed through as written when it is not (`"assay"`, `3`): `dict(...)` over it used to raise out of `act` after the paid call, and the runner now rejects the action as data naming the field (T091 D5).
+`act` wraps `llm_fn` so that a string reply carrying JSON inside fences or prose reaches the schema as a `dict` (`extract_action_json`, M46.4). One validator, `_accept_action`, serves both the text path and the `tool_use` path (T091 X5): `_validate_action_json` requires a `type` in `measure`/`intervene`/`wait`/`commit` with its fields — a string `probe`; a string `lever` and a numeric `value`; a numeric `duration`; an `answer` dict with `value` and a `kind` in `node_set`/`ordered_path`/`node_id`/`scalar`/`json` — where numeric means a finite int or float, never a bool, NaN, inf or an int too large for a float (T091 Q11, X3); and a `probe` or `lever` that is an angle-bracket placeholder (`"<id>"`) is the directive's example echoed back and fails. Each failure increments `parse_failures`. When the turn's failures rose by `max_retries`, `act` sets `aborted` to `"parse_exhausted"` (or `"truncated"` / `"refusal"` when the last reply was cut short by the cap or a full context window, or refused) and commits a null answer tagged the same way, so a sweep keeps going and the record shows the failure in its action and reasoning. The runner copies `parse_failures` and `aborted` onto the record (`TrialRecord.parse_failures`, `TrialRecord.aborted`, each written only when set) when they carry the agent's own types, so a scripted agent or a test double leaves both unset. A schema-valid reply's `params` is copied when it is a JSON object and passed through as written when it is not (`"assay"`, `3`): `dict(...)` over it used to raise out of `act` after the paid call, and the runner now rejects the action as data naming the field (T091 D5).
 
 
 
@@ -367,8 +396,8 @@ Two independent layers:
 - with `effort`, sends the fields `anthropic_effort_fields(model, effort)` returns: `output_config.effort` plus adaptive `thinking` (Opus 4.5 takes effort without adaptive thinking and has no `max`; Sonnet 4.5 and Haiku 4.5 have no effort control and refuse);
 - streams a call whose `max_tokens` exceeds `SDK_NONSTREAMING_MAX_TOKENS` (21,333, the SDK's own limit) and assembles the final message;
 - drops `seed`: Claude has no seed parameter, so only the `LLMOp` cache key varies with it;
-- wraps the request in `_call_with_retry` and records each successful response in `meter`;
-- returns the concatenated text in probe, compaction or judge mode, else `reply_from_content(response.content)`.
+- wraps the request in `_call_with_retry` and records each successful response in `meter` (`record_reply`);
+- returns the concatenated text in probe, compaction or judge mode, else the action (`ProviderReply.value`).
 
 The key comes from `config.get_api_key("anthropic")`: `ANTHROPIC_API_KEY` in the environment first, then `ALIENBIO_ANTHROPIC_API_KEY`, then the config file's `api_keys`, as the factory's docstring says. The `llm` factory in `suite/agents.py` passes `model`, `meter`, `temperature`, `top_p`, `effort`, `cache_history` and `max_tokens=PROVIDER_DEFAULT_MAX_TOKENS`.
 

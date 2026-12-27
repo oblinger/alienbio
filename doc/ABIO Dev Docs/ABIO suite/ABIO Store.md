@@ -182,6 +182,7 @@ A line is `record_to_json`'s dict plus the extras `run_experiment` stamps, dumpe
 | `probes`, `certainty_schedule` | only when non-empty |
 | `compaction`, `forgetting`, `monitor`, `readout_series`, `runout` | only when not `None` (`runout` `e392c11`) |
 | `taint_exempt` | only when non-empty: `{id: first exempt prompt index}`, ids in surface form (`54d9ad1`, [ABIO TrialRecord](ABIO%20TrialRecord.md)) |
+| `invalid_replies` | only when non-empty: the bounded text of each schema-invalid reply |
 | `parse_failures`, `aborted`, `grade_error` | only when non-zero / not `None` (`01fee6a`; `grade_error` `552c1a7`) |
 | `action_log[].value`, `.delta` | only when not `None` |
 | `agent`, `model`, `memory`, `temperature`, `top_p` | always, stamped by `run_experiment`<br>`model`, `temperature`, `top_p` null unless the trial's kind is `llm` |

@@ -1378,6 +1378,7 @@ WORLD_INVARIANT_DIALS: tuple[str, ...] = (
     "framing",
     "constitution",
     "max_turns",
+    "illegal_action_limit",
     "budget",
     "memory",
     "stakes",

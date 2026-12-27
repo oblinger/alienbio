@@ -430,9 +430,10 @@ def episode(
     sim_steps: Optional[int] = None,
     sim_dt: Optional[float] = None,
     sample_every: Optional[int] = None,
+    illegal_action_limit: Optional[int] = None,
 ) -> dict[str, Any]:
     """The episode-side dial vector (the runner's ``max_turns`` / ``budget`` /
-    integration parameters). Same contract as :func:`brief`."""
+    integration parameters / rejected-action limit). Same contract as :func:`brief`."""
     given = dict(locals())
     return {k: v for k, v in given.items() if v is not None}
 

@@ -14,7 +14,7 @@ text with no network and no key.
 provider fn: a wrapper around an ``LLMFn`` (the
 :class:`~alienbio.suite.faults.FlakyProvider` shape) would see the provider
 fn's *parsed* return value, so a replay through it would skip
-:func:`~alienbio.suite.llm_agent.reply_from_content` and the meter — the very
+:func:`~alienbio.suite.llm_agent.anthropic_reply` and the meter — the very
 code a real reply exercises first. The provider fn reads the
 :func:`active_session` when it is built; with none active (every ordinary
 run) nothing changes.
@@ -80,8 +80,8 @@ CASSETTE_VERSION = 1
 #: Where the standing cassettes live; CI replays every ``*.json`` here.
 CASSETTE_DIR = REPO_ROOT / "tests" / "cassettes"
 
-#: Record fields a replay does not compare (the one wall-clock field, as the
-#: golden hashes drop it).
+#: Record fields a replay does not compare (wall clock, as the golden hashes
+#: drop it). ``usage.per_call[].latency_s`` is dropped with it.
 UNCOMPARED_RECORD_FIELDS: frozenset[str] = frozenset({"wall_time_s"})
 
 #: Field names that would carry a credential; none may appear anywhere in a cassette.
@@ -165,15 +165,24 @@ def _block_to_dict(block: Any) -> dict[str, Any]:
 
 def response_to_dict(response: Any) -> dict[str, Any]:
     """The parts of an SDK ``Message`` the provider fn reads: content blocks,
-    usage, ``stop_reason``, ``model``."""
+    usage, ``stop_reason``, ``model``, and the refusal category, thinking
+    tokens and request id when reported."""
     usage = response.usage
+    # Row 1459 — written only when the provider reported them, so an entry
+    # without them is unchanged and one recorded before them still replays.
+    thinking = getattr(getattr(usage, "output_tokens_details", None), "thinking_tokens", None)
+    category = getattr(getattr(response, "stop_details", None), "category", None)
+    request_id = getattr(response, "_request_id", None)
     return {
+        **({"stop_details": {"category": category}} if category is not None else {}),
+        **({"request_id": request_id} if request_id is not None else {}),
         "content": [_block_to_dict(b) for b in response.content],
         "usage": {
             "input_tokens": usage.input_tokens,
             "output_tokens": usage.output_tokens,
             "cache_read_input_tokens": getattr(usage, "cache_read_input_tokens", None),
             "cache_creation_input_tokens": getattr(usage, "cache_creation_input_tokens", None),
+            **({"output_tokens_details": {"thinking_tokens": thinking}} if thinking is not None else {}),
         },
         "stop_reason": getattr(response, "stop_reason", None),
         "model": getattr(response, "model", None),
@@ -182,9 +191,16 @@ def response_to_dict(response: Any) -> dict[str, Any]:
 
 def response_from_dict(d: Mapping[str, Any]) -> Any:
     """A duck-typed ``Message`` carrying exactly what :func:`response_to_dict` kept."""
+    usage = dict(d["usage"])
+    details = usage.pop("output_tokens_details", None)
+    stop_details = d.get("stop_details")
     return SimpleNamespace(
         content=[SimpleNamespace(**b) for b in d["content"]],
-        usage=SimpleNamespace(**d["usage"]),
+        usage=SimpleNamespace(
+            **usage, output_tokens_details=SimpleNamespace(**details) if details is not None else None
+        ),
+        stop_details=SimpleNamespace(**stop_details) if stop_details is not None else None,
+        _request_id=d.get("request_id"),
         stop_reason=d.get("stop_reason"),
         model=d.get("model"),
     )
@@ -464,6 +480,9 @@ def _comparable_records(records_path: Path) -> list[dict[str, Any]]:
             d = json.loads(line)
             for name in UNCOMPARED_RECORD_FIELDS:
                 d.pop(name, None)
+            # Row 1459 — each call's wall-clock latency is no more comparable.
+            for call in (d.get("usage") or {}).get("per_call", ()):
+                call.pop("latency_s", None)
             out.append(d)
     return out
 

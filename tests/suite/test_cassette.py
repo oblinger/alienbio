@@ -151,6 +151,8 @@ def test_a_recorded_run_replays_with_no_provider_and_equal_records(monkeypatch, 
         for line in (p / "records.jsonl").read_text().splitlines():
             d = json.loads(line)
             d.pop("wall_time_s")
+            for call in d["usage"]["per_call"]:
+                call.pop("latency_s")  # wall clock too
             out.append(d)
         return out
 

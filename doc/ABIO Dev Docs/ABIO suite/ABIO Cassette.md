@@ -5,7 +5,7 @@ description: "`cassette`: record and replay at the provider boundary (M-Harden.6
 # ABIO Cassette
 Captures what a live run sent to the model and what came back, so the run can be replayed later through today's code, with no network and no key, and any change in what the pipeline would send is caught.
 
-`suite/cassette.py` hooks into [ABIO LLMAgent](ABIO%20LLMAgent.md)'s `default_anthropic_llm_fn` at the SDK call. When that fn is built it reads `active_session()`, and with no session active, which is every ordinary run, nothing changes. Recording wraps the real `messages.create`. Replaying answers from the cassette, and the fn builds no client and needs no key. The hook is below the `LLMFn` seam that [ABIO Faults](ABIO%20Faults.md) wraps, because at that seam the reply is already parsed. A replay there would skip `reply_from_content`, the probe/compact/judge free-text branch and the meter, which are the first code real model text reaches.
+`suite/cassette.py` hooks into [ABIO LLMAgent](ABIO%20LLMAgent.md)'s `default_anthropic_llm_fn` at the SDK call. When that fn is built it reads `active_session()`, and with no session active, which is every ordinary run, nothing changes. Recording wraps the real `messages.create`. Replaying answers from the cassette, and the fn builds no client and needs no key. The hook is below the `LLMFn` seam that [ABIO Faults](ABIO%20Faults.md) wraps, because at that seam the reply is already parsed. A replay there would skip `anthropic_reply`, the probe/compact/judge free-text branch and the meter, which are the first code real model text reaches.
 
 ## cassette Interface
 The rule, the session, and record/replay.

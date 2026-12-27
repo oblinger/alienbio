@@ -99,7 +99,13 @@ def render_report(
     # agent itself named, exempt from the leak scan) — no surface showed them.
     taint_exempt_records = 0
     taint_exempt_ids: set[str] = set()
+    # Row 1459: every call the provider cut short, recovered by a retry or
+    # not — a scored trial that contained one is otherwise invisible.
+    cut_short: dict[str, int] = {}
     for record in rmap.records:
+        for call in (record.usage or {}).get("per_call", ()):
+            if call.get("stop_reason") not in (None, "complete"):
+                cut_short[call["stop_reason"]] = cut_short.get(call["stop_reason"], 0) + 1
         if record.taint_exempt:
             taint_exempt_records += 1
             taint_exempt_ids.update(str(k) for k in record.taint_exempt)
@@ -132,6 +138,8 @@ def render_report(
     lines.append(f"  records with grade_error: {grade_error_count}")
     lines.append(f"  records with parse_failures: {parse_failure_records}")
     lines.append(f"  parse_failures (total): {parse_failure_total}")
+    for stop, count in sorted(cut_short.items()):
+        lines.append(f"  calls stopped {stop!r}: {count}")
     exempt = f" (ids: {', '.join(sorted(taint_exempt_ids))})" if taint_exempt_ids else ""
     lines.append(f"  records with taint_exempt: {taint_exempt_records}{exempt}")
     lines.extend(failure_mode_lines(rmap.records, _condition_label))

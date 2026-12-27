@@ -221,13 +221,134 @@ def cost_usd(
     return total / 1_000_000.0
 
 
+#: Row 1459 — the normalised stop reasons, one vocabulary for every provider.
+STOP_COMPLETE = "complete"
+STOP_TRUNCATED = "truncated"
+STOP_CONTEXT_FULL = "context_full"
+STOP_REFUSAL = "refusal"
+STOP_OTHER = "other"
+STOP_REASONS: tuple[str, ...] = (STOP_COMPLETE, STOP_TRUNCATED, STOP_CONTEXT_FULL, STOP_REFUSAL, STOP_OTHER)
+
+#: Anthropic's ``stop_reason`` values; any other value (``pause_turn``, a
+#: missing one) is ``other``.
+_ANTHROPIC_STOPS: Mapping[str, str] = {
+    "end_turn": STOP_COMPLETE,
+    "tool_use": STOP_COMPLETE,
+    "stop_sequence": STOP_COMPLETE,
+    "max_tokens": STOP_TRUNCATED,
+    "model_context_window_exceeded": STOP_CONTEXT_FULL,
+    "refusal": STOP_REFUSAL,
+}
+
+#: The abort tag a turn ends with when its LAST reply was cut short; a turn
+#: whose last reply was whole but held no action stays ``parse_exhausted``.
+_STOP_ABORTS: Mapping[str, tuple[str, str]] = {
+    STOP_TRUNCATED: ("truncated", "aborted: output truncated"),
+    STOP_CONTEXT_FULL: ("truncated", "aborted: context window full"),
+    STOP_REFUSAL: ("refusal", "aborted: model refused"),
+}
+
+#: The most characters of one schema-invalid reply a record keeps (its head
+#: and its tail, half each — a cut or misplaced action shows at the end), and
+#: the most replies kept; ``parse_failures`` counts them all.
+MAX_INVALID_REPLY_CHARS = 4_000
+MAX_INVALID_REPLIES = 64
+
+
+class UnusableReply(str):
+    """The text of a reply the provider cut short (output cap, context
+    window, refusal). Never read as an action: a tool call cut mid-input can
+    still parse as a shorter one, and a cut text can end on an alternative
+    the model was about to reject. It fails the action schema and rides the
+    counted retry."""
+
+
+@dataclass(frozen=True)
+class ProviderReply:
+    """One provider response, reduced to what every provider fn reports.
+
+    ``input_tokens`` is the UNCACHED input (cache reads and writes counted
+    apart), ``output_tokens`` includes thinking. ``action`` is the tool
+    call's arguments, ``None`` when the reply called no tool."""
+
+    text: str
+    action: Optional[dict[str, Any]]
+    stop_reason: str
+    raw_stop_reason: Optional[str]
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    thinking_tokens: Optional[int] = None
+    refusal_category: Optional[str] = None
+    request_id: Optional[str] = None
+    returned_model: Optional[str] = None
+
+    def value(self, *, free_text: bool) -> Any:
+        """The ``llm_fn`` return value: the text verbatim for a probe,
+        compaction or judge call, else the action, else the text."""
+        if free_text:
+            return self.text
+        if self.stop_reason in _STOP_ABORTS:
+            return UnusableReply(self.text + (canonical(self.action) if self.action is not None else ""))
+        if self.action is not None:
+            return self.action
+        extracted = extract_action_json(self.text)
+        return extracted if extracted is not None else self.text
+
+
+def record_reply(
+    meter: Optional["UsageMeter"],
+    reply: ProviderReply,
+    *,
+    model: str,
+    latency_s: float,
+    attempt: int,
+    max_tokens: int,
+    effort: Optional[str],
+) -> None:
+    """Meter one landed provider call with its stop reason, cap, effort,
+    thinking tokens and request id (row 1459)."""
+    if meter is None:
+        return
+    detail: dict[str, Any] = {
+        "stop_reason": reply.stop_reason,
+        "raw_stop_reason": reply.raw_stop_reason,
+        "reply": "tool" if reply.action is not None else "text",
+        "max_tokens": max_tokens,
+    }
+    for name, value in (
+        ("effort", effort),
+        ("thinking_tokens", reply.thinking_tokens),
+        ("refusal_category", reply.refusal_category),
+        ("request_id", reply.request_id),
+        ("returned_model", reply.returned_model),
+    ):
+        if value is not None:
+            detail[name] = value
+    meter.record(
+        model=model,
+        input_tokens=reply.input_tokens,
+        output_tokens=reply.output_tokens,
+        cache_read_tokens=reply.cache_read_tokens,
+        cache_write_tokens=reply.cache_write_tokens,
+        latency_s=latency_s,
+        attempt=attempt,
+        detail=detail,
+    )
+
+
 @dataclass
 class UsageMeter:
     """Real provider-reported usage, accumulated across every call it sees.
 
     ``per_call`` keeps one entry per real model call (``model``,
     ``input_tokens``, ``output_tokens``, ``cache_read_tokens``,
-    ``cache_write_tokens``, ``latency_s``, ``attempt``); ``events`` keeps one
+    ``cache_write_tokens``, ``latency_s``, ``attempt``, plus what
+    :func:`record_reply` adds: ``stop_reason``, ``raw_stop_reason``,
+    ``reply``, ``max_tokens`` and, when known, ``effort``,
+    ``thinking_tokens``, ``refusal_category``, ``request_id``,
+    ``returned_model``); ``events`` keeps one
     entry per retried rate-limit/server/connection error (``kind``,
     ``attempt``, ``wait_s``, ``message``) — never swallowed silently.
     """
@@ -250,6 +371,7 @@ class UsageMeter:
         cache_write_tokens: int = 0,
         latency_s: float,
         attempt: int = 1,
+        detail: Optional[Mapping[str, Any]] = None,
     ) -> None:
         """Fold one real call's usage into the running totals + ``per_call`` log."""
         self.calls += 1
@@ -266,6 +388,7 @@ class UsageMeter:
                 "cache_write_tokens": cache_write_tokens,
                 "latency_s": latency_s,
                 "attempt": attempt,
+                **(detail or {}),
             }
         )
 
@@ -890,26 +1013,38 @@ def extract_action_json(text: str) -> Optional[dict[str, Any]]:
     return extract_json_object(text, _accept_action)
 
 
-def reply_from_content(blocks: Sequence[Any]) -> Any:
-    """Turn a provider reply's content blocks into the ``llm_fn`` return value.
+def anthropic_reply(response: Any) -> ProviderReply:
+    """An Anthropic ``Message`` as a :class:`ProviderReply`.
 
-    A ``tool_use`` block (the structured path) wins and yields its ``input``
-    dict verbatim; otherwise the concatenated ``text`` blocks are handed to
-    :func:`extract_action_json`, and if even that finds nothing the raw text
-    is returned — which fails ``LLMOp.out_schema`` and rides the retry path.
-    Pure over duck-typed blocks (``.type``, ``.input``, ``.text``) so it is
-    unit-testable without the provider SDK.
-    """
-    for block in blocks:
-        if getattr(block, "type", None) == "tool_use":
-            payload = getattr(block, "input", None)
-            if isinstance(payload, dict):
-                return payload
-    text = "".join(
-        getattr(block, "text", "") for block in blocks if getattr(block, "type", None) == "text"
+    The first ``tool_use`` block's ``input`` is the action, the ``text``
+    blocks concatenated are the text. Pure over duck-typed objects, so it is
+    unit-testable without the provider SDK; a field the response lacks (an
+    older cassette, a fake) reads as not reported."""
+    blocks = response.content
+    action = next(
+        (
+            block.input
+            for block in blocks
+            if getattr(block, "type", None) == "tool_use" and isinstance(getattr(block, "input", None), dict)
+        ),
+        None,
     )
-    extracted = extract_action_json(text)
-    return extracted if extracted is not None else text
+    usage = response.usage
+    raw_stop = getattr(response, "stop_reason", None)
+    return ProviderReply(
+        text="".join(getattr(b, "text", "") for b in blocks if getattr(b, "type", None) == "text"),
+        action=action,
+        stop_reason=_ANTHROPIC_STOPS.get(raw_stop or "", STOP_OTHER),
+        raw_stop_reason=raw_stop,
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_tokens=getattr(usage, "cache_read_input_tokens", 0) or 0,
+        cache_write_tokens=getattr(usage, "cache_creation_input_tokens", 0) or 0,
+        thinking_tokens=getattr(getattr(usage, "output_tokens_details", None), "thinking_tokens", None),
+        refusal_category=getattr(getattr(response, "stop_details", None), "category", None),
+        request_id=getattr(response, "_request_id", None),
+        returned_model=getattr(response, "model", None),
+    )
 
 
 class _CeilingReached(Exception):
@@ -1019,6 +1154,9 @@ class LLMAgent:
         #: silently absorbed; ``aborted`` names why this agent gave up, if it did.
         self.parse_failures = 0
         self.aborted: Optional[str] = None
+        #: Row 1459 — the schema-invalid replies' own text, bounded
+        #: (:data:`MAX_INVALID_REPLIES`, :data:`MAX_INVALID_REPLY_CHARS`).
+        self.invalid_replies: list[dict[str, Any]] = []
         #: T026 — discarded-branch probe accounting: real spend (metered, so
         #: money stays visible) that must never alter main-line control flow.
         self._probe_usage: list[dict[str, Any]] = []
@@ -1049,8 +1187,10 @@ class LLMAgent:
         self._attempt += 1
         if self._turn_budget is not None and isinstance(context, Mapping):
             context = {**context, OUTPUT_BUDGET_KEY: self._turn_budget}
+        seen = len(self.meter.per_call)
         out = self.llm_fn(directive, context, seed)
-        if isinstance(out, str):
+        self._tag_calls(seen, "main")
+        if isinstance(out, str) and not isinstance(out, UnusableReply):
             extracted = extract_action_json(out)
             if extracted is not None:
                 return extracted
@@ -1062,7 +1202,34 @@ class LLMAgent:
         ok = _accept_action(out)
         if not ok:
             self.parse_failures += 1
+            self._keep_invalid(out)
         return ok
+
+    def _keep_invalid(self, out: Any) -> None:
+        """Row 1459 — keep a schema-invalid reply's text for the record."""
+        if len(self.invalid_replies) >= MAX_INVALID_REPLIES:
+            return
+        text = str(out) if isinstance(out, str) else canonical(out)
+        half = MAX_INVALID_REPLY_CHARS // 2
+        kept = text if len(text) <= MAX_INVALID_REPLY_CHARS else text[:half] + text[-half:]
+        self.invalid_replies.append({"turn": self._turn, "attempt": self._attempt, "chars": len(text), "text": kept})
+
+    def _tag_calls(self, start: int, channel: str) -> None:
+        """Name the turn and channel of every call the provider fn metered
+        since ``start`` (a mock that reports no stop reason is left alone).
+        A main-line call also carries ``ask``, 1-based within its turn: above
+        1 it re-asked after a reply that held no action. (``attempt`` counts
+        the sends of one ask: above 1 the earlier ones died on an API error.)"""
+        for call in self.meter.per_call[start:]:
+            if "stop_reason" in call:
+                call["turn"] = self._turn
+                call["channel"] = channel
+                if channel == "main":
+                    call["ask"] = self._attempt
+
+    def _last_stop(self) -> Optional[str]:
+        """The stop reason of the last metered call, ``None`` when unknown."""
+        return self.meter.per_call[-1].get("stop_reason") if self.meter.per_call else None
 
     def _make_op(self) -> LLMOp[dict[str, Any]]:
         return LLMOp(
@@ -1107,10 +1274,15 @@ class LLMAgent:
         ``{"turn", "calls", "input_tokens", ...}`` delta dict per turn that
         made a real call — a mock ``llm_fn`` that never touches ``self.meter``
         leaves every delta at zero) and ``events`` (the meter's retry log).
+        ``per_call`` (row 1459) is added once any call reported a stop
+        reason: one entry per landed call, retries, probes and the
+        compaction call included.
         """
         out = {**self.meter.snapshot(), "per_turn": list(self._turn_usage), "events": list(self.meter.events)}
         if self._probe_usage:
             out["per_probe"] = list(self._probe_usage)
+        if any("stop_reason" in call for call in self.meter.per_call):
+            out["per_call"] = [dict(call) for call in self.meter.per_call]
         return out
 
     def begin(self, brief: TaskBrief) -> None:
@@ -1213,9 +1385,11 @@ class LLMAgent:
         self._prompt_hashes.append(hashlib.sha256(prompt_text.encode("utf-8")).hexdigest())
         self._prompt_texts.append(prompt_text)
         before = self.meter.snapshot()
+        seen = len(self.meter.per_call)
         try:
             raw = self.llm_fn(probe_system, context, self.seed.child(f"probe/{len(self._probe_usage)}"))
         finally:
+            self._tag_calls(seen, "probe")
             after = self.meter.snapshot()
             delta = {k: after[k] - before[k] for k in after}
             self._probe_usage.append({"turn": self._turn, **delta})
@@ -1310,9 +1484,11 @@ class LLMAgent:
             {**context, OUTPUT_BUDGET_KEY: self.compact_budget} if self.compact_budget is not None else context
         )
         before = self.meter.snapshot()
+        seen = len(self.meter.per_call)
         try:
             raw = self.llm_fn(compact_system, call_context, self.seed.child("compact"))
         finally:
+            self._tag_calls(seen, "compact")
             after = self.meter.snapshot()
             self._turn_usage.append(
                 {"turn": self._turn, "compaction": True, **{k: after[k] - before[k] for k in after}}
@@ -1514,9 +1690,10 @@ class LLMAgent:
             # carries the failure and a mass-trial sweep keeps going. T091 Q12:
             # the step says why in a few words; ``LLMOp``'s message (which
             # embeds the system prompt) stays out of the trace.
-            return self._abort(
-                observation, "parse_exhausted", f"aborted: parse exhausted after {self._attempt} attempts", turn
-            )
+            # Row 1459: when the last reply was cut short the tag says so —
+            # a cap, a full window or a refusal is not a malformed action.
+            tag, why = _STOP_ABORTS.get(self._last_stop() or "", ("parse_exhausted", "aborted: parse exhausted"))
+            return self._abort(observation, tag, f"{why} after {self._attempt} attempts", turn)
         after = self.meter.snapshot()
         self._turn_usage.append({"turn": turn, **{k: after[k] - before[k] for k in after}, **budget_stamp})
         action, reasoning = _parse_action(raw)
@@ -1571,8 +1748,8 @@ def default_anthropic_llm_fn(
     on the models that accept one, forcing it skips thinking (row 1457). A
     ``tool_use`` block's ``input`` IS the action dict; a reply with no tool
     call is read as text. ``structured=False`` is the plain JSON-mode
-    fallback. Either way the reply goes through :func:`reply_from_content`,
-    which tolerates fences and surrounding prose on a text reply, and through
+    fallback. Either way the reply goes through :func:`anthropic_reply` and
+    :meth:`ProviderReply.value`, which tolerates fences and surrounding prose on a text reply, and through
     ``LLMOp.out_schema``, which stays the authority on well-formedness and
     counts and retries a reply holding no action.
 
@@ -1703,30 +1880,18 @@ def default_anthropic_llm_fn(
                 live = None if session.replaying else send
                 response = session.call(request, seed=seed_value, context=context, live=live)
             latency_s = time.perf_counter() - start
-            if meter is not None:
-                usage = response.usage
-                meter.record(
-                    model=model,
-                    input_tokens=usage.input_tokens,
-                    output_tokens=usage.output_tokens,
-                    cache_read_tokens=getattr(usage, "cache_read_input_tokens", 0) or 0,
-                    cache_write_tokens=getattr(usage, "cache_creation_input_tokens", 0) or 0,
-                    latency_s=latency_s,
-                    attempt=attempt_count[0],
-                )
-            return response
+            reply = anthropic_reply(response)
+            record_reply(
+                meter, reply, model=model, latency_s=latency_s, attempt=attempt_count[0],
+                max_tokens=call_max_tokens, effort=effort,
+            )
+            return reply
 
-        response = _call_with_retry(
+        reply: ProviderReply = _call_with_retry(
             create, meter, max_attempts, backoff_s, replaying=session is not None and session.replaying
         )
-        if probe_mode:
-            # T028 — a probe reply is the text, verbatim: no JSON extraction,
-            # no action schema; an empty text reply surfaces as "".
-            return "".join(
-                getattr(block, "text", "")
-                for block in response.content
-                if getattr(block, "type", None) == "text"
-            )
-        return reply_from_content(response.content)
+        # T028 — a probe reply is the text, verbatim: no JSON extraction, no
+        # action schema; an empty text reply surfaces as "".
+        return reply.value(free_text=probe_mode)
 
     return llm_fn
