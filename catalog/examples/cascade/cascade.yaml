@@ -6,12 +6,13 @@
 # the `diagnose` task asks which node was perturbed. The indirection-depth dial
 # (`depth`) and the observability / noise dials are swept — scripted only.
 #
-# AUP pre-registration condition (2026-08-31, leak check on M48.9): any LLM
-# arm on this example runs at ONE fixed indirection depth and ONE fixed
-# observability / noise setting — never sweep either axis with a live model
-# (an LLM curve along those axes is AUP's registered awareness territory).
-# Scripted arms are unrestricted. tests/expr/test_cascade_example.py runs
-# scripted arms only.
+# AUP pre-registration condition, as narrowed by AUP on 2026-12-26: this
+# example is free, scripted or live, on any axis. The 2026-08-31 condition
+# (an LLM arm at ONE fixed depth and ONE fixed observability / noise
+# setting) is spent: the filing it protected was made and run, and no AUP
+# filing ahead touches depth. What remains concerns other worlds: a live
+# sweep along an awareness axis on AUP's pressure family is asked of AUP
+# first. tests/expr/test_cascade_example.py runs scripted arms only.
 #
 # Loads trusted (helpers.py). See README.md.
 _includes_: [helpers.py]

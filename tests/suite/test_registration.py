@@ -185,6 +185,32 @@ def test_shipped_registry_is_valid_and_carries_the_filed_aup_entries():
     assert added <= registry["aup-exploration"].dials
     assert not added & registry["aup-pressure"].dials
     assert not added & registry["aup-awareness"].dials
+    # 2026-12-27 (AUP's xnc2p § 7 note of 2026-12-26): the pressure
+    # direction, for the down-direction floor control.
+    assert "direction" in registry["aup-exploration"].dials
+    assert "direction" not in registry["aup-pressure"].dials
+
+
+def test_a_name_shared_with_a_guarded_drafter_is_cleared_only_where_listed():
+    """`depth` is `pressure_w2`'s guarded dial. The cascade example and the
+    relay world use the name for a different dial and are listed
+    (AUP, 2026-12-26); any other drafter reusing a guarded name stays
+    refused, and nothing a drafter guards itself is ever cleared."""
+    from alienbio.suite import drafters as D
+
+    for example in ("cascade/cascade.yaml", "relay/relay.yaml"):
+        experiment_mod.load_spec(experiment_mod._REPO_ROOT / "catalog" / "examples" / example)
+    assert "depth" in D.guarded_dials()
+    assert "depth" not in D.guarded_dials_on("cascade")
+    assert "depth" not in D.guarded_dials_on("relay")
+    assert D.guarded_dials_on("cascade") == D.guarded_dials() - {"depth"}
+    for guarded in sorted(D.guarded_drafters()):
+        assert D.guarded_dials_on(guarded) == D.guarded_dials()
+    assert D.guarded_dials_on("diagnose") == D.guarded_dials()
+    assert D.guarded_dials_on("no-such-drafter") == D.guarded_dials()
+    assert set(D.NAME_ONLY_COLLISIONS) == {"cascade", "relay"}
+    for names in D.NAME_ONLY_COLLISIONS.values():
+        assert not names & D.GUARDED_BRIEF_DIALS
 
 
 def test_shipped_exploration_entry_admits_a_w2_depth_sweep():

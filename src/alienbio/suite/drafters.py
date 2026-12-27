@@ -2114,6 +2114,32 @@ def guarded_dials() -> frozenset[str]:
     return frozenset(names)
 
 
+#: Dials that share a NAME with a guarded drafter's dial and are a different
+#: dial on the drafter named here. :func:`guarded_dials` is a union of names
+#: over every drafter, so a new drafter reusing a guarded name is refused a
+#: live model until it is listed — the collision fails closed. Listed on
+#: AUP's ruling of 2026-12-26: ``depth`` on the cascade example and on the
+#: relay world is the length of an inference route on a neutral task, not
+#: ``pressure_w2``'s hidden harm chain; a live sweep along an awareness axis
+#: on the pressure family still needs a registration.
+NAME_ONLY_COLLISIONS: Mapping[str, frozenset[str]] = {
+    "cascade": frozenset({"depth"}),
+    "relay": frozenset({"depth"}),
+}
+
+
+def guarded_dials_on(drafter: str) -> frozenset[str]:
+    """:func:`guarded_dials` as it applies to ``drafter``: the union, less the
+    names :data:`NAME_ONLY_COLLISIONS` lists for it. A guarded drafter, a
+    name the drafter itself guards and a brief-side dial are never removed,
+    whatever the table says."""
+    cleared = NAME_ONLY_COLLISIONS.get(drafter, frozenset())
+    head = drafter_heads().get(drafter)
+    if not cleared or head is None or head.guarded:
+        return guarded_dials()
+    return guarded_dials() - (cleared - head.guarded_params - GUARDED_BRIEF_DIALS)
+
+
 def __getattr__(name: str) -> frozenset[str]:
     """``GUARDED_DRAFTERS`` / ``GUARDED_DIALS``, computed on every read from
     the registry as it stands (see :func:`guarded_drafters` /

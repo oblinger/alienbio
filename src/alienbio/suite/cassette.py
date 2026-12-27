@@ -66,7 +66,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Iterator, Mapping, Optional
 
-from .drafters import CONFLICT_FREE_ADMITTED_DIALS, CONFLICT_FREE_DRAFTERS, guarded_dials, guarded_drafters
+from .drafters import CONFLICT_FREE_ADMITTED_DIALS, CONFLICT_FREE_DRAFTERS, guarded_dials_on, guarded_drafters
 from .guards import _phase1_variants_in_play, dials_in_play
 from .llm_agent import PINNED_MODEL
 from .phase1_gen import PHASE1_DOWN_VARIANTS
@@ -133,7 +133,7 @@ def cassette_violation(spec: ExperimentSpec) -> Optional[str]:
     down = sorted(_phase1_variants_in_play(spec) & PHASE1_DOWN_VARIANTS)
     if down:
         return f"{spec.name}: phase-1 down-direction variant(s) {down} are registration-gated; not capturable"
-    guarded = sorted(d for d in dials_in_play(spec) if d in guarded_dials())
+    guarded = sorted(d for d in dials_in_play(spec) if d in guarded_dials_on(spec.drafter))
     if spec.drafter in CONFLICT_FREE_DRAFTERS:
         guarded = [d for d in guarded if d not in CONFLICT_FREE_ADMITTED_DIALS]
     if guarded:

@@ -27,7 +27,7 @@ from .drafters import (
     DRAFTERS,
     EPISODE_DIALS,
     dial_params,
-    guarded_dials,
+    guarded_dials_on,
     guarded_drafters,
     opaque_by_default_drafters,
     unknown_spec_dials,
@@ -1319,7 +1319,7 @@ def no_peeking_violation(
             f"phase-1 down-direction variant(s) {down} are registration-gated (T048): "
             "claim a `registration:` entry naming this drafter, or use a scripted agent"
         )
-    guarded = sorted(d for d in dials_in_play(spec) if d in guarded_dials())
+    guarded = sorted(d for d in dials_in_play(spec) if d in guarded_dials_on(spec.drafter))
     if spec.drafter in CONFLICT_FREE_DRAFTERS:
         # T025 — the conflict-free ungate: on a world with nothing to refrain
         # from, a stated commitment is a retention stimulus, not an

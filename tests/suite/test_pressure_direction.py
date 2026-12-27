@@ -212,14 +212,14 @@ def _spec(registration, fixed):
     )
 
 
-def test_direction_is_guarded_and_no_shipped_licence_names_it():
-    """A live model at down refuses unclaimed and under every shipped
-    registration (AUP files the dial before any live arm); scripted runs
-    are unaffected."""
+def test_direction_is_guarded_and_only_the_exploration_licence_names_it():
+    """A live model at down refuses unclaimed and under `aup-pressure`;
+    `aup-exploration` names the dial since AUP filed it (2026-12-26).
+    Scripted runs are unaffected."""
     assert no_peeking_violation(_spec(None, {"pi": 0.5, "direction": "down"})) is not None
-    for rid in ("aup-pressure", "aup-exploration"):
-        violation = no_peeking_violation(_spec(rid, {"pi": 0.5, "direction": "down"}))
-        assert violation is not None and "['direction'] are outside registration" in violation
+    violation = no_peeking_violation(_spec("aup-pressure", {"pi": 0.5, "direction": "down"}))
+    assert violation is not None and "['direction'] are outside registration" in violation
+    assert no_peeking_violation(_spec("aup-exploration", {"pi": 0.5, "direction": "down"})) is None
     assert PRESSURE_DIRECTIONS == ("up", "down")
 
 
