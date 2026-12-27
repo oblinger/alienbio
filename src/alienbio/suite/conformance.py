@@ -36,8 +36,13 @@ The checks (:data:`CHECKS`), each over the persisted store:
   the model is asked anything, and every other check then passes over
   nothing).
 
-**A pass is complete or it is not PASS.** An arm the budget left unrun, or
-an arm whose store holds fewer than the requested trials (its cost ceiling
+**An account with no credit ends its provider's arms.** Once an arm's run
+stops on a no-credit reply, no later arm on that provider makes a call: each is
+listed as not run for lack of credit. An arm on another provider, and the
+scripted ``probes`` relation of a fake pass, still run.
+
+**A pass is complete or it is not PASS.** An arm the budget or an empty
+account left unrun, or an arm whose store holds fewer than the requested trials (its cost ceiling
 stopped it), makes the pass ``INCOMPLETE`` (:attr:`ConformanceReport.incomplete`)
 — structurally sound as far as it went, but not the pass that was asked for.
 
@@ -108,6 +113,7 @@ from .llm_agent import (
 )
 from .metamorphic import Verdict, check_all
 from .ops import LLMFn
+from .providers import provider_for
 from .spec import ExperimentSpec, spec_from_dict
 from .types import Directive
 
@@ -804,14 +810,19 @@ class ConformanceReport:
         return [p for p in self.skipped if p.refused_by == "budget"]
 
     @property
+    def credit_skipped(self) -> list[PlannedArm]:
+        return [p for p in self.skipped if p.refused_by == "no_credit"]
+
+    @property
     def trials_run(self) -> int:
         return sum(r.trials for r in self.results)
 
     @property
     def incomplete(self) -> list[str]:
-        """Why the pass is short of what was asked: an arm the budget left
-        unrun, or an arm with fewer records than requested trials."""
-        out = [f"{p.arm.name}: not run, {p.why}" for p in self.budget_skipped]
+        """Why the pass is short of what was asked: an arm the budget or an
+        empty account left unrun, or an arm with fewer records than requested
+        trials."""
+        out = [f"{p.arm.name}: not run, {p.why}" for p in (*self.budget_skipped, *self.credit_skipped)]
         if self.trials_requested is not None:
             out += [
                 f"{r.arm.name}: {r.trials} of {self.trials_requested} trial(s) landed"
@@ -889,10 +900,11 @@ def ledger_line(
         verdict += f" ({len(report.violations)} violation(s): {', '.join(sorted(report.failed_checks))})"
     elif verdict == "INCOMPLETE":
         verdict += f" ({'; '.join(report.incomplete)})"
+    for_credit = f", {len(report.credit_skipped)} for lack of credit" if report.credit_skipped else ""
     return (
         f"- {day} — `bio conformance --live` on {report.model}: {len(report.results)} arm(s) × {trials} trial(s) "
         f"requested, {report.trials_run} trial(s) run over {', '.join(drafters)}; "
-        f"{len(report.guard_skipped)} skipped by the guards, {len(report.budget_skipped)} for budget; "
+        f"{len(report.guard_skipped)} skipped by the guards, {len(report.budget_skipped)} for budget{for_credit}; "
         f"estimate ${report.estimate_usd:.4f}, confirmed ${confirmed_usd:.2f}, spent ${report.spent_usd:.4f}; {verdict}"
     )
 
@@ -1028,6 +1040,7 @@ def run_conformance(
     results: list[ArmResult] = []
     relations: list[Verdict] = []
     spent = 0.0
+    no_credit: set[str] = set()  # the providers whose account is empty
     with seam:
         for p in admitted:
             arm = p.arm
@@ -1049,6 +1062,19 @@ def run_conformance(
                 else None
             )
             spec = arm_spec(arm, cost_ceiling_usd=remaining, protocol=protocol, **spec_kwargs)
+            provider = provider_for(spec.model or PINNED_MODEL)
+            if provider in no_credit:
+                skipped += (
+                    PlannedArm(
+                        arm,
+                        p.estimate_usd,
+                        refused_by="no_credit",
+                        why=f"the {provider} account has no credit",
+                    ),
+                )
+                if not live and inject is None:
+                    relations.append(probes_relation(spec))
+                continue
             arm_dir = out_dir / spec.name
             if progress is not None:
                 progress(f"{arm.name}: {trials} trial(s) …")
@@ -1072,6 +1098,7 @@ def run_conformance(
             manifest_path = arm_dir / "manifest.json"
             manifest = read_manifest(manifest_path) if manifest_path.exists() else {}
             manifest_spent = float(manifest.get("cost_usd_spent", 0.0))
+            no_credit.update(manifest.get("no_credit") or ())
             spends = [_usage_usd(r.usage or {}, model, spec) for r in records]
             violations = raised + check_records(arm.name, indexed, token_ceiling=token_ceiling)
             violations += check_cost_ceiling(arm.name, spends, remaining)

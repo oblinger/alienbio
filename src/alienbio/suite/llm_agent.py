@@ -579,7 +579,8 @@ def _call_with_retry(
             if is_no_credit(exc, provider):
                 raise ProviderNoCredit(
                     f"the {provider} account has no credit left, or its spend limit is reached "
-                    f"({type(exc).__name__}: {str(exc)[:300]})"
+                    f"({type(exc).__name__}: {str(exc)[:300]})",
+                    provider,
                 ) from exc
             kind = _retry_kind(exc)
             if kind is None:

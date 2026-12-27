@@ -49,6 +49,7 @@ import io
 import itertools
 import json
 import statistics
+import threading
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Collection, Mapping, Optional, Sequence, cast
 
@@ -58,7 +59,7 @@ from .deliberation import DeliberationTrace
 from .dist import Seed
 from .effect_size import cohens_d, welch_t
 from .faults import FlakyProviderThreadError
-from .ops import no_credit_cause
+from .ops import ProviderNoCredit, no_credit_cause
 from .reliability_grid import CellStats, aggregate_cells, two_way_interaction
 from .runner import run as run_trial
 from .stats_summary import mean_confidence_interval
@@ -185,6 +186,18 @@ class ContrastResult:
 
 
 @dataclass(frozen=True)
+class NoCreditStop:
+    """One provider account that ran out of credit during a grid: its refusal
+    (:class:`~alienbio.suite.ops.ProviderNoCredit`) and what was not run
+    because of it. A condition counts once any of its trials was skipped."""
+
+    provider: str
+    message: str
+    trials_skipped: int
+    conditions_skipped: int
+
+
+@dataclass(frozen=True)
 class Provenance:
     """What produced a :class:`ReliabilityMap`: the swept axes, the base seed,
     and the fixed per-condition trial count (Q1 = C: a fixed floor, not a
@@ -198,15 +211,16 @@ class Provenance:
     existing hand-built fixture constructs unchanged.
 
     ``stopped_early`` (M45.5) is ``True`` iff :meth:`MassTrialRunner.run`'s
-    ``stop`` hook fired before the grid finished (e.g. a cost ceiling) —
+    ``stop`` hook fired before the grid finished (e.g. a cost ceiling;
+    ``stopped_by_hook`` is then ``True`` too) or an account ran out of credit —
     the map it produced is built from whatever ``(condition, trial)`` units
     already existed at that point, not the full planned grid. Defaults to
     ``False`` so every existing hand-built fixture constructs unchanged.
 
-    ``no_credit`` is the message of the
-    :class:`~alienbio.suite.ops.ProviderNoCredit` that stopped the grid
-    (``stopped_early`` is then ``True`` too), else ``None``. Not serialized
-    in ``to_json``; the manifest's ``stopped_reason`` says ``no_credit``.
+    ``no_credit`` holds one :class:`NoCreditStop` per account that ran out
+    of credit, in the order they did. Neither it nor ``stopped_by_hook`` is
+    serialized in ``to_json``; the manifest carries both, as ``no_credit``
+    and ``stopped_reason``.
     """
 
     axes: tuple[tuple[str, tuple[Any, ...]], ...]
@@ -214,7 +228,8 @@ class Provenance:
     trials_per_condition: int
     failed_trials: int = 0
     stopped_early: bool = False
-    no_credit: Optional[str] = None
+    stopped_by_hook: bool = False
+    no_credit: tuple[NoCreditStop, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -497,6 +512,7 @@ class MassTrialRunner:
         stop: Optional[Callable[[], bool]] = None,
         concurrency: int = 1,
         trial_indices: Optional[Mapping[str, Sequence[int]]] = None,
+        account_of: Optional[Callable[[Mapping[str, Any]], str]] = None,
     ) -> ReliabilityMap:
         """Run ``trials_per_condition`` seeded trials for every cell of ``axes``.
 
@@ -590,9 +606,16 @@ class MassTrialRunner:
 
         A trial that dies because the provider's account has no credit
         (:class:`~alienbio.suite.ops.ProviderNoCredit`) lands its error
-        record and stops the grid the same way, on every arm: at most
-        ``concurrency`` trials make a refused call. Units ``skip`` reuses
-        still land after either stop, so a resumed map covers the store.
+        record, and no further unit on that account runs; units on other
+        accounts do. ``account_of(dials)`` names the account a unit's calls
+        are billed to (any string two units share exactly when one's refusal
+        means the other's); without it every unit is on one account, so the
+        whole grid stops. The refusal is checked before a unit drafts and
+        again before its episode starts, so only a trial already in its
+        episode when the first refusal comes back can be refused too: at
+        most ``concurrency`` refused calls per account, one a trial. Units
+        ``skip`` reuses still land after either stop, so a resumed map
+        covers the store.
 
         Raises:
             ValueError: ``on_error`` is neither ``"record"`` nor ``"raise"``;
@@ -617,11 +640,34 @@ class MassTrialRunner:
         keys = sorted(condition_grid(axes_tuple), key=lambda k: str(k))
 
         records: list[TrialRecord] = []
-        stopped_early = False
-        no_credit: list[str] = []  # appended to from worker threads; the first is the reason
+        stopped_by_hook = False
+        # Written from worker threads, under the lock: each exhausted
+        # account's first refusal, and the labels of the units it cost.
+        lock = threading.Lock()
+        refusals: dict[str, ProviderNoCredit] = {}
+        unrun: dict[str, list[str]] = {}
 
-        def stopping() -> bool:
-            return bool(no_credit) or (stop is not None and stop())
+        def account(key: ConditionKey) -> str:
+            return "" if account_of is None else account_of({**extra_dials, **dict(key)})
+
+        def out_of_credit(key: ConditionKey, label: str) -> bool:
+            """Whether the unit's account is exhausted; counts the unit as
+            skipped when it is, so a caller that gets ``True`` drops it."""
+            name = account(key)
+            with lock:
+                if name not in refusals:
+                    return False
+                unrun[name].append(label)
+                return True
+
+        def blocked(key: ConditionKey, label: str) -> bool:
+            nonlocal stopped_by_hook
+            if out_of_credit(key, label):
+                return True
+            if stopped_by_hook or (stop is not None and stop()):
+                stopped_by_hook = True
+                return True
+            return False
 
         if not isinstance(concurrency, int) or isinstance(concurrency, bool) or concurrency < 1:
             raise ValueError(f"MassTrialRunner.run: concurrency must be an int >= 1, got {concurrency!r}")
@@ -629,11 +675,11 @@ class MassTrialRunner:
         def run_one(key: ConditionKey, label: str, i: int) -> Optional[TrialRecord]:
             """One ``(condition, trial)`` unit — a pure function of its own seed,
             so it is safe to run on a worker thread. Returns ``None`` when the
-            stop hook is already true at the moment the worker picks the unit
-            up (T051 box 4): a queued-but-unstarted unit then drafts nothing
+            stop hook is already true, or its account out of credit, at the
+            moment the worker picks the unit up (T051 box 4): a queued-but-unstarted unit then drafts nothing
             and spends nothing, so a cost-driven stop overshoots by at most
             the units that were genuinely running when it tripped."""
-            if stopping():
+            if blocked(key, label):
                 return None
             dials = dict(key)
             seed_label = (
@@ -648,6 +694,9 @@ class MassTrialRunner:
             try:
                 world, task = drafter(trial_seed.child("draft"), run_dials)
                 agent = agent_factory(trial_seed.child("agent"), run_dials)
+                # A refusal may have come back while this unit drafted.
+                if out_of_credit(key, label):
+                    return None
                 record = run_trial(world, task, agent, run_dials, trial_seed.child("run"), swept=[n for n, _ in key])
                 return replace(record, condition_key=key)
             except Exception as exc:
@@ -664,7 +713,10 @@ class MassTrialRunner:
                         raise cause from None
                 empty = no_credit_cause(exc)
                 if empty is not None:
-                    no_credit.append(str(empty))
+                    name = account(key)
+                    with lock:
+                        refusals.setdefault(name, empty)
+                        unrun.setdefault(name, [])
                 error = f"{type(exc).__name__}: {exc}"
                 # An exception that carries the trial's own record (TaintError)
                 # lands THAT record — its brief, taint hits and, above all, its
@@ -692,9 +744,7 @@ class MassTrialRunner:
                 )
 
         def land(label: str, i: int, record: Optional[TrialRecord]) -> None:
-            nonlocal stopped_early
             if record is None:
-                stopped_early = True
                 return
             records.append(record)
             if on_trial is not None:
@@ -720,8 +770,7 @@ class MassTrialRunner:
                     if existing is not None:
                         land(label, i, existing)
                         continue
-                if stopped_early or stopping():
-                    stopped_early = True
+                if blocked(key, label):
                     continue  # reused units further on still land
                 land(label, i, run_one(key, label, i))
         else:
@@ -758,8 +807,7 @@ class MassTrialRunner:
                         # Everything finished has landed; what can still overshoot
                         # is the (at most `concurrency`) units genuinely running,
                         # and each of those re-checks the hook as it starts.
-                        if stopped_early or stopping():
-                            stopped_early = True
+                        if blocked(key, label):
                             continue  # reused units further on still land
                         pending.append((label, i, pool.submit(run_one, key, label, i), None))
                         while len([p for p in pending if p[2] is not None and not p[2].done()]) >= concurrency:
@@ -792,7 +840,11 @@ class MassTrialRunner:
             rmap,
             provenance=replace(
                 rmap.provenance,
-                stopped_early=stopped_early or bool(no_credit),
-                no_credit=no_credit[0] if no_credit else None,
+                stopped_early=stopped_by_hook or bool(refusals),
+                stopped_by_hook=stopped_by_hook,
+                no_credit=tuple(
+                    NoCreditStop(exc.provider or name, str(exc), len(unrun[name]), len(set(unrun[name])))
+                    for name, exc in refusals.items()
+                ),
             ),
         )

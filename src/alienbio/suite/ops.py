@@ -47,7 +47,12 @@ class ProviderNoCredit(RuntimeError):
     """The model provider refused a call because the account has no credit (or
     has hit its billing or spend limit). Never sent again: every later call
     would be refused the same way, so a trial it lands in ends and
-    :class:`~alienbio.suite.mass_trial.MassTrialRunner` stops the grid."""
+    :class:`~alienbio.suite.mass_trial.MassTrialRunner` runs no further trial
+    on that account. ``provider`` names whose account it is."""
+
+    def __init__(self, message: str, provider: str | None = None) -> None:
+        super().__init__(message)
+        self.provider = provider
 
 
 def no_credit_cause(exc: BaseException | None) -> ProviderNoCredit | None:

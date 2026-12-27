@@ -192,7 +192,7 @@ from .guards import (  # noqa: F401
     sampling_violation,
     unknown_dials_violation,
 )
-from .providers import provider_access_violation
+from .providers import provider_access_violation, provider_for
 from .cost_conformance import CostBandError, store_conformance, validate_cost_band
 from .report_text import (  # noqa: F401
     _condition_label,
@@ -236,8 +236,12 @@ def run_experiment(
     plus every line earlier resumes moved to ``records.retried.jsonl``); once
     reached the grid stops cleanly (``manifest["stopped_reason"] ==
     "cost_ceiling"``) rather than overspending. A provider account with no
-    credit stops it too (``"no_credit"``): the refused trial is an error
-    record, so a resume retries it once the account is funded. The manifest also carries the
+    credit skips the rest of that provider's trials; scripted trials and
+    other providers' run on. ``stopped_reason`` is then ``"no_credit"``
+    (unless the ceiling stopped the grid as well) and
+    ``manifest["no_credit"]`` says, per provider, how many trials and
+    conditions were skipped. A resume retries the refused trial and runs the
+    skipped ones. The manifest also carries the
     dry-run ``cost_estimate`` (pinned at the start) and the actual
     ``cost_usd_spent``/``usage_totals`` (written at the end).
 
@@ -402,6 +406,12 @@ def run_experiment(
         merged = {**spec.fixed_dials, **dials}
         return DRAFTERS[spec.drafter](seed, merged, **dict(spec.drafter_kwargs))
 
+    def account_of(dials: Mapping[str, Any]) -> str:
+        # Any other kind is its own account: a scripted one makes no call,
+        # and what a registered live one calls is not known here.
+        kind = str(dials.get("agent", spec.agent))
+        return provider_for(dials.get("model") or spec.model or PINNED_MODEL) if kind == "llm" else f"agent {kind}"
+
     agent_factory = _agent_factory_for(spec)
 
     # M45.5 — a running USD total, fed to `stop` below so a sweep with a
@@ -469,6 +479,7 @@ def run_experiment(
             concurrency=spec.concurrency,
             stop=stop,
             trial_indices=planned_indices(spec) if spec.trial_indices is not None else None,
+            account_of=account_of,
         )
     except BaseException:
         # The grid died (a raised trial, a kill, Ctrl-C): record what landed
@@ -502,10 +513,19 @@ def run_experiment(
     manifest["cost_usd_retried"] = retried_usd
     manifest["cost_ceiling_usd"] = spec.cost_ceiling_usd
     manifest["stopped_reason"] = (
-        "no_credit" if rmap.provenance.no_credit is not None
-        else "cost_ceiling" if rmap.provenance.stopped_early
+        "cost_ceiling" if rmap.provenance.stopped_by_hook
+        else "no_credit" if rmap.provenance.no_credit
         else None
     )
+    if rmap.provenance.no_credit:
+        manifest["no_credit"] = {
+            s.provider: {
+                "message": s.message,
+                "trials_skipped": s.trials_skipped,
+                "conditions_skipped": s.conditions_skipped,
+            }
+            for s in rmap.provenance.no_credit
+        }
     manifest["usage_totals"] = usage_totals
     _write_manifest(manifest_path, manifest)
 
@@ -524,7 +544,6 @@ def run_experiment(
     _write_manifest(manifest_path, manifest)
 
     if conformance.verdict == "fail":
-        # The CLI's stop line prints only after a return, so the stop rides here.
         ended = (
             f"the grid stopped early ({manifest['stopped_reason']}) after {manifest['trials_completed']} of "
             f"{manifest['trials_planned']} trials"
@@ -534,7 +553,8 @@ def run_experiment(
             f"{conformance.message} — {ended} and its outputs are in {resolved_out} "
             "(manifest.json cost_conformance); the cost model is off for this spec: set "
             "expected_prompt_tokens / expected_output_tokens / expected_cache_hit_rate from these "
-            "records, or widen the band (`bio suite resume DIR --cost-band X` for this directory)"
+            "records, or widen the band (`bio suite resume DIR --cost-band X` for this directory)",
+            rmap,
         )
     if conformance.verdict == "warn" and say_note is not None:
         say_note(conformance.message)

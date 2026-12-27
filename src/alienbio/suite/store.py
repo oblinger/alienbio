@@ -877,6 +877,9 @@ def _build_manifest(
         "cost_ceiling_history": [spec.cost_ceiling_usd],
         "cost_usd_spent": 0.0,
         "stopped_reason": None,
+        # {provider: {message, trials_skipped, conditions_skipped}} for every
+        # account that ran out of credit; None when none did.
+        "no_credit": None,
         "usage_totals": None,
         # M46.9 — the statistical design, stated before the spend.
         "design": spec.design.to_dict() if spec.design is not None else None,
