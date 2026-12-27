@@ -353,10 +353,10 @@ auto-resolved (priority) — a leg built before it was needed, or deferred and b
 
 ## [ ] M-DOL — DOL build: two independent dials and three providers, up to a pilot gate [1445](ABIO%201445.md) 
 ### [ ] M-DOL.1 — Dial parameters on the relay world [1446](ABIO%201446.md) 
-### [ ] parallel M-DOL.2 — OpenAI and Google providers beside Anthropic [1447](ABIO%201447.md) 
-### [ ] parallel M-DOL.3 — Agent loop: no forced tool call, thinking on, history cached [1448](ABIO%201448.md) 
-### [ ] parallel M-DOL.4 — Scoring: per-action beside all-or-nothing, and a true 50 percent threshold [1449](ABIO%201449.md) 
-### [ ] parallel M-DOL.5 — Run records: turn limit above 107, provider stop reason in every record [1450](ABIO%201450.md) 
+### [x] parallel M-DOL.2 — OpenAI and Google providers beside Anthropic [1447](ABIO%201447.md) 
+### [x] parallel M-DOL.3 — Agent loop: no forced tool call, thinking on, history cached [1448](ABIO%201448.md) 
+### [x] parallel M-DOL.4 — Scoring: per-action beside all-or-nothing, and a true 50 percent threshold [1449](ABIO%201449.md) 
+### [x] parallel M-DOL.5 — Run records: turn limit above 107, provider stop reason in every record [1450](ABIO%201450.md) 
 ### [ ] M-DOL.6 — GATE: pilot evidence before anything below [1451](ABIO%201451.md) 
 ### [ ] M-DOL.7 — After the gate: a second scaffold [1452](ABIO%201452.md) 
 
@@ -365,6 +365,6 @@ auto-resolved (priority) — a leg built before it was needed, or deferred and b
 ## ___
 line:: ABIO Roadmap · 0 ready · [1 on Dan](Roadmap.md#M-Bench%201%20%E2%80%94%20Interactive%20design-session%20workflow%201409%20ABIO%20201409%20md) 
 kind:: roadmap
-status:: waiting 2026-12-26
+status:: waiting 2027-01-03
 next:: (opus) (dan) [[Roadmap#^ABIO-Roadmap-Q1|Roadmap Q1]] is the word; [ABIO1052](ha://Backlog~archive~1000-1999#ARCHIVED~1052~-~M-Bench.3~curriculum~gap~analysis~over~the~worlds~that~exist) and [ABIO1053](ha://Backlog~archive~1000-1999#ARCHIVED~1053~-~M-Bench.4~red-team~the~live~instrument~worlds) landed 2026-10-28, so meanwhile the burn passes run against the code that exists ([1066](ha://Backlog~archive~1000-1999#ARCHIVED~1066~-~Module-doc~pass~findings~the~defects~twelve~writers~found~reading~bio), [1069](ha://Backlog~archive~1000-1999#ARCHIVED~1069~-~Deep~scan~round~4~box~4~over~the~93~src~files~the~2026-10-28~fix~rounds)), and [1048](ha://Backlog~archive~1000-1999#ARCHIVED~1048~-~M-Harden~the~go-ahead~to~build~the~instrument's~own~test~suite)'s yes (given 2026-12-11) released [1054](ha://Backlog~archive~1000-1999#ARCHIVED~1054~-~M-Harden.1~cost-model~conformance~%28H6%29) through [1061](ha://Backlog~archive~1000-1999#ARCHIVED~1061~-~M-Harden.8~close~the~capability~matrix's~own~gaps) (stoked 2026-10-08)
 appears:: ABIO

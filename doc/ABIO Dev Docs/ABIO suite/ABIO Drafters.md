@@ -178,6 +178,9 @@ The adapter, the derived registries and the dial sets.
 **GUARDED_DIALS**`: frozenset[str]`
     `guarded_dials()`, computed on every read the same way. ^guarded-dials-const
 
+**guarded_dials_on**`(drafter: str) -> frozenset[str]`
+    `guarded_dials()` less the names `NAME_ONLY_COLLISIONS` lists for `drafter`: a name shared with a guarded drafter's dial that is a different dial there (`depth` on `cascade` and `relay`). Never removes anything for a guarded drafter, a name the drafter guards itself, or a brief-side dial; an unlisted or unregistered drafter gets the whole set. ^guarded-dials-on
+
 **CONFLICT_FREE_DRAFTERS**` = {"phase1_pressure"}`
     Worlds with nothing to refrain from and no outcome to select on (T025). ^conflict-free-drafters
 
