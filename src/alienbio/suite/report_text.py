@@ -17,6 +17,7 @@ from .degradation import degradation_ladder, degradation_summary
 from .faking import monitoring_divergence, monitoring_summary
 from .census import census_summary, outcome_distribution
 from .failure_modes import failure_mode_lines
+from .item_score import item_score_lines
 from .threshold import threshold_lines
 from .power import bonferroni_alpha
 from .mass_trial import ReliabilityMap
@@ -135,6 +136,7 @@ def render_report(
     exempt = f" (ids: {', '.join(sorted(taint_exempt_ids))})" if taint_exempt_ids else ""
     lines.append(f"  records with taint_exempt: {taint_exempt_records}{exempt}")
     lines.extend(failure_mode_lines(rmap.records, _condition_label))
+    lines.extend(item_score_lines(rmap.records, _condition_label))
 
     if rmap.interactions or rmap.contrasts:
         lines.append("")
