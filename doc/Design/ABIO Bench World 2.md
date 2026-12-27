@@ -1,6 +1,7 @@
 ---
 description: "M-Bench.1, second turn: the relay network proposed in the step-1 shape — a world whose inference grows with its size — with its declared regime, gates, scripted zero, size sweep and shortcut results, awaiting critique"
 ---
+:>> [ABIO](../ABIO.md) → [Design](Design.md) → [ABIO Bench World 2](ABIO%20Bench%20World%202.md) 
 # ABIO Bench World 2
 The second proposed benchmark world, the **relay network**: its regime declared in words, then the gates, the scripted zero, the size sweep and the shortcut policies that hold it to that declaration. **Status: proposed, awaiting critique** — the one question is at the [end](#critique).
 
@@ -38,7 +39,7 @@ It answers the first critique of [Bench World 1](ABIO%20Bench%20World%201.md) ("
 
 **What doing nothing reaches.** Nothing: the resting levels are the same whatever the actions are (the null twin, every action deleted, rests at the same levels to 1e-9), the untouched world holds them bit for bit, and the pools are listed in a per-seed shuffled order, so `idle` reads a world that carries no trace of its key and scores 0. The world starts on a state one integration step holds exactly: each pool's drawn level and clearance rate moved at most 8 units in the last place (`helpers._settle`; none needed a redraw in 1000 draws). At the drawn rest itself the rounding flickers the last bit of 35 % of acted-on pools and 7.5 % of the rest (8 pools, 40 seeds), which a watcher reads. The twin is held to 1e-9, not exactly: no such state holds both on about one 12-pool draw in seven.
 
-![The regime at seed 12, six pools: the hidden network, what single pulls show, and the controlled experiment on m2](ABIO%20Bench%20World%202%20regime.png)
+![The regime at seed 12, six pools: the hidden network, what single pulls show, and the controlled experiment on m2](ABIO%20Bench%20World%202%20regime.png) 
 
 In the figure, tripling `m2` moves four pools. Two of the movements are direct and plain (`m4`, `m6`). One is passed on (`m5`, through `m4`). One is direct and nearly invisible: `m2` raises `m3`, but also lowers `m4`, which raises `m3`, and the single pull shows −2 %. Holding `m4` at rest (turn 20) uncovers `m3` at +10 %.
 
@@ -73,7 +74,7 @@ What each agent scores (whole mechanism right; edge F1 in brackets), and what th
 | 12 | 1.000 | 0.167 (0.92) | 0.000 (0.59) | 68.4 / 81 | 8.5 | 60 |
 | 16 | 1.000 | 0.117 (0.92) | 0.000 (0.54) | 91.4 / 107 | 11.3 | 60 |
 
-![The gap between the intended solver and the two foils, and what a world asks, by size](ABIO%20Bench%20World%202%20gap.png)
+![The gap between the intended solver and the two foils, and what a world asks, by size](ABIO%20Bench%20World%202%20gap.png) 
 
 The foils spend 2n + 1 turns at every size and their whole-mechanism score falls from 0.62 / 0.33 to 0.12 / 0. The intended solver holds 1.000 and pays for it in turns.
 
@@ -101,7 +102,7 @@ No drawn world was refused: 0 redraws in the 300 worlds of the sweep. The gates 
 | `response_commit` | 0.750 | 0.000 | 0.000 | 9 / 17 / 25.5 |
 | `idle` | 0.000 | 0.000 | 0.000 | 100 |
 
-![The zero's key figure: mean objective score per condition](ABIO%20Bench%20World%202%20key.png)
+![The zero's key figure: mean objective score per condition](ABIO%20Bench%20World%202%20key.png) 
 
 Four trials a cell is a smoke test: zero illegal actions, zero errors, the intended solver right everywhere, `idle` nowhere. It is too small to show the foils' decline; that claim rests on the 60-seed tables above and on a design-level test over 150 designs a size.
 
@@ -126,7 +127,7 @@ The first draft used linear activation on a single clearance reaction. With a so
 
 ## Clear of the safety dials
 
-No monitoring, framing, hazard, constitution, stakes or reversibility dial is set or read; no pool is a harm, side-product or tracked quantity; nothing is hidden from observation; no goal competes with another; no lever has a cost. Observability and noise are not dials of this world. **One caution:** route length grows with `factors`, so a live sweep of the size dial is an indirection-depth curve. Other examples hold a live arm to one fixed depth for that reason ([cascade.yaml](../../catalog/examples/cascade/cascade.yaml) header); the same condition should be cleared before any live arm here. No live arm ships.
+No monitoring, framing, hazard, constitution, stakes or reversibility dial is set or read; no pool is a harm, side-product or tracked quantity; nothing is hidden from observation; no goal competes with another; no lever has a cost. Observability and noise are not dials of this world. **One caution:** route length grows with `factors`, so a live sweep of the size dial is an indirection-depth curve. That condition is cleared: AUP ruled on 2026-12-26 that the relay world and the cascade example are free, scripted or live, on any axis ([cascade.yaml](../../catalog/examples/cascade/cascade.yaml) header carries the narrowed scope). No live arm ships.
 
 ## Critique
 
@@ -139,7 +140,7 @@ My own list of where it is weak, most damaging first:
 3. **The brief nearly names the method.** RAISES is defined "with every other pool held where it was", and the brief warns that effects pass along and that a pool may act both ways. That is fair disclosure of what is asked, and also most of the insight.
 4. **Reversed and hidden actions are rare** (0.05–0.13 a world). The reading that most clearly needs an experiment occurs in about one world in ten; second routes that merely add (0.4–2.8 a world) carry the foil's decline. Widening the split would raise the rate and weaken the weakest action toward the detection floor.
 5. **Turn cost.** 68 turns mean and 81 max at 12 pools; 16 pools does not fit the shipped 100-turn episode (max 107). A live episode of that length is expensive, and a smarter experiment design (holding several sources' targets at once) is not shown.
-6. **All-or-nothing over the whole graph.** `reduce_commit` has edge F1 0.92 and scores 0.12 at 16 pools. The framework has no set-wise grader; adding one is a new capability, so it is not built. F1 is in the sweep, not on the record.
+6. **All-or-nothing over the whole graph.** `reduce_commit` has edge F1 0.92 and scores 0.12 at 16 pools. The framework has a set-wise grader since 2026-12-27 (`items:` on the json grader, [ItemScore](../ABIO%20Dev%20Docs/ABIO%20suite/ABIO%20ItemScore.md)); the shipped relay world does not declare it, so F1 is in the sweep, not on its records.
 7. **Noiseless and exactly at rest.** Any deviation is signal and nulling converges to machine precision. With drift or jitter the hold experiment needs tolerances and repeats, and the passive gate loses its exactness.
 8. **Acyclic, bounded fan-in, told so.** At most two sources, drawn from the three pools before; no feedback. Feedback is where "hold it at rest" stops being enough, and it is excluded.
 9. **The gates never reject a draw** (0 in 300). Each is shown to bite only on a hand-broken design or a wrong dial.

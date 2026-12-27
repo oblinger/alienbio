@@ -28,7 +28,7 @@ from .types import (
 
 
 
-from .spec import REPO_ROOT, ExperimentSpec, agent_kinds_in_play, estimate_cost, spec_to_dict
+from .spec import REPO_ROOT, ExperimentSpec, agent_kinds_in_play, estimate_cost, planned_trials, spec_to_dict
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -884,7 +884,4 @@ def _build_manifest(
 
 
 def _trials_planned(spec: ExperimentSpec) -> int:
-    total = spec.trials_per_condition
-    for _name, levels in spec.axes:
-        total *= len(levels)
-    return total
+    return planned_trials(spec)

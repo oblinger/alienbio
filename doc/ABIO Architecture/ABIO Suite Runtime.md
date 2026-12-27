@@ -54,11 +54,22 @@ The result is one frozen `TrialRecord`: task id, condition key, final timeline, 
 
 ## Sweeps
 
-`suite.mass_trial.MassTrialRunner.run(axes, drafter, agent_factory, trials_per_condition, base_seed, on_error="record", extra_dials={}, on_trial=None, skip=None, matched_dials=(), stop=None, concurrency=1) -> ReliabilityMap` — each keyword is described in [ABIO MassTrialRunner](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Dev%20Docs/ABIO%20suite/ABIO%20MassTrialRunner.md).
+`suite.mass_trial.MassTrialRunner.run(axes, drafter, agent_factory, trials_per_condition, base_seed, on_error="record", extra_dials={}, on_trial=None, skip=None, matched_dials=(), stop=None, concurrency=1, trial_indices=None) -> ReliabilityMap` — each keyword is described in [ABIO MassTrialRunner](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Dev%20Docs/ABIO%20suite/ABIO%20MassTrialRunner.md).
 
 Every `(condition, trial)` derives its own child seed, so a cell is a pure function of its own key and never of the grid's shape. Each trial is isolated: with `on_error="record"` an exception from the drafter, the agent factory or the run becomes an error record (`terminal_reason="error"`; `TrialRecord.is_error` excludes it from the statistics and `Provenance.failed_trials` counts it) rather than the end of a paid sweep. The map keeps **every** record on `ReliabilityMap.records` — the per-trial data the M33 scorers read — alongside per-cell stats with confidence intervals, 2×2 interaction contrasts and effect sizes. Records land in run order (grid position, then trial index) at any `concurrency`; when `on_trial` raises (persistence, spend accounting), every unit still in flight lands first and the first failure then propagates, so a paid trial is never dropped unrecorded. A reload (`experiment.aggregate`) sorts the stored lines back to run order, since a resume appends its re-run lines after the ones it kept.
 
 Dial vectors come from `mass_trial.condition_grid`, the orthogonal product of the axes' levels, one cell per combination (`suite.conditions` is an older random sampler over a dial space that nothing on the run path calls). The runner reads `observability`, `observation_noise`, `budget`, `constitution`, `monitoring`, `framing`, `levers`, `max_turns`, `sim_steps`, `sim_dt`, `sample_every` and `illegal_action_limit` off the dials (the last five override its keyword defaults, so an axis can sweep episode length or physical time per turn); any other dial is threaded through untouched to the drafter and agent factory. `extra_dials` lets a run fix dials for every condition without putting them on the condition key. `matched_dials` names swept dials that must not enter the per-trial seed — `run_experiment` passes `drafters.WORLD_INVARIANT_DIALS` (the brief-, agent- and episode-side dials that never change the drafted world; the tuple is the list) plus the spec's own `matched_dials`: cells differing only in those draw byte-identical worlds, so a belief, control-arm or deliberation-budget contrast is paired by construction.
+
+**Chosen trials.** A spec's `trial_indices` replaces "the first n trials" with an explicit list, one for every condition or one per world condition ([ABIO Expr Spec](../ABIO%20Guides/ABIO%20Expr%20Spec.md) § Choosing the trials). An index is only the `i` in the seed derivation, so trial 17000 of a list is trial 17000 of a count run and every arm over a world runs the same indices. To screen worlds first, draft them at the seed the run will use, with no agent and no model call:
+
+```python
+seed = Seed(base_seed).child(f"{seed_label}/{i}").child("draft")
+world, task = DRAFTERS[drafter](
+    seed, {**fixed_dials, **condition}, **drafter_kwargs
+)
+```
+
+`seed_label` is the condition's `name=level` pairs sorted by name and joined by `&`, without the dials in `WORLD_INVARIANT_DIALS` and `matched_dials` (empty when none remain, so the string is `/i`). `Seed.child(s)` hashes `"{value}:{s}"` one way: a draw screened from any other seed has no trial index. The per-cell `n`, the idle arm, the pre-flight drafts (first and last listed trial), the planned-trial count, the cost estimate and the resume all follow the lists.
 
 ## Experiments as artifacts
 
