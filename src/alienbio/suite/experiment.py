@@ -167,6 +167,7 @@ from .store import (  # noqa: F401
     _encode_float,
     _git_info,
     _json_safe,
+    _model_axis_levels,
     _trials_planned,
     _usage_usd,
     _utc_now_iso,
@@ -190,6 +191,7 @@ from .guards import (  # noqa: F401
     sampling_violation,
     unknown_dials_violation,
 )
+from .providers import provider_access_violation
 from .cost_conformance import CostBandError, store_conformance, validate_cost_band
 from .report_text import (  # noqa: F401
     _condition_label,
@@ -252,8 +254,9 @@ def run_experiment(
             misplaced dials, the declared surface, the sampling regime, the
             W2 chain lag, the brief-side and agent dials, an unpriced model
             level, a condition whose world or brief refuses to draft, or a
-            resume against an unreadable or drifted manifest — all before
-            anything is drafted for the run or spent.
+            resume against an unreadable or drifted manifest; or an OpenAI
+            or Google model has no key in the environment or no SDK
+            installed — all before anything is drafted for the run or spent.
         FileExistsError: ``out_dir`` already holds ``records.jsonl`` and
             ``resume`` is ``False`` (never silently overwrite a paid run).
         CostBandError: the finished run's actual spend per llm trial lies
@@ -266,6 +269,11 @@ def run_experiment(
     flight = preflight(spec, out_dir=out_dir, resume=resume)
     if flight.refusal is not None:
         raise flight.refusal
+    # Not a preflight check: ``--dry`` needs no key.
+    if "llm" in agent_kinds_in_play(spec):
+        no_access = provider_access_violation(_model_axis_levels(spec) or [spec.model or PINNED_MODEL])
+        if no_access is not None:
+            raise ValueError(f"run_experiment: {no_access}")
     # T091 Y7 — ``notes`` (default: ``progress``) takes what a passing check
     # wants said (the re-drafted pre-stamp store), so the CLI can print it
     # without ``-v``.

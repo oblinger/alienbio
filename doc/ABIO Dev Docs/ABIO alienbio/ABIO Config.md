@@ -33,7 +33,7 @@ Every function re-reads the file on each call; nothing is cached. The paths are 
     `CONFIG_DIR / "config.yaml"`, `CONFIG_DIR = ~/.config/alienbio`; `get_config_path()` returns it. No environment variable overrides it; tests patch the constants. ^config-file
 
 **PROVIDER_ENV_VARS**`: dict[str, list[str]]`
-    `anthropic`: `ANTHROPIC_API_KEY`, `ALIENBIO_ANTHROPIC_API_KEY`; `openai` and `google` the same shape. ^provider-env-vars
+    `anthropic`: `ANTHROPIC_API_KEY`, `ALIENBIO_ANTHROPIC_API_KEY`; `openai` the same shape; `google`: `GOOGLE_API_KEY`, `GEMINI_API_KEY`, `ALIENBIO_GOOGLE_API_KEY`. ^provider-env-vars
 
 **DEFAULT_CONFIG**`: dict`
     `{"api_keys": {}}`. Never mutated: every reader gets a deep copy. ^default-config
@@ -48,7 +48,7 @@ Every function re-reads the file on each call; nothing is cached. The paths are 
     `load_config()`. ^get-config
 
 **get_api_key**`(provider: str) -> Optional[str]`
-    The first non-empty of: the provider's `PROVIDER_ENV_VARS` in order, `ALIENBIO_<PROVIDER>_API_KEY`, then `api_keys[provider]` in the file; `None` when none is set. For the three listed providers the second step repeats a name already in the first. § [Key resolution](#key-resolution). ^get-api-key
+    The first non-empty of: the provider's `PROVIDER_ENV_VARS` in order, `ALIENBIO_<PROVIDER>_API_KEY`, then `api_keys[provider]` in the file; `None` when none is set. For the three listed providers the second step repeats a name already in the first. § [Key resolution](#key-resolution). `env_api_key(provider)` is the environment half alone, which is all the OpenAI and Google agents read ([ABIO Providers](../ABIO%20suite/ABIO%20Providers.md)). ^get-api-key
 
 **set_api_key**`(provider: str, key: str) -> None`
     Loads, sets `api_keys[provider]`, saves the whole merged dict, defaults included. ^set-api-key

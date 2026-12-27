@@ -197,7 +197,7 @@ A frozen dataclass: the dry-run price of a spec's grid, built only by [estimate_
 
 
 ## spec Interface
-The module-level functions. A spec's fields are validated in one place, `ExperimentSpec.__post_init__`, for both forms; `spec_from_dict` builds through it, and the YAML head, `bio suite resume` and `aggregate` all build through it. `experiment.py` re-exports these and the private helpers `require_pinned_model` (also called by the `llm` agent factory per trial) and `_validate_matched_dials`; `expr_experiment.py` imports `default_expected_turns` so `spec_to_text` can tell a stated `expected_turns` from a derived one. No `__all__`.
+The module-level functions. A spec's fields are validated in one place, `ExperimentSpec.__post_init__`, for both forms; `spec_from_dict` builds through it, and the YAML head, `bio suite resume` and `aggregate` all build through it. `experiment.py` re-exports these and the private helpers `require_pinned_model` (a dated id, one in `DOCUMENTED_MODEL_IDS`, or one in the recorded snapshot; also called by the `llm` agent factory per trial) and `_validate_matched_dials`; `expr_experiment.py` imports `default_expected_turns` so `spec_to_text` can tell a stated `expected_turns` from a derived one. No `__all__`.
 
 | spec | |
 | --- | --- |
@@ -294,7 +294,7 @@ The factory-dial refusal exists because the guards and the estimate read the spe
 | models | every `model` axis level with an equal share of the trials, else `spec.model`, else `PINNED_MODEL` (T051 box 4) |
 | cache | `expected_cache_hit_rate` of input at 10% of the input price |
 
-`P` is `expected_prompt_tokens`, `T` is `expected_turns`. Each rule reads high where the true count is unknown. `price_for` raises for a level with no published price unless `price_usd_per_mtok` prices it, a pair override beside a published model refuses (a published price is never replaced), and since the `price` check is `estimate_cost(spec)`, an unpriced level refuses before anything is drafted, not mid-grid after a paid call. `bio suite run --dry` prints `estimated cost: $… for N llm trials x T turns — <formula>`, or `$0.00, no llm arm`, or `unavailable (pricing refused above)`, then the ceiling. The estimate is advisory; spend is stopped only by `cost_ceiling_usd` at run time.
+`P` is `expected_prompt_tokens`, `T` is `expected_turns`. Each rule reads high where the true count is unknown. `price_for` raises for a level with no published price unless `price_usd_per_mtok` prices it, a pair override beside a published model refuses (a published price is never replaced), and since the `price` check is `estimate_cost(spec)`, an unpriced level refuses before anything is drafted, not mid-grid after a paid call. For a model with a long-prompt rate, the share of turns whose expected prompt passes the threshold is priced at that rate, and the formula says so. `bio suite run --dry` prints `estimated cost: $… for N llm trials x T turns — <formula>`, or `$0.00, no llm arm`, or `unavailable (pricing refused above)`, then the ceiling. The estimate is advisory; spend is stopped only by `cost_ceiling_usd` at run time.
 
 
 

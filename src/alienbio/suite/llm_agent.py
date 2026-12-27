@@ -97,17 +97,53 @@ PROVIDER_FIXED_SAMPLING = "provider-fixed"
 #: stdlib) without ever actually sleeping.
 _sleep = time.sleep
 
-#: Published Anthropic API list prices (USD per million tokens, input/output)
-#: for the pinned model ids this repo runs, as of those generations' release
-#: (M45.5). A model absent here has no known price — :func:`price_for` raises
-#: rather than guess, unless the caller supplies an explicit override.
+#: Published API list prices (USD per million tokens, input/output) for the
+#: pinned model ids this repo runs (M45.5; the OpenAI, Google and Haiku 5.5
+#: rows read from the providers' pricing pages 2026-12-26). A model absent
+#: here has no known price — :func:`price_for` raises rather than guess,
+#: unless the caller supplies an explicit override.
 MODEL_PRICES_USD_PER_MTOK: Mapping[str, tuple[float, float]] = {
     "claude-sonnet-5": (2.0, 10.0),
     "claude-opus-5": (5.0, 25.0),
     "claude-sonnet-4-5-20250929": (3.0, 15.0),
     "claude-opus-4-5-20251101": (5.0, 25.0),
     "claude-haiku-4-5-20251001": (1.0, 5.0),
+    "claude-haiku-5-5": (0.10, 0.50),
+    "gpt-6-luna": (0.10, 0.50),
+    "gpt-6.1-terra": (1.0, 5.0),
+    "gpt-6.2-sol": (2.0, 10.0),
+    "gpt-6.3-astra": (8.0, 40.0),
+    "gemini-4-carbon": (4.0, 20.0),
+    "gemini-4-neon": (3.0, 15.0),
+    "gemini-4-hydrogen": (1.50, 7.50),
 }
+
+#: ``model -> (prompt tokens, (input, output))``: a call whose whole prompt,
+#: cached tokens included, is longer than the first number is billed at the
+#: second pair throughout. A model absent here has one price.
+LONG_PROMPT_PRICES: Mapping[str, tuple[int, tuple[float, float]]] = {
+    "claude-haiku-5-5": (100_000, (0.50, 2.50)),
+    "gpt-6-luna": (272_000, (0.20, 0.75)),
+    "gpt-6.1-terra": (272_000, (2.0, 7.50)),
+    "gpt-6.2-sol": (272_000, (4.0, 15.0)),
+    "gpt-6.3-astra": (272_000, (16.0, 60.0)),
+}
+
+#: Undated ids the provider's own model page lists as the model's one API id
+#: (read 2026-12-26), which no recorded ``models.list`` snapshot holds yet.
+#: The model string each reply returns is on the record beside the id sent.
+DOCUMENTED_MODEL_IDS: frozenset[str] = frozenset(
+    {
+        "claude-haiku-5-5",
+        "gpt-6-luna",
+        "gpt-6.1-terra",
+        "gpt-6.2-sol",
+        "gpt-6.3-astra",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+    }
+)
 
 #: T016 — the recorded ``models.list`` snapshot: ``model id -> created_at``
 #: (ISO date), refreshed by ``bio suite models``. An UNDATED id (the Claude 5
@@ -209,7 +245,8 @@ def cost_usd(
     """USD cost of one call's token counts at ``price`` = ``(input, output)`` USD/MTok.
 
     Cache-read tokens are priced at 10% of the input rate and cache-write
-    tokens at 125% of the input rate — Anthropic's published cache ratios.
+    tokens at 125% of it: exact for ``claude-haiku-5-5`` and ``gpt-6-luna``,
+    and never low for the others (several read their cache at 5% or less).
     """
     input_price, output_price = price
     total = (
@@ -219,6 +256,32 @@ def cost_usd(
         + cache_write_tokens * input_price * 1.25
     )
     return total / 1_000_000.0
+
+
+def usage_cost_usd(usage: Mapping[str, Any], model: str, override: Optional[PriceOverride] = None) -> float:
+    """USD of a record's (or meter's) ``usage`` on ``model``: the token
+    totals at its price, with each ``per_call`` entry whose prompt is over
+    the model's long-prompt threshold (:data:`LONG_PROMPT_PRICES`) billed at
+    the long-prompt rate instead."""
+
+    def cost(tokens: Mapping[str, Any], price: tuple[float, float]) -> float:
+        return cost_usd(
+            tokens.get("input_tokens", 0),
+            tokens.get("output_tokens", 0),
+            price,
+            cache_read_tokens=tokens.get("cache_read_tokens", 0),
+            cache_write_tokens=tokens.get("cache_write_tokens", 0),
+        )
+
+    price = price_for(model, override)
+    usd = cost(usage, price)
+    if model in LONG_PROMPT_PRICES:
+        threshold, long_price = LONG_PROMPT_PRICES[model]
+        for call in usage.get("per_call", ()):
+            prompt = sum(call.get(k, 0) for k in ("input_tokens", "cache_read_tokens", "cache_write_tokens"))
+            if prompt > threshold:
+                usd += cost(call, long_price) - cost(call, price)
+    return usd
 
 
 #: Row 1459 — the normalised stop reasons, one vocabulary for every provider.
@@ -421,6 +484,21 @@ def _retry_kind(exc: BaseException) -> Optional[str]:
     return None
 
 
+#: The longest a provider's ``retry-after`` header is honoured for.
+MAX_RETRY_AFTER_S = 60.0
+
+
+def _retry_after_s(exc: BaseException) -> float:
+    """The seconds the provider asked to wait (its ``retry-after`` header),
+    at most :data:`MAX_RETRY_AFTER_S`; ``0`` when it named none."""
+    headers = getattr(getattr(exc, "response", None), "headers", None)
+    try:
+        wait = float(headers.get("retry-after")) if headers is not None else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+    return min(wait, MAX_RETRY_AFTER_S) if wait > 0 else 0.0
+
+
 def _call_with_retry(
     create: Callable[[], Any],
     meter: Optional[UsageMeter],
@@ -434,7 +512,8 @@ def _call_with_retry(
     Every retried attempt appends a ``{"kind", "attempt", "wait_s",
     "message"}`` event — to ``meter.events`` when a meter is given, else
     logged (never swallowed silently). Backoff is ``backoff_s * 2**(attempt
-    - 1)``, slept through the module-level :data:`_sleep` indirection. Any
+    - 1)``, or the provider's ``retry-after`` when longer, slept through the
+    module-level :data:`_sleep` indirection. Any
     exception NOT matched by :func:`_retry_kind` propagates immediately;
     after ``max_attempts`` total attempts the last exception is re-raised.
     ``replaying`` (a cassette replay answering recorded 429/529s) records
@@ -447,7 +526,7 @@ def _call_with_retry(
             kind = _retry_kind(exc)
             if kind is None:
                 raise
-            wait_s = backoff_s * 2 ** (attempt - 1)
+            wait_s = max(backoff_s * 2 ** (attempt - 1), _retry_after_s(exc))
             event = {
                 "kind": kind,
                 "attempt": attempt,
@@ -928,6 +1007,9 @@ ACTION_INPUT_SCHEMA: dict[str, Any] = {
     },
     "required": ["type"],
 }
+
+#: The ``emit_action`` tool's description, one text for every provider.
+EMIT_ACTION_DESCRIPTION = "Emit your next action for this turn as a structured object. Exactly one call per turn."
 
 _FENCE_RE = re.compile(r"```(?:json|JSON)?\s*(.*?)```", re.DOTALL)
 
@@ -1808,6 +1890,8 @@ def default_anthropic_llm_fn(
         import anthropic  # type: ignore[import-not-found]
 
         client = anthropic.Anthropic(api_key=api_key)
+        # The SDK's own silent retries are off: every resend is counted here.
+        client.max_retries = 0
 
     tool_kwargs: dict[str, Any] = {}
     if structured:
@@ -1815,10 +1899,7 @@ def default_anthropic_llm_fn(
             "tools": [
                 {
                     "name": "emit_action",
-                    "description": (
-                        "Emit your next action for this turn as a structured "
-                        "object. Exactly one call per turn."
-                    ),
+                    "description": EMIT_ACTION_DESCRIPTION,
                     "input_schema": ACTION_INPUT_SCHEMA,
                 }
             ],

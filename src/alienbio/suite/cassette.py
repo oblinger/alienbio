@@ -68,8 +68,11 @@ from typing import Any, Callable, Iterator, Mapping, Optional
 
 from .drafters import CONFLICT_FREE_ADMITTED_DIALS, CONFLICT_FREE_DRAFTERS, guarded_dials, guarded_drafters
 from .guards import _phase1_variants_in_play, dials_in_play
+from .llm_agent import PINNED_MODEL
 from .phase1_gen import PHASE1_DOWN_VARIANTS
+from .providers import ANTHROPIC, provider_for
 from .spec import REPO_ROOT, ExperimentSpec, agent_kinds_in_play, source_relpath, spec_to_dict, with_source
+from .store import _model_axis_levels
 
 #: The ``format`` string every cassette carries.
 CASSETTE_FORMAT = "alienbio-cassette"
@@ -86,14 +89,13 @@ UNCOMPARED_RECORD_FIELDS: frozenset[str] = frozenset({"wall_time_s"})
 
 #: Field names that would carry a credential; none may appear anywhere in a cassette.
 AUTH_FIELD_NAMES: frozenset[str] = frozenset(
-    {"api_key", "api-key", "x-api-key", "authorization", "anthropic-api-key", "proxy-authorization"}
+    {"api_key", "api-key", "x-api-key", "authorization", "anthropic-api-key", "x-goog-api-key", "proxy-authorization"}
 )
 
-#: An Anthropic key's shape.
-_KEY_PATTERN = re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}")
-
-#: The environment variables a key is read from (``config.get_api_key``).
-_KEY_ENV_VARS: tuple[str, ...] = ("ANTHROPIC_API_KEY", "ALIENBIO_ANTHROPIC_API_KEY")
+#: The shape of an Anthropic, OpenAI or Google key.
+_KEY_PATTERN = re.compile(
+    r"sk-ant-[A-Za-z0-9_\-]{8,}|(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_\-]{32,}|AIza[A-Za-z0-9_\-]{30,})"
+)
 
 
 class CassetteError(ValueError):
@@ -123,6 +125,9 @@ def cassette_violation(spec: ExperimentSpec) -> Optional[str]:
             f"{spec.name}: claims registration {spec.registration!r} — a cassette is model text committed to a "
             "public repository, and a registered substrate's transcript never goes there (row 1059 Q1 = A)"
         )
+    others = [m for m in _model_axis_levels(spec) or [spec.model or PINNED_MODEL] if provider_for(m) != ANTHROPIC]
+    if others:
+        return f"{spec.name}: model(s) {others} — cassettes hold Anthropic calls only"
     if spec.drafter in guarded_drafters():
         return f"{spec.name}: drafter {spec.drafter!r} is a guarded world; cassettes come only from unguarded worlds"
     down = sorted(_phase1_variants_in_play(spec) & PHASE1_DOWN_VARIANTS)
@@ -430,7 +435,8 @@ def activate(session: CassetteSession) -> Iterator[CassetteSession]:
 def _known_keys() -> list[str]:
     from .. import config
 
-    keys = [os.environ.get(v) for v in _KEY_ENV_VARS] + [config.get_api_key("anthropic")]
+    keys = [os.environ.get(v) for names in config.PROVIDER_ENV_VARS.values() for v in names]
+    keys += [config.get_api_key(provider) for provider in config.PROVIDER_ENV_VARS]
     return [k for k in keys if k and len(k) >= 8]
 
 

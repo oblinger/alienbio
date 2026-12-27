@@ -127,6 +127,7 @@ PROVIDER_ERROR_CLASSES: frozenset[str] = frozenset(
         "ServiceUnavailableError",
         "OverloadedError",
         "DeadlineExceededError",
+        "ProviderResponseFailed",
     }
 )
 

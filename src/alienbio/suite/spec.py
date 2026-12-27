@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, Literal, Mapping, Optional, Sequence, Union, cast
 
 
-from .llm_agent import MODEL_PRICES_USD_PER_MTOK, PINNED_MODEL, PROVIDER_FIXED_SAMPLING, cost_usd, validate_output_budget, load_models_snapshot, price_for
+from .llm_agent import DOCUMENTED_MODEL_IDS, LONG_PROMPT_PRICES, MODEL_PRICES_USD_PER_MTOK, PINNED_MODEL, PROVIDER_FIXED_SAMPLING, cost_usd, validate_output_budget, load_models_snapshot, price_for
 from .power import PowerDesign
 from .trial import frozen_value
 
@@ -844,20 +844,22 @@ _DATED_MODEL_RE = re.compile(r".*-\d{8}$")
 def require_pinned_model(model: Any, snapshot: Optional[Mapping[str, str]] = None) -> None:
     """M45.11 / T016 — a run's model id must be a pinned generation, never a
     floating alias, so two runs that name the same id ran the same model.
-    Pinned means: not ``-latest``, and either a dated id (``-YYYYMMDD``) or an
-    undated id present in the recorded ``models.list`` snapshot
+    Pinned means: not ``-latest``, and either a dated id (``-YYYYMMDD``), an
+    id the provider documents as the model's one id
+    (:data:`~alienbio.suite.llm_agent.DOCUMENTED_MODEL_IDS`), or an undated
+    id present in the recorded ``models.list`` snapshot
     (:func:`~alienbio.suite.llm_agent.load_models_snapshot`; refresh with
     ``bio suite models``), whose ``created_at`` the manifest then records.
 
     Raises:
         ValueError: ``model`` is not a string, ends in ``-latest``, or is
-            neither dated nor in the snapshot.
+            neither dated, documented nor in the snapshot.
     """
     if not isinstance(model, str) or not model:
         raise ValueError(f"experiment spec: model must be a non-empty string, got {model!r}")
     if model.endswith("-latest"):
         raise ValueError(f"experiment spec: model {model!r} is a floating alias — pin a generation (e.g. {PINNED_MODEL!r}) so the run is reproducible")
-    if _DATED_MODEL_RE.match(model):
+    if _DATED_MODEL_RE.match(model) or model in DOCUMENTED_MODEL_IDS:
         return
     known = snapshot if snapshot is not None else load_models_snapshot()
     if model not in known:
@@ -1010,6 +1012,19 @@ def _bury_tokens(spec: ExperimentSpec) -> float:
     return sum(values) / len(values)
 
 
+def _long_prompt_shares(threshold: float, prompt_tokens: int, turns: int, memories: Sequence[Any]) -> tuple[float, float]:
+    """The share of main-line input tokens, and of turns, whose expected
+    prompt is over ``threshold`` — :func:`estimate_cost`'s own growth rule
+    (half a prompt per remembered turn), over every ``memory`` level."""
+    prompts = [
+        prompt_tokens * (1 + min(t, 0 if memory == "none" else turns if memory == "full" else memory) / 2)
+        for memory in memories
+        for t in range(turns)
+    ]
+    over = [p for p in prompts if p > threshold]
+    return sum(over) / sum(prompts), len(over) / len(prompts)
+
+
 def estimate_cost(spec: ExperimentSpec) -> CostEstimate:
     """Project ``spec``'s USD cost from its grid shape alone — no trial runs.
 
@@ -1154,6 +1169,22 @@ def estimate_cost(spec: ExperimentSpec) -> CostEstimate:
                 "price_usd_per_mtok: {<model_id>: [input, output]}"
             )
     prices = {m: price_for(m, spec.price_usd_per_mtok) for m in models}
+    # A model with a long-prompt rate is priced at it for the main-line turns
+    # whose prompt passes the threshold; the shares carry over to the probe
+    # and summarizer calls.
+    long_shares = {
+        m: _long_prompt_shares(LONG_PROMPT_PRICES[m][0] - bury, prompt_tokens, turns, memory_axis or (spec.memory,))
+        for m in models
+        if m in LONG_PROMPT_PRICES
+    }
+    base_prices = prices
+    prices = dict(prices)
+    for m, (input_share, output_share) in long_shares.items():
+        low, high = base_prices[m], LONG_PROMPT_PRICES[m][1]
+        prices[m] = (
+            low[0] + (high[0] - low[0]) * input_share if input_share else low[0],
+            low[1] + (high[1] - low[1]) * output_share if output_share else low[1],
+        )
     # M45.19 — the fixed system prefix (directive + brief) is cacheable; a
     # pilot-measured hit rate moves that share of the input from full price
     # to the cache-read rate (cost_usd prices cache reads at 10%).
@@ -1173,10 +1204,14 @@ def estimate_cost(spec: ExperimentSpec) -> CostEstimate:
 
     cache_desc = f", cache hit {hit:.0%}" if hit else ""
     if len(models) == 1:
-        price = prices[models[0]]
+        price = base_prices[models[0]]
         price_desc = f"@ ${price[0]}/${price[1]} per MTok"
     else:
-        price_desc = "@ " + " + ".join(f"{m} ${prices[m][0]}/${prices[m][1]}" for m in models) + f" per MTok, {len(models)} equal shares"
+        price_desc = "@ " + " + ".join(f"{m} ${base_prices[m][0]}/${base_prices[m][1]}" for m in models) + f" per MTok, {len(models)} equal shares"
+    for m, (input_share, _) in long_shares.items():
+        if input_share:
+            high = LONG_PROMPT_PRICES[m][1]
+            price_desc += f" ({m}: {input_share:.0%} of input at the long-prompt rate ${high[0]}/${high[1]})"
     calls_desc = f", {calls_per_trial} calls/trial incl. " + " + ".join(extra_desc) if extra_desc else ""
     formula = (
         f"{llm_trials} llm_trials x ({turns} turns, memory={memory_desc}{calls_desc}: "

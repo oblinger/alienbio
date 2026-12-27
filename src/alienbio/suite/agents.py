@@ -373,7 +373,8 @@ def llm_agent_factory(
 
     Importing/constructing ``LLMAgent`` is lazy (inside the returned
     factory), so naming ``"llm"`` only fails once a trial is actually about
-    to run without a key (``default_anthropic_llm_fn`` raises then).
+    to run without a key (the provider fn raises then). The model id
+    picks the provider (:func:`~alienbio.suite.providers.provider_llm_fn`).
     """
 
     def factory(seed: Seed, dials: Mapping[str, Any]) -> Agent:
@@ -381,9 +382,9 @@ def llm_agent_factory(
             PROVIDER_DEFAULT_MAX_TOKENS,
             LLMAgent,
             UsageMeter,
-            default_anthropic_llm_fn,
             validate_agent_config,
         )
+        from .providers import provider_llm_fn
 
         # M46.8: a ``model`` axis level overrides the spec's model per trial,
         # so two generations run inside one grid under identical world seeds.
@@ -403,7 +404,7 @@ def llm_agent_factory(
             cache_history=cached,
         )
         return LLMAgent(
-            default_anthropic_llm_fn(
+            provider_llm_fn(
                 chosen,
                 max_tokens=PROVIDER_DEFAULT_MAX_TOKENS,
                 meter=meter,
