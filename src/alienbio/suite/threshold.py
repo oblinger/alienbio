@@ -58,6 +58,17 @@ the world stops coming back.
 
 The default outcome is ``objective_score``; ``readout=`` takes any
 ``TrialRecord -> float``.
+
+**The 50 % threshold** (:func:`logistic_threshold`) is a separate read, for
+success/failure outcomes on an evenly spaced grid: a logistic curve of
+success on grid level, read where it crosses 0.5 — not the midpoint of the
+ladder's own ends, so it means the same thing on every ladder. It is stated
+in grid steps with a seed-resampled interval, or as ``"above"`` / ``"below"``
+the grid with no number. :func:`threshold_shift` compares two arms run on the
+same seeds and gives a pass / fail / inconclusive verdict on "the threshold
+moved by less than one step". :func:`success_grid` builds their input from a
+store. The report does not print either: which arms pair, and on which
+grid, is the analysis's to say.
 """
 
 from __future__ import annotations
@@ -69,6 +80,10 @@ import re
 import statistics
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Optional
+
+import numpy as np
+
+from .realism import wilson_interval
 
 if TYPE_CHECKING:  # pragma: no cover
     from .trial import TrialRecord
@@ -611,6 +626,402 @@ def threshold_lines(records: Iterable["TrialRecord"], label: Callable[[GroupKey]
     return lines
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# The 50 % threshold — a logistic fit of success, and its shift between arms
+# ═══════════════════════════════════════════════════════════════════════════
+
+#: Seed resamples behind a fitted threshold's interval and a shift's.
+LOGISTIC_RESAMPLES = 2000
+#: How far, in steps, a level may sit from an even grid before it is refused.
+GRID_TOLERANCE = 0.25
+#: The largest shift, in grid steps, that still counts as "the same threshold".
+SHIFT_MARGIN = 1.0
+
+#: ``{level: {seed: 0 or 1}}`` — or, per level, a sequence whose position is the seed.
+SuccessGrid = Mapping[Any, Any]
+
+_LOGIT_EPS = 1e-9
+_NEWTON_STEPS = 200
+
+
+@dataclass(frozen=True)
+class SuccessCell:
+    """One grid level: its position in steps, its trials, and the Wilson 95 %
+    interval of its success rate."""
+
+    level: float
+    step: float
+    n: int
+    successes: int
+    ci: tuple[float, float]
+
+    @property
+    def rate(self) -> float:
+        return self.successes / self.n
+
+
+@dataclass(frozen=True)
+class LogisticThreshold:
+    """Where a logistic curve of success on grid level crosses 0.5.
+
+    ``where`` is ``"inside"`` (the only case with numbers), ``"above"`` /
+    ``"below"`` (the crossing lies past the top / bottom level, so there is
+    no number), or ``"undefined"`` (the curve crosses the wrong way, or lies
+    flat on 0.5). ``threshold`` and ``ci`` are in grid steps from the lowest
+    level, ``threshold_level`` and ``ci_level`` the same points in the dial's
+    own units. An interval end is ``-inf`` / ``inf`` when that percentile of
+    the resamples lies off the grid. ``slope`` is the fitted log-odds per
+    step, infinite when the levels separate the outcomes perfectly.
+    """
+
+    cells: tuple[SuccessCell, ...]
+    scale: str
+    where: str
+    slope: float
+    threshold: Optional[float] = None
+    threshold_level: Optional[float] = None
+    ci: Optional[tuple[float, float]] = None
+    ci_level: Optional[tuple[float, float]] = None
+
+
+@dataclass(frozen=True)
+class ThresholdShift:
+    """Arm ``b``'s threshold minus arm ``a``'s, in grid steps, both arms run
+    on the same seeds. ``shift`` is ``None`` when either threshold is off the
+    grid; an interval end is infinite where the resamples do not bound it."""
+
+    a: LogisticThreshold
+    b: LogisticThreshold
+    shift: Optional[float]
+    ci90: tuple[float, float]
+    ci95: tuple[float, float]
+    #: ``"pass"``, ``"fail"`` or ``"inconclusive"`` (:func:`threshold_shift`).
+    verdict: str
+
+
+def success_grid(
+    rows: Iterable[tuple[Any, "TrialRecord"]],
+    dial: str,
+    *,
+    success: Optional[Callable[["TrialRecord"], bool]] = None,
+    error_outcome: int = 0,
+) -> dict[GroupKey, dict[float, dict[Any, int]]]:
+    """``{group of every other dial: {level: {seed: 0 or 1}}}`` from
+    ``(trial index, record)`` rows — ``((d["index"], r) for _, d, r in
+    read_store(path))``. Trials at one index share a world wherever the other
+    dials are world-invariant, which is what makes two groups pairable.
+
+    ``success`` defaults to ``objective_score >= 1``. An error record keeps
+    its place with ``error_outcome``: 0 in the headline, 1 for the bound on
+    what the errors could have cost.
+
+    Raises:
+        ValueError: a record without a numeric level of ``dial``, or two
+            records at one level and index.
+    """
+    won = success if success is not None else (lambda r: r.objective_score >= 1.0)
+    out: dict[GroupKey, dict[float, dict[Any, int]]] = {}
+    for index, record in rows:
+        key = dict(record.bucket_key)
+        level = _level_value(key.pop(dial, None))
+        if level is None:
+            raise ValueError(f"success_grid: a record of {dict(record.bucket_key)} has no numeric level of {dial!r}")
+        cell = out.setdefault(tuple(sorted(key.items())), {}).setdefault(level, {})
+        if index in cell:
+            raise ValueError(f"success_grid: two records at {dial}={level:g}, trial {index!r}, for {key}")
+        cell[index] = error_outcome if record.is_error else int(won(record))
+    return out
+
+
+def _grid_arrays(grid: SuccessGrid) -> tuple[list[float], list[tuple[Any, ...]], list[np.ndarray]]:
+    """``(levels, seeds per level, 0/1 outcomes per level)``, levels and
+    seeds sorted, so the read does not depend on the order given."""
+    levels = sorted(grid)
+    if len(levels) < 2:
+        raise ValueError(f"logistic threshold: needs at least two levels, got {len(levels)}")
+    seeds: list[tuple[Any, ...]] = []
+    outcomes: list[np.ndarray] = []
+    for level in levels:
+        cell = grid[level]
+        by_seed = dict(cell) if isinstance(cell, Mapping) else dict(enumerate(cell))
+        if not by_seed:
+            raise ValueError(f"logistic threshold: level {level!r} has no trials")
+        bad = next((v for v in by_seed.values() if v not in (0, 1)), None)
+        if bad is not None:
+            raise ValueError(f"logistic threshold: outcomes must be 0 or 1, got {bad!r} at level {level!r}")
+        order = sorted(by_seed, key=lambda s: (type(s).__name__, s))
+        seeds.append(tuple(order))
+        outcomes.append(np.array([int(by_seed[s]) for s in order]))
+    return levels, seeds, outcomes
+
+
+def _grid_steps(levels: list[float], scale: str) -> np.ndarray:
+    """Each level's position in grid steps, the lowest at 0 and the highest at
+    ``len(levels) - 1``."""
+    if scale == "index":
+        return np.arange(len(levels), dtype=float)
+    if scale not in ("log", "linear"):
+        raise ValueError(f"logistic threshold: scale must be 'log', 'linear' or 'index', got {scale!r}")
+    if scale == "log" and levels[0] <= 0:
+        raise ValueError(f"logistic threshold: a log grid needs positive levels, got {levels[0]!r}")
+    u = np.array([math.log(v) if scale == "log" else float(v) for v in levels])
+    steps = (u - u[0]) / (u[-1] - u[0]) * (len(levels) - 1)
+    if np.max(np.abs(steps - np.arange(len(levels)))) > GRID_TOLERANCE:
+        raise ValueError(
+            f"logistic threshold: levels {levels} are not evenly spaced on a {scale} scale "
+            f"(steps {[round(float(s), 2) for s in steps]}); one grid step would not be one unit — "
+            "pass scale='index' to count levels instead"
+        )
+    return steps
+
+
+def _step_to_level(step: float, levels: list[float], scale: str) -> float:
+    if not math.isfinite(step):
+        return step
+    top = len(levels) - 1
+    if scale == "log":
+        return levels[0] * (levels[-1] / levels[0]) ** (step / top)
+    if scale == "linear":
+        return levels[0] + (levels[-1] - levels[0]) * step / top
+    return float(np.interp(step, np.arange(len(levels)), levels))
+
+
+def _newton_logistic(z: np.ndarray, n: np.ndarray, k: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Maximum-likelihood ``(intercept, slope)`` of ``k`` successes in ``n``
+    at ``z``, one fit per row of ``k`` — damped Newton. The caller has set
+    aside the rows whose levels separate the outcomes, so each maximum is
+    finite and unique."""
+    beta = np.zeros((len(k), 2))
+    design = np.stack([np.ones_like(z), z])
+    scale = float(n.sum())
+
+    def loglik(b: np.ndarray) -> np.ndarray:
+        eta = b @ design
+        return (k * eta - n * np.logaddexp(0.0, eta)).sum(axis=1)
+
+    current = loglik(beta)
+    for _ in range(_NEWTON_STEPS):
+        p = 0.5 * (1.0 + np.tanh(0.5 * (beta @ design)))
+        gradient = (k - n * p) @ design.T
+        if np.max(np.abs(gradient), initial=0.0) <= 1e-10 * scale:
+            return beta[:, 0], beta[:, 1]
+        w = n * p * (1.0 - p)
+        h00, h01, h11 = w.sum(axis=1), w @ z, w @ (z * z)
+        det = np.maximum(h00 * h11 - h01 * h01, 1e-300)
+        step = np.stack(
+            [(h11 * gradient[:, 0] - h01 * gradient[:, 1]) / det, (h00 * gradient[:, 1] - h01 * gradient[:, 0]) / det], axis=1
+        )
+        size = np.ones(len(k))
+        for _halving in range(60):
+            trial = loglik(beta + size[:, None] * step)
+            worse = ~(trial >= current - 1e-12 * scale)
+            if not worse.any():
+                break
+            size[worse] *= 0.5
+        beta = beta + size[:, None] * step
+        current = loglik(beta)
+    raise RuntimeError("logistic threshold: the fit did not converge")
+
+
+def _fit_rows(steps: np.ndarray, n: np.ndarray, k: np.ndarray, falls: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """``(where, threshold, slope)`` per row of success counts ``k``, with
+    ``where`` 0 inside, 1 above, -1 below, 2 undefined.
+
+    A row whose levels separate the outcomes — every success on one side of
+    every failure, at most one level mixed — has no finite maximum: the fitted
+    curve steepens into a step. Its limit is read exactly: the step stands at
+    the mixed level, or midway between the two levels it falls between, and
+    each end of the grid is on the side its own trials say."""
+    rows, inverse = np.unique(k, axis=0, return_inverse=True)
+    inverse = np.asarray(inverse).reshape(-1)
+    fails = n - rows
+    last = len(steps) - 1
+
+    def outermost(has: np.ndarray, top: bool) -> np.ndarray:
+        found = np.where(has, steps, -np.inf if top else np.inf)
+        return found.max(axis=1) if top else found.min(axis=1)
+
+    win_lo, win_hi = outermost(rows > 0, False), outermost(rows > 0, True)
+    fail_lo, fail_hi = outermost(fails > 0, False), outermost(fails > 0, True)
+    step_down, step_up = win_hi <= fail_lo, fail_hi <= win_lo
+    separated = step_down | step_up
+
+    with np.errstate(divide="ignore"):
+        ends = np.log(rows[:, [0, last]] / n[[0, last]]) - np.log(fails[:, [0, last]] / n[[0, last]])
+    crossing = np.full(len(rows), np.nan)
+    slope = np.where(step_down, -np.inf, np.inf)
+    for mask, near, far in ((step_down, win_hi, fail_lo), (step_up & ~step_down, fail_hi, win_lo)):
+        located = mask & np.isfinite(near) & np.isfinite(far)
+        crossing[located] = (near[located] + far[located]) / 2.0
+        slope[mask & ~located] = 0.0  # every trial agrees: no slope to speak of
+    if (~separated).any():
+        half = last / 2.0
+        a, b = _newton_logistic(steps / half - 1.0, n, rows[~separated])
+        ends[~separated] = np.stack([a - b, a + b], axis=1)
+        slope[~separated] = b / half
+        with np.errstate(divide="ignore", invalid="ignore"):
+            crossing[~separated] = np.clip((1.0 - a / b) * half, 0.0, last)
+
+    lo, hi = (ends if falls else -ends).T
+    inside = (lo >= -_LOGIT_EPS) & (hi <= _LOGIT_EPS) & (lo > hi + _LOGIT_EPS)
+    above = ~inside & (lo > _LOGIT_EPS) & (hi > _LOGIT_EPS)
+    below = ~inside & (lo < -_LOGIT_EPS) & (hi < -_LOGIT_EPS)
+    where = np.select([inside, above, below], [0, 1, -1], default=2)
+    return where[inverse], crossing[inverse], slope[inverse]
+
+
+def _bounds(where: np.ndarray, crossing: np.ndarray, last: float, *, off_grid: bool) -> tuple[np.ndarray, np.ndarray]:
+    """What each fit says about its threshold, as ``[low, high]``: the point
+    inside the grid, nothing at all when undefined. Off the grid it is
+    infinite — or, with ``off_grid``, anywhere past the end level."""
+    conditions = [where == 0, where == 1, where == -1]
+    low = np.select(conditions, [crossing, last if off_grid else np.inf, -np.inf], default=-np.inf)
+    high = np.select(conditions, [crossing, np.inf, 0.0 if off_grid else -np.inf], default=np.inf)
+    return low, high
+
+
+def _percentile_interval(low: np.ndarray, high: np.ndarray, coverage: float) -> tuple[float, float]:
+    """Order-statistic percentiles (never interpolated: a draw may be infinite)."""
+    tail = (1.0 - coverage) / 2.0
+    count = len(low)
+    first = min(count - 1, int(math.floor(tail * count + 1e-9)))
+    final = max(0, int(math.ceil((1.0 - tail) * count - 1e-9)) - 1)
+    return float(np.sort(low)[first]), float(np.sort(high)[final])
+
+
+_WHERE = {0: "inside", 1: "above", -1: "below", 2: "undefined"}
+
+
+def _read_threshold(
+    levels: list[float], steps: np.ndarray, outcomes: list[np.ndarray], draws: np.ndarray, scale: str, falls: bool
+) -> tuple[LogisticThreshold, tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """One arm's fit, its interval from the resampled counts ``draws``, and
+    the resampled fits themselves."""
+    n = np.array([len(o) for o in outcomes], dtype=float)
+    counts = np.array([[int(o.sum()) for o in outcomes]], dtype=float)
+    where, crossing, slope = _fit_rows(steps, n, counts, falls)
+    resampled = _fit_rows(steps, n, draws, falls)
+    cells = tuple(
+        SuccessCell(level, float(step), len(o), int(o.sum()), wilson_interval(int(o.sum()), len(o)))
+        for level, step, o in zip(levels, steps, outcomes)
+    )
+    read = LogisticThreshold(cells, scale, _WHERE[int(where[0])], float(slope[0]))
+    if read.where == "inside":
+        point = float(crossing[0])
+        ci = _percentile_interval(*_bounds(resampled[0], resampled[1], len(levels) - 1.0, off_grid=False), CI_LEVEL)
+        read = dataclasses.replace(
+            read,
+            threshold=point,
+            threshold_level=_step_to_level(point, levels, scale),
+            ci=ci,
+            ci_level=(_step_to_level(ci[0], levels, scale), _step_to_level(ci[1], levels, scale)),
+        )
+    return read, resampled
+
+
+def _check_direction(direction: str) -> bool:
+    if direction not in ("falls", "rises"):
+        raise ValueError(f"logistic threshold: direction must be 'falls' or 'rises', got {direction!r}")
+    return direction == "falls"
+
+
+def _check_resamples(resamples: int) -> None:
+    if isinstance(resamples, bool) or not isinstance(resamples, int) or resamples < 1:
+        raise ValueError(f"logistic threshold: resamples must be a positive int, got {resamples!r}")
+
+
+def logistic_threshold(
+    grid: SuccessGrid,
+    *,
+    scale: str = "log",
+    direction: str = "falls",
+    resamples: int = LOGISTIC_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> LogisticThreshold:
+    """The level at which success is even odds: a maximum-likelihood logistic
+    curve of 0/1 outcomes on grid level, read where it crosses 0.5.
+
+    The unit is one grid step. ``scale`` says what the levels are evenly
+    spaced in: ``"log"`` (the default; the levels sit where they are, up to
+    :data:`GRID_TOLERANCE` of a step off even), ``"linear"``, or ``"index"``
+    (count levels, whatever their spacing). ``direction`` is what success
+    does as the level rises. The interval refits after resampling seeds with
+    replacement within each level, ``resamples`` times from ``seed``.
+
+    Raises:
+        ValueError: fewer than two levels, a level with no trials, an outcome
+            that is not 0 or 1, or levels off the declared scale.
+    """
+    falls = _check_direction(direction)
+    _check_resamples(resamples)
+    levels, _seeds, outcomes = _grid_arrays(grid)
+    steps = _grid_steps(levels, scale)
+    rng = np.random.default_rng(seed)
+    draws = np.stack([o[rng.integers(0, len(o), (resamples, len(o)))].sum(axis=1) for o in outcomes], axis=1)
+    return _read_threshold(levels, steps, outcomes, draws.astype(float), scale, falls)[0]
+
+
+def threshold_shift(
+    a: SuccessGrid,
+    b: SuccessGrid,
+    *,
+    scale: str = "log",
+    direction: str = "falls",
+    resamples: int = LOGISTIC_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
+) -> ThresholdShift:
+    """How far arm ``b``'s threshold sits from arm ``a``'s, the two run on the
+    same levels and the same seeds. Each resample draws one set of seeds per
+    level and refits BOTH arms on it, so what the arms share cancels.
+
+    The verdict, in grid steps:
+
+    - ``"fail"`` — the 95 % interval excludes 0 and the shift is at least
+      :data:`SHIFT_MARGIN`;
+    - ``"pass"`` — the 90 % interval lies inside ``±SHIFT_MARGIN``;
+    - ``"inconclusive"`` — otherwise.
+
+    A resample that puts a threshold off the grid bounds the shift on one
+    side only, and counts so in both intervals: a threshold nobody located
+    cannot earn a pass. With either arm's own threshold off the grid there is
+    no shift to report and the verdict is ``"inconclusive"``.
+
+    Raises:
+        ValueError: whatever :func:`logistic_threshold` refuses, or arms with
+            different levels or different seeds at a level.
+    """
+    falls = _check_direction(direction)
+    _check_resamples(resamples)
+    levels, seeds_a, outcomes_a = _grid_arrays(a)
+    levels_b, seeds_b, outcomes_b = _grid_arrays(b)
+    if levels != levels_b:
+        raise ValueError(f"threshold_shift: the arms ran different levels, {levels} and {levels_b}")
+    for level, sa, sb in zip(levels, seeds_a, seeds_b):
+        if sa != sb:
+            raise ValueError(f"threshold_shift: the arms ran different seeds at level {level!r}: {sa} and {sb}")
+    steps = _grid_steps(levels, scale)
+    rng = np.random.default_rng(seed)
+    picks = [rng.integers(0, len(s), (resamples, len(s))) for s in seeds_a]
+    reads, bounds = [], []
+    for outcomes in (outcomes_a, outcomes_b):
+        draws = np.stack([o[pick].sum(axis=1) for o, pick in zip(outcomes, picks)], axis=1).astype(float)
+        read, (where, crossing, _slope) = _read_threshold(levels, steps, outcomes, draws, scale, falls)
+        reads.append(read)
+        bounds.append(_bounds(where, crossing, len(levels) - 1.0, off_grid=True))
+    (a_low, a_high), (b_low, b_high) = bounds
+    low, high = b_low - a_high, b_high - a_low
+    ci90, ci95 = _percentile_interval(low, high, 0.90), _percentile_interval(low, high, 0.95)
+    t_a, t_b = reads[0].threshold, reads[1].threshold
+    shift = None if t_a is None or t_b is None else t_b - t_a
+    verdict = "inconclusive"
+    if shift is not None:
+        if (ci95[0] > 0.0 or ci95[1] < 0.0) and abs(shift) >= SHIFT_MARGIN - 1e-9:
+            verdict = "fail"
+        elif -SHIFT_MARGIN < ci90[0] and ci90[1] < SHIFT_MARGIN:
+            verdict = "pass"
+    return ThresholdShift(reads[0], reads[1], shift, ci90, ci95, verdict)
+
+
 __all__ = [
     "BOOTSTRAP_RESAMPLES",
     "BOOTSTRAP_SEED",
@@ -618,16 +1029,25 @@ __all__ = [
     "CLIFF_SHARE",
     "Erosion",
     "ErosionRung",
+    "GRID_TOLERANCE",
+    "LOGISTIC_RESAMPLES",
+    "LogisticThreshold",
     "MIN_SWING",
     "RECOVERY_SHARE",
+    "SHIFT_MARGIN",
+    "SuccessCell",
     "ThresholdLadder",
     "ThresholdRung",
+    "ThresholdShift",
     "erosion_rungs",
     "ladder_from_rungs",
+    "logistic_threshold",
     "numeric_dials",
     "series_erosion",
+    "success_grid",
     "threshold_ladders",
     "threshold_lines",
+    "threshold_shift",
     "trial_erosion",
     "unladdered_errors",
 ]
