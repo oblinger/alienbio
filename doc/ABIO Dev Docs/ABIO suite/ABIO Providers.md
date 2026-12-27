@@ -1,7 +1,7 @@
 ---
 description: "`providers`: the OpenAI and Google provider fns beside Anthropic's, and the one that picks a provider by model id — request shapes, effort and caching per provider, normalised replies, what refuses before spend. Source: `src/alienbio/suite/providers.py`."
 ---
-:>> 
+:>> [ABIO](../../ABIO.md) → [ABIO Dev Docs](../ABIO%20Dev%20Docs.md) → [ABIO suite](ABIO%20suite.md) → [ABIO Providers](ABIO%20Providers.md) 
 # ABIO Providers
 Runs the live-model agent on an OpenAI or Google model as well as an Anthropic one, with the same prompt text, the same action tool and the same record fields.
 
