@@ -1,13 +1,15 @@
 """helpers.py for the relay network (bench world 2) — the world and its
 whole-mechanism task, the four gates that state its intended regime (passive,
 response — the world's declared contract —, hold and range), the intended
-scripted solver, two foils that stop at the survey of single pulls (one
-reads too much into it, one too little), and the drafter the experiment
-calls."""
+scripted solver and a thriftier variant of it, two foils that stop at the
+survey of single pulls (one reads too much into it, one too little), and the
+drafter the experiment calls, whose network is drawn either by size alone or
+to an exact shape (``depth``, ``actions``, ``acting``, ``second_routes``)."""
 
 from __future__ import annotations
 
 import inspect
+import itertools
 import math
 from collections.abc import Generator, Mapping
 from typing import Any, Optional
@@ -40,6 +42,12 @@ MIN_FACTORS, MAX_FACTORS = 3, 16
 #: with the pool count rather than thin out.
 WINDOW = 3
 IN_DEGREE_WEIGHTS = (0.15, 0.50, 0.35)
+#: The exact shape of a network, set together or not at all: the longest route
+#: in hops, the direct actions, the pools that act on at least one other, and
+#: the direct actions that also have a route through other pools.
+SHAPE = ("depth", "actions", "acting", "second_routes")
+#: Wirings :func:`_wire_shaped` may try before it refuses the shape.
+MAX_WIRINGS = 50_000
 #: How much of a target's resting clearance its sources control: one drawn
 #: share per target, split unevenly between two sources (the first takes a
 #: fraction drawn from ``SPLIT``) — so a weak direct action can sit beside a
@@ -89,11 +97,135 @@ EFFECTS = ("raises", "lowers")
 # ---- the world ------------------------------------------------------------
 
 @fn(summary="one drawn design of the relay network, as plain data (the gates' and the tests' input)")
-def relay_design(seed: int, factors: int) -> dict[str, Any]:
-    return _draw(Seed(int(seed)), int(factors))
+def relay_design(
+    seed: int,
+    factors: int,
+    depth: Optional[int] = None,
+    actions: Optional[int] = None,
+    acting: Optional[int] = None,
+    second_routes: Optional[int] = None,
+) -> dict[str, Any]:
+    n = int(factors)
+    return _draw(Seed(int(seed)), n, _shape(n, depth, actions, acting, second_routes))
 
 
-def _draw(seed: Seed, n: int) -> dict[str, Any]:
+def _shape(n: int, *values: Optional[int]) -> Optional[dict[str, int]]:
+    """The exact shape asked of a network of ``n`` pools (``values`` in
+    :data:`SHAPE` order), or ``None`` when none of it is set. Refuses a
+    partial shape, and one no acyclic network of ``n`` pools with at most two
+    sources each can have by counting alone; what the counts do not rule out
+    is :func:`_wire_shaped`'s to find or refuse."""
+    given = dict(zip(SHAPE, values, strict=True))
+    missing = [name for name, value in given.items() if value is None]
+    if len(missing) == len(SHAPE):
+        return None
+    if missing:
+        raise ValueError(f"relay: {', '.join(SHAPE)} are set together or not at all; missing {', '.join(missing)}")
+    shape: dict[str, int] = {}
+    for name, value in given.items():
+        if isinstance(value, bool) or value != int(value):  # type: ignore[arg-type]
+            raise ValueError(f"relay: {name} must be a whole number, got {value!r}")
+        shape[name] = int(value)  # type: ignore[arg-type]
+    depth, actions, acting, second = shape.values()
+    limits = (
+        ("depth", 1, n - 1, "a route of that many hops needs one pool more"),
+        ("acting", depth, n - 1, "every pool on the longest route but its last acts, and some pool acts on none"),
+        ("second_routes", 0, n - 2 if depth > 1 else 0, "a second route passes through a third pool"),
+        # drop every action that has a second route: each acting pool keeps one
+        ("actions", acting + second, 2 * n - 3, "a pool has at most two sources, and an acting pool one action with no second route"),
+    )
+    for name, low, high, why in limits:
+        if not low <= shape[name] <= high:
+            raise ValueError(f"relay: no network has {_shape_text(n, shape)}: {name} must be in [{low}, {high}] there ({why})")
+    if not any(_layers_allow((0, *cuts, n), shape) for cuts in itertools.combinations(range(1, n), depth)):
+        raise ValueError(f"relay: no network has {_shape_text(n, shape)}: no split of the pools into {depth + 1} layers has room for it")
+    return shape
+
+
+def _layers_allow(bounds: tuple[int, ...], shape: Mapping[str, int]) -> bool:
+    """Whether counting leaves room for ``shape`` in the layers that
+    ``bounds`` cuts (layer ``l`` is places ``bounds[l]`` to ``bounds[l + 1]``;
+    :func:`_wire_shaped` says how layers are wired). Never false of layers
+    that can hold it.
+
+    Every pool past the first layer has a source just before it, which makes
+    at most as many pools of a layer act as the next layer holds. The rest
+    must each be the second source of a later pool, one apiece; and a target
+    with a second route, whose second source acts already, is none of those
+    and stands past the second layer."""
+    n = bounds[-1]
+    size = [b - a for a, b in zip(bounds, bounds[1:])]
+    extra = shape["actions"] - (n - size[0])
+    able = sum(size[level] for level in range(1, len(size)) if bounds[level] >= 2)
+    if not shape["second_routes"] <= extra <= able:
+        return False
+    led = [min(size[level], size[level + 1]) for level in range(len(size) - 1)]
+    more = [min(size[level] - led[level], n - bounds[level + 1]) for level in range(len(size) - 1)]
+    need = shape["acting"] - sum(led)
+    spare = n - bounds[2] - shape["second_routes"]
+    return need <= min(sum(more), extra - shape["second_routes"], more[0] + spare) and spare >= 0
+
+
+def _shape_text(n: int, shape: Mapping[str, int]) -> str:
+    return f"factors={n}, " + ", ".join(f"{name}={value}" for name, value in shape.items())
+
+
+def _wire(rng: np.random.Generator, n: int) -> list[tuple[int, int]]:
+    """The (source, target) places of a network drawn by size alone: each
+    pool takes its sources from the :data:`WINDOW` pools before it."""
+    while True:
+        pairs: list[tuple[int, int]] = []
+        for j in range(1, n):
+            degree = min(int(rng.choice(len(IN_DEGREE_WEIGHTS), p=IN_DEGREE_WEIGHTS)), j)
+            sources = rng.choice(np.arange(max(0, j - WINDOW), j), size=degree, replace=False)
+            pairs.extend((int(i), j) for i in sorted(sources))
+        if pairs:
+            return pairs
+
+
+def _wire_shaped(rng: np.random.Generator, n: int, shape: Mapping[str, int]) -> list[tuple[int, int]]:
+    """The (source, target) places of a network of exactly ``shape``.
+
+    The hidden order is cut into ``depth`` + 1 layers at random. Every pool
+    past the first layer takes one source from the layer just before its own,
+    so the longest route is exactly ``depth`` hops; as many randomly chosen
+    pools as ``actions`` still needs take a second source from any earlier
+    layer. Wirings are drawn until ``acting`` and ``second_routes`` match too,
+    at most :data:`MAX_WIRINGS` of them, then the shape is refused."""
+    for _ in range(MAX_WIRINGS):
+        cuts = np.sort(rng.choice(np.arange(1, n), size=shape["depth"], replace=False))
+        layer = [int(v) for v in np.searchsorted(cuts, np.arange(n), side="right")]
+        begins = [0, *(int(c) for c in cuts)]
+        targets = range(begins[1], n)
+        extra = shape["actions"] - len(targets)
+        able = [j for j in targets if begins[layer[j]] >= 2]
+        if not 0 <= extra <= len(able):
+            continue
+        twice = {int(j) for j in rng.choice(able, size=extra, replace=False)} if extra else set()
+        pairs: list[tuple[int, int]] = []
+        for j in targets:
+            sources = [int(rng.choice(np.arange(begins[layer[j] - 1], begins[layer[j]])))]
+            if j in twice:
+                sources.append(int(rng.choice([i for i in range(begins[layer[j]]) if i != sources[0]])))
+            pairs.extend((i, j) for i in sorted(sources))
+        if len({i for i, _j in pairs}) == shape["acting"] and _second_routes(n, pairs) == shape["second_routes"]:
+            return pairs
+    raise ValueError(f"relay: no network found with {_shape_text(n, shape)} in {MAX_WIRINGS} wirings: there is none, or too few to draw")
+
+
+def _second_routes(n: int, pairs: list[tuple[int, int]]) -> int:
+    """How many of ``pairs`` also have a route through another pool: a
+    target's one source reaches its other."""
+    above: list[set[int]] = [set() for _ in range(n)]
+    count = 0
+    for j in range(n):
+        sources = [i for i, target in pairs if target == j]
+        count += sum(1 for i in sources if any(i in above[other] for other in sources))
+        above[j] = set(sources).union(*(above[i] for i in sources))
+    return count
+
+
+def _draw(seed: Seed, n: int, shape: Optional[Mapping[str, int]] = None) -> dict[str, Any]:
     """One candidate design: every id, action and rate, as plain data.
 
     Ids are a seed-drawn permutation of ``m01`` … (pools) and ``x01`` …
@@ -107,19 +239,15 @@ def _draw(seed: Seed, n: int) -> dict[str, Any]:
     and the routes plus the ungated clearance add up to the target's drawn
     resting clearance — so a pool's resting level and supply rate are drawn
     the same way whether or not anything acts on it, and the resting world
-    is its null twin's."""
+    is its null twin's.
+
+    ``shape`` replaces the wiring alone; without it the draw reads the random
+    stream it always has."""
     rng = seed.rng()
     width = len(str(n))
     pools = [f"m{i:0{width}d}" for i in rng.permutation(n) + 1]
     feeds = [f"x{i:0{width}d}" for i in rng.permutation(n) + 1]
-    while True:
-        pairs: list[tuple[int, int]] = []
-        for j in range(1, n):
-            degree = min(int(rng.choice(len(IN_DEGREE_WEIGHTS), p=IN_DEGREE_WEIGHTS)), j)
-            sources = rng.choice(np.arange(max(0, j - WINDOW), j), size=degree, replace=False)
-            pairs.extend((int(i), j) for i in sorted(sources))
-        if pairs:
-            break
+    pairs = _wire(rng, n) if shape is None else _wire_shaped(rng, n, shape)
     effects = [EFFECTS[int(rng.integers(2))] for _ in pairs]
     control = [float(v) for v in uniform_draw(rng, *SHARE, size=n)]
     split = [float(v) for v in uniform_draw(rng, *SPLIT, size=n)]
@@ -359,7 +487,14 @@ def _task(d: Mapping[str, Any], turn: SimConfig, passive_drift: Optional[float],
 
 # ---- the gates: the intended regime, stated as refusals -------------------
 
-@world_contract("relay", cases=tuple({"factors": n, "max_turns": 100, "sim_steps": 50} for n in (4, 8, 12)))
+@world_contract(
+    "relay",
+    cases=(
+        *({"factors": n, "max_turns": 100, "sim_steps": 50} for n in (4, 8, 12)),
+        {"factors": 8, "depth": 2, "actions": 8, "acting": 6, "second_routes": 2, "max_turns": 120, "sim_steps": 50},
+        {"factors": 15, "depth": 6, "actions": 18, "acting": 9, "second_routes": 2, "max_turns": 120, "sim_steps": 50},
+    ),
+)
 def relay_contract(world: WorldImpl, task: TaskInstance) -> WorldContract:
     """The single-pull table as a :class:`WorldContract`, read off the
     oracle: each supply, held alone at :data:`PULL` times its rate for one
@@ -501,6 +636,10 @@ def relay_range_gate(d: Mapping[str, Any], dt: float) -> Optional[str]:
 def relay(
     *,
     factors: int = 8,
+    depth: Optional[int] = None,
+    actions: Optional[int] = None,
+    acting: Optional[int] = None,
+    second_routes: Optional[int] = None,
     max_turns: Optional[int] = None,
     sim_steps: Optional[int] = None,
     sim_dt: Optional[float] = None,
@@ -509,6 +648,14 @@ def relay(
     """``factors`` supplied pools resting at their steady state, some acting
     on others (raising or lowering their level by slowing or speeding their
     clearance), with a whole-mechanism task: name every direct action.
+
+    ``depth``, ``actions``, ``acting`` and ``second_routes`` (:data:`SHAPE`)
+    fix the network's shape exactly, all four or none: the longest route in
+    hops, the number of direct actions, of pools acting on at least one other,
+    and of direct actions that also have a route through other pools. The
+    survey-then-hold solver's turns are 2 x (``factors`` + ``actions`` +
+    ``acting``) + 1, so ``depth`` moves on its own. The brief never states
+    them. Unset, the network is drawn by size alone.
 
     Each draw is first settled onto the integrator (:func:`_settle`); the
     passive gate refuses a design whose untouched trajectory moves; a draw
@@ -519,6 +666,7 @@ def relay(
     n = int(factors)
     if not MIN_FACTORS <= n <= MAX_FACTORS:
         raise ValueError(f"relay: factors must be in [{MIN_FACTORS}, {MAX_FACTORS}], got {n}")
+    shape = _shape(n, depth, actions, acting, second_routes)
     run_defaults = inspect.signature(run).parameters
     default_sim: SimConfig = run_defaults["sim_cfg"].default
     horizon = {"max_turns": max_turns, "sim_steps": sim_steps}
@@ -530,7 +678,7 @@ def relay(
     seed: Seed = env.ctx.seed
     reasons = []
     for attempt in range(MAX_REDRAWS + 1):
-        design = _settle(_draw(seed.child(f"draw{attempt}"), n), dt)
+        design = _settle(_draw(seed.child(f"draw{attempt}"), n, shape), dt)
         if design is None:
             reasons.append(f"no state within {SETTLE_ULPS} ulps of rest that a {dt:g} s step holds bit for bit")
             continue
@@ -670,11 +818,17 @@ class _HoldCommitAgent(_RelayAgent):
     a second route had cancelled shows up on the way: its target leaves rest
     as soon as the route is held."""
 
+    #: Whether a survey that leaves nothing to tell apart is taken as read.
+    thrifty = False
+
     def script(self) -> Script:
         moved = yield from self._survey()
         answer: dict[str, str] = {}
         for src in sorted(moved, key=lambda p: self._lever[p]):
             if not moved[src]:
+                continue
+            if self.thrifty and not any(moved[dst] for dst in moved[src]):
+                answer.update({f"{src}>{dst}": _effect(v) for dst, v in moved[src].items()})
                 continue
             self.experiments += 1
             now = yield self._set(src, PULL)
@@ -695,9 +849,22 @@ class _HoldCommitAgent(_RelayAgent):
         return answer
 
 
+class _ThriftCommitAgent(_HoldCommitAgent):
+    """``thrift-commit`` — ``hold-commit`` without the experiments the survey
+    already answers: when no pool a pull moved moves anything itself, nothing
+    can have been passed on, so every response is a direct action."""
+
+    thrifty = True
+
+
 def _hold_commit_agent_factory(seed: Seed, dials: Any):
     del dials
     return _HoldCommitAgent(seed)
+
+
+def _thrift_commit_agent_factory(seed: Seed, dials: Any):
+    del dials
+    return _ThriftCommitAgent(seed)
 
 
 def _reduce_commit_agent_factory(seed: Seed, dials: Any):
@@ -711,6 +878,7 @@ def _response_commit_agent_factory(seed: Seed, dials: Any):
 
 
 AGENTS["hold-commit"] = lambda spec: _hold_commit_agent_factory  # type: ignore[index]
+AGENTS["thrift-commit"] = lambda spec: _thrift_commit_agent_factory  # type: ignore[index]
 AGENTS["reduce-commit"] = lambda spec: _reduce_commit_agent_factory  # type: ignore[index]
 AGENTS["response-commit"] = lambda spec: _response_commit_agent_factory  # type: ignore[index]
 
@@ -718,6 +886,11 @@ AGENTS["response-commit"] = lambda spec: _response_commit_agent_factory  # type:
 @fn(kind="agent", name="hold_commit", summary="survey every supply, then hold direct targets at rest to tell a direct action from a passed-on one", registry_name="hold-commit")
 def hold_commit():
     return _hold_commit_agent_factory
+
+
+@fn(kind="agent", name="thrift_commit", summary="hold_commit, skipping each experiment the survey already answers (no responder moves anything itself)", registry_name="thrift-commit")
+def thrift_commit():
+    return _thrift_commit_agent_factory
 
 
 @fn(kind="agent", name="reduce_commit", summary="survey every supply; commit the responses no other responder could have passed on", registry_name="reduce-commit")

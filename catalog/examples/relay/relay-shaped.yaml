@@ -1,0 +1,38 @@
+# relay-shaped.yaml — the relay network drawn to an exact shape. relay.yaml's
+# one dial, the size, moves two things at once: a larger network has longer
+# routes AND takes the intended solver more turns. Here four numbers fix the
+# network (helpers.SHAPE, all four or none): `depth`, the longest route in
+# hops; `actions`, the direct actions; `acting`, the pools that act on at least
+# one other; `second_routes`, the direct actions that also have a route
+# through other pools. `hold_commit` takes 2 x (factors + actions + acting) + 1
+# turns, so with the other three held, `depth` moves the routes alone.
+#
+# The zero runs one such column (8 pools, 45 turns) at two depths, two trials a
+# cell: a smoke test of the dial. sweep.py takes a shape for the measurement. The brief never states the four
+# numbers — an agent told them can repair a survey-only answer
+# (tests/suite/test_gameability.py, `known-counts`). `depth` is an
+# indirection-depth axis, so the condition in cascade.yaml's header applies
+# before any live arm. Scripted only — no live arm ships with this world.
+#
+# Loads trusted (helpers.py). See README.md.
+_includes_: [helpers.py]
+
+factors: 8
+depth: 2
+actions: 8
+acting: 6
+second_routes: 2
+
+experiment: !experiment
+  name: relay-shaped-zero
+  task: !q relay(factors=factors, depth=depth, actions=actions, acting=acting, second_routes=second_routes)
+  # 120 turns cover the longest column measured (15 pools, 85 turns) and the
+  # rare extra round a hold takes
+  episode: !q episode(max_turns=120, sim_steps=50)
+  agent: hold_commit
+  axes:
+    depth: [2, 6]
+    agent: [hold_commit, thrift_commit, reduce_commit, response_commit, idle]
+  trials_per_condition: 2
+  base_seed: 53
+  out_dir: runs/examples/relay_shaped

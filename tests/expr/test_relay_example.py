@@ -249,7 +249,9 @@ def test_bio_verify_reaches_the_relay_contract_by_name(capsys):
 
     assert EXAMPLE_CONTRACT_SPECS["relay"] == "catalog/examples/relay/relay.yaml"
     assert "relay" in contract_names()
-    assert [c["factors"] for c in ensure_contract("relay").cases] == [4, 8, 12]
+    assert [(c["factors"], c.get("depth")) for c in ensure_contract("relay").cases] == [
+        (4, None), (8, None), (12, None), (8, 2), (15, 6),
+    ]
     assert verify_command(["relay", "--seeds", "1"]) == 0
     assert "x 1 seeds: ok" in capsys.readouterr().out
 
