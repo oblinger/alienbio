@@ -24,7 +24,7 @@ A guarded drafter declares the levers its world caps (`setup["lever_caps"]`), el
 | `illegal_actions` | a trial ended `illegal_limit`, or counts more rejections than the limit (10) |
 | `taint` | a trial carries `taint_hits` |
 | `probe_vocabulary` | a probe failed, or its answer holds no `{"answer": up\|down\|none\|unstated}` |
-| `action_format` | `parse_failures > 0` or a `parse_exhausted` abort |
+| `action_format` | `parse_failures > 0` or a `parse_exhausted`, `truncated` or `refusal` abort |
 | `token_ceiling` | input + output − probe tokens (the guard's own count) exceeds the ceiling |
 | `cost_ceiling` | the arm had reached its ceiling before its last trial |
 | `usage_accounting` | the records' summed usage differs from the provider's totals, or the manifest's `cost_usd_spent` from their price |

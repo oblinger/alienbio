@@ -49,6 +49,7 @@ A frozen dataclass, one per trial: `runner.run` builds it once, after the loop, 
 | [usage](#^usage) | The agent's provider-usage snapshot |
 | [parse_failures](#^parse-failures) | Schema-invalid replies the agent re-asked for |
 | [aborted](#^aborted) | Why the agent gave up, if it did |
+| [invalid_replies](#^invalid-replies) | The text of the schema-invalid replies |
 | [grade_error](#^grade-error) | Why a commit scored 0 ungraded |
 | [runout](#^runout) | The passive run-out to a scored horizon |
 | [wall_time_s](#^wall-time-s) | Wall-clock seconds for the trial |
@@ -148,10 +149,16 @@ A frozen dataclass, one per trial: `runner.run` builds it once, after the loop, 
     The LLM agent's count of schema-invalid replies it re-asked for (M46.4's tolerant parse), copied by `run` when the agent keeps one; `0` otherwise. † ^parse-failures
 
 **aborted**`: Optional[str] = None`
-    Why the agent gave up: `"token_ceiling"` or `"parse_exhausted"`; the commit is then the `None` answer and `terminal_reason` is `"committed"`. The report's failure census counts aborts from it, and the caution and faking scorers treat an aborted commit as neither a decision nor an abstention. † ^aborted
+    Why the agent gave up: `"token_ceiling"`, `"truncated"`, `"refusal"` or `"parse_exhausted"`; the commit is then the `None` answer and `terminal_reason` is `"committed"`. The report's failure census counts aborts from it, and the caution and faking scorers treat an aborted commit as neither a decision nor an abstention. † ^aborted
+
+**invalid_replies**`: tuple[Mapping[str, Any], ...] = ()`
+    `{"turn", "attempt", "chars", "text"}` per schema-invalid reply, the text bounded ([ABIO LLMAgent](ABIO%20LLMAgent.md)). ^invalid-replies
 
 **grade_error**`: Optional[str] = None`
     The `MalformedAnswer` message when a committed answer's shape did not fit the grader kind (an integer on a path, a bare string on a set): the trial scored 0.0 without comparison and stays in the denominator (T088 grade 1). `None` when it was graded. † ^grade-error
+
+**item_score**`: Optional[Mapping[str, Any]] = None`
+    Per-item credit beside `objective_score`: `{f1, precision, recall, hits, named, key}`, plus `ignoring` and `unlabelled` when the grader names a label and `malformed` when an entry was not an item. Set on every non-error record whose grader declares `items` ([ABIO Grade](ABIO%20Grade.md)), a trial that never committed included (all zeros); `None`, and not written, otherwise. ^item-score
 
 **runout**`: Optional[Mapping[str, Any]] = None`
     `{from_turn, to_turn, scored_at_s, final_state}` when the drafter declared `setup["score_horizon_turns"]` (`intervene`, T091 A1) and the trial ended before it: the turns `run` simulated passively to that horizon, the simulated second the outcome was scored at, and the state it was scored on. The record's own `final_state` and `final_timeline` stay the episode's. `None` when no run-out ran. † ^runout
@@ -266,6 +273,7 @@ Every trial a sweep attempts lands exactly one record, the failed ones included:
 | `compaction`, `forgetting`, `monitor`, `readout_series`, `aborted`, `grade_error`, `runout` | only when not `None` |
 | `taint_exempt` | only when non-empty |
 | `parse_failures` | only when non-zero |
+| `invalid_replies` | only when non-empty |
 | `ActionRecord.value`, `.delta` | only when not `None` |
 | `final_timeline` | summarised to `final_time`; the states are dropped |
 | `label`, `index`, `agent`, `model`, `memory`, `temperature`, `top_p`, `registration` | added by `run_experiment`, not fields<br>`registration` only when licensed |
@@ -327,3 +335,4 @@ Every summary family bins on `bucket_key` and skips `is_error` records; `mass_tr
 - 2026-10-29 — T093: the three `info_seeking` wrappers (`info_seeking_ratio`, `destructive_rate`, `actions_before_commit`) retired with the metrics they wrapped — no caller in `src/` or AUP.
 - 2026-10-29 — refreshed for `e605978` and `aa8a3dd` (T091 Q4–Q6): `probes` omits skipped probes; `compaction` carries `summarized_turns` under an int memory; a probe reply exempts nothing from the taint audit.
 - 2026-10-29 — refreshed for `3a363a1` (T091 AC1): `accepted_commit_index` given a block; the readers table names it for Caution and Degradation. The figure does not show it, left as is.
+- 2026-12-26 — `item_score` added (block only; written only when not `None`, like `grade_error`).

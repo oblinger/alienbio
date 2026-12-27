@@ -16,16 +16,16 @@ The suite is plain pytest over `tests/` (`testpaths = ["tests"]`,
 `just test` runs the same thing as `uv run pytest tests/ -v`; calling the
 venv's interpreter directly avoids `uv run` picking another Python. Run
 `uv sync --extra jax --extra llm` after a fresh clone: without the `jax`
-extra the JAX simulator tests skip, and `llm` is the Anthropic SDK. The
+extra the JAX simulator tests skip, and `llm` is the Anthropic, OpenAI and
+Google SDKs. The
 test, type-check and docs tooling (pytest, pytest-cov, hypothesis, ruff,
 pyright, mkdocs and its plugins, the notebook tools) is one `dev`
 dependency group in `pyproject.toml`, which `uv sync` installs by default.
 
-No test reaches a live model provider. `tests/conftest.py` removes
-`ANTHROPIC_API_KEY` and `ALIENBIO_ANTHROPIC_API_KEY` from every test's
-environment and replaces the `__init__` of `anthropic.Anthropic` and
-`anthropic.AsyncAnthropic` (so every alias, `Client` and `AsyncClient`
-included) with one raising `RuntimeError("live provider in tests")`; a
+No test reaches a live model provider. `tests/conftest.py` removes every
+Anthropic, OpenAI and Google key variable from every test's environment
+and replaces the `__init__` of each SDK's client classes (so every alias,
+`anthropic.Client` and `AsyncClient` included) with one raising `RuntimeError("live provider in tests")`; a
 test that stubs the SDK in `sys.modules` is unaffected. A test that must
 reach the real provider is marked `@pytest.mark.live`: it keeps the
 environment and the SDK, and is skipped unless `ABIO_LLM_E2E=1` is set.

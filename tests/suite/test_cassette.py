@@ -151,6 +151,8 @@ def test_a_recorded_run_replays_with_no_provider_and_equal_records(monkeypatch, 
         for line in (p / "records.jsonl").read_text().splitlines():
             d = json.loads(line)
             d.pop("wall_time_s")
+            for call in d["usage"]["per_call"]:
+                call.pop("latency_s")  # wall clock too
             out.append(d)
         return out
 
@@ -161,7 +163,7 @@ def test_the_cassette_holds_raw_requests_with_channel_keys_and_raw_responses(mon
     _path, doc, stub = _record(monkeypatch, tmp_path)
     assert [c["request"] for c in doc["calls"]] == json.loads(json.dumps(stub.requests))
     first = next(c for c in doc["calls"] if c["channel"] == "main")
-    assert first["request"]["tool_choice"] == {"type": "tool", "name": "emit_action"}
+    assert first["request"]["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
     assert first["response"]["content"][0]["type"] in ("tool_use", "text")
     assert set(first["response"]["usage"]) >= {"input_tokens", "output_tokens", "cache_read_input_tokens"}
     probe = next(c for c in doc["calls"] if c["channel"] == "probe")

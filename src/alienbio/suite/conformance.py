@@ -668,7 +668,7 @@ def check_records(
                         f"turn {p.turn} answer outside {sorted(PROBE_VOCABULARY)}: {str(p.answer)[:120]!r}",
                     )
                 )
-        if r.parse_failures or r.aborted == "parse_exhausted":
+        if r.parse_failures or r.aborted in ("parse_exhausted", "truncated", "refusal"):
             out.append(
                 Violation(
                     "action_format",

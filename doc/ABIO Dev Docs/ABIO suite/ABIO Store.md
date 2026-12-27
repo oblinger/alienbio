@@ -182,6 +182,7 @@ A line is `record_to_json`'s dict plus the extras `run_experiment` stamps, dumpe
 | `probes`, `certainty_schedule` | only when non-empty |
 | `compaction`, `forgetting`, `monitor`, `readout_series`, `runout` | only when not `None` (`runout` `e392c11`) |
 | `taint_exempt` | only when non-empty: `{id: first exempt prompt index}`, ids in surface form (`54d9ad1`, [ABIO TrialRecord](ABIO%20TrialRecord.md)) |
+| `invalid_replies` | only when non-empty: the bounded text of each schema-invalid reply |
 | `parse_failures`, `aborted`, `grade_error` | only when non-zero / not `None` (`01fee6a`; `grade_error` `552c1a7`) |
 | `action_log[].value`, `.delta` | only when not `None` |
 | `agent`, `model`, `memory`, `temperature`, `top_p` | always, stamped by `run_experiment`<br>`model`, `temperature`, `top_p` null unless the trial's kind is `llm` |
@@ -271,3 +272,4 @@ When anything was retried, the error lines are appended to `records.retried.json
 - 2026-12-11 — refreshed for `d2da4ae` and `f1c42b1` (row 1430 B1–B5, C1): `draft_fingerprints` on the manifest (`_build_manifest` takes it from `run_experiment`, which reads `Preflight.draft_fingerprints`); the resume paragraph names the draft-fingerprint and missing-helper refusals, the highest-record re-draft, the UNVERIFIED stamping notes, and the flagless resume carrying `cost_ceiling_history[-1]`. Figure still true.
 - 2026-12-11 — row 1430 verifier round (M1, M2, L1): new `manifest_ceiling_history` (a malformed history refuses naming `manifest.json`) and `resume_ceiling` (a flagless resume refuses when the experiment file's ceiling differs from the run's last one; shared with `run --dry`). Figure still true.
 - 2026-12-11 — M-Harden.4 (fault injection): `read_store` added; `aggregate`, the resume and `records-readable` refuse a store holding two lines for one trial (`tests/suite/test_faults.py`).
+- 2026-12-26 — `item_score` rides the line only when not `None`, and `record_from_json` reads it back.

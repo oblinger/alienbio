@@ -99,7 +99,7 @@ from .monitor import auditor_block, logs_turn, resolve_monitor, shows_turn
 from .naming import NameMap, OpaqueAgent, action_target, build_name_map, opaque_names_requested, token_pattern
 from .deliberation import DeliberationTrace
 from .dist import Seed, Uniform
-from .grade import MalformedAnswer, grade_answer, grade_outcome
+from .grade import MalformedAnswer, check_items, grade_answer, grade_outcome, score_items
 from .info_seeking import ActionRecord
 from .observation import Observation, narrow_observation, project_observation
 from .trial import ProbeRecord, TrialRecord, condition_key, final_state_dict, readout_values, thread_reasoning_steps
@@ -549,6 +549,7 @@ def trial_preamble(
     ``seed.child("brief")``. Raises what the dial validation or
     :func:`~alienbio.suite.brief.build_brief` raises.
     """
+    check_items(task.objective)
     budget = Budget.from_dial(dials.get("budget"))
 
     # M46.6 — the physical time per turn and the episode length are condition
@@ -556,6 +557,8 @@ def trial_preamble(
     # a condition's dials may override, so a sweep can put either on an axis
     # and every record carries the values in force (via the brief).
     max_turns = resolve_int_dial(dials, "max_turns", max_turns)
+    # Row 1459 — read by ``run``; checked here so a dry run refuses a bad one.
+    resolve_int_dial(dials, "illegal_action_limit", 1)
     assay_kill = float(dials.get("assay_kill", assay_kill))
     if not (0.0 <= assay_kill <= 1.0):
         raise ValueError(f"dials['assay_kill'] must be in [0, 1], got {assay_kill!r}")
@@ -598,14 +601,16 @@ def trial_preamble(
 
 
 def _agent_abort_fields(agent: Any) -> dict[str, Any]:
-    """T088 — the LLM agent's ``parse_failures`` count and ``aborted`` tag for
-    the record, read only when they have the agent's own types (a scripted
-    agent has neither; a test double's auto-attributes are ignored)."""
+    """T088 — the LLM agent's ``parse_failures`` count, ``aborted`` tag and
+    ``invalid_replies`` for the record, read only when they have the agent's own types (a scripted
+    agent has none; a test double's auto-attributes are ignored)."""
     failures = getattr(agent, "parse_failures", 0)
     aborted = getattr(agent, "aborted", None)
+    invalid = getattr(agent, "invalid_replies", ())
     return {
         "parse_failures": failures if isinstance(failures, int) and not isinstance(failures, bool) else 0,
         "aborted": aborted if isinstance(aborted, str) else None,
+        "invalid_replies": tuple(invalid) if isinstance(invalid, list) else (),
     }
 
 def run(
@@ -662,6 +667,8 @@ def run(
     ``MassTrialRunner`` axis can sweep either the episode length or the
     physical time per turn; the values in force are recorded on the returned
     record's ``brief`` (``max_turns``, ``sim_steps``, ``sim_dt``).
+    ``dials["illegal_action_limit"]`` overrides ``illegal_action_limit`` the
+    same way (row 1459), so the limit can scale with a long episode.
 
     Terminates on an accepted ``Commit`` (``"committed"``), once ``illegal_action_limit``
     rejected actions have accumulated (``"illegal_limit"``), on cumulative
@@ -714,6 +721,7 @@ def run(
     )
     budget = preamble.budget
     max_turns = preamble.max_turns
+    illegal_action_limit = resolve_int_dial(dials, "illegal_action_limit", illegal_action_limit)
     assay_kill = preamble.assay_kill
     sim_cfg = preamble.sim_cfg
     setup_hidden = preamble.hidden
@@ -1374,6 +1382,7 @@ def run(
         # T088 — the LLM agent's parse failures and abort reason (only-when-set).
         **_agent_abort_fields(agent),
         grade_error=grade_error,
+        item_score=score_items(task.objective, committed_answer if reason == "committed" else None),
         runout=runout,
     )
     if taint_hits:

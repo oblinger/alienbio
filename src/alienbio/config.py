@@ -42,7 +42,7 @@ ENV_PREFIX = "ALIENBIO_"
 PROVIDER_ENV_VARS = {
     "anthropic": ["ANTHROPIC_API_KEY", "ALIENBIO_ANTHROPIC_API_KEY"],
     "openai": ["OPENAI_API_KEY", "ALIENBIO_OPENAI_API_KEY"],
-    "google": ["GOOGLE_API_KEY", "ALIENBIO_GOOGLE_API_KEY"],
+    "google": ["GOOGLE_API_KEY", "GEMINI_API_KEY", "ALIENBIO_GOOGLE_API_KEY"],
 }
 
 # Default config structure
@@ -149,6 +149,16 @@ def get_config() -> dict[str, Any]:
     return load_config()
 
 
+def env_api_key(provider: str) -> Optional[str]:
+    """The provider's key from the environment alone (``PROVIDER_ENV_VARS``
+    in order, then ``ALIENBIO_<PROVIDER>_API_KEY``), or ``None``."""
+    for env_var in [*PROVIDER_ENV_VARS.get(provider, []), f"{ENV_PREFIX}{provider.upper()}_API_KEY"]:
+        key = os.environ.get(env_var)
+        if key:
+            return key
+    return None
+
+
 def get_api_key(provider: str) -> Optional[str]:
     """Get API key for a provider.
 
@@ -163,21 +173,7 @@ def get_api_key(provider: str) -> Optional[str]:
     Returns:
         API key string or None if not found
     """
-    # Check provider-specific env vars first
-    env_vars = PROVIDER_ENV_VARS.get(provider, [])
-    for env_var in env_vars:
-        key = os.environ.get(env_var)
-        if key:
-            return key
-
-    # Check generic alienbio env var
-    generic_env = f"{ENV_PREFIX}{provider.upper()}_API_KEY"
-    key = os.environ.get(generic_env)
-    if key:
-        return key
-
-    # Fall back to config file
-    return _api_keys(load_config()).get(provider)
+    return env_api_key(provider) or _api_keys(load_config()).get(provider)
 
 
 def _api_keys(config: dict[str, Any]) -> dict[str, Any]:

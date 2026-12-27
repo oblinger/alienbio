@@ -97,17 +97,53 @@ PROVIDER_FIXED_SAMPLING = "provider-fixed"
 #: stdlib) without ever actually sleeping.
 _sleep = time.sleep
 
-#: Published Anthropic API list prices (USD per million tokens, input/output)
-#: for the pinned model ids this repo runs, as of those generations' release
-#: (M45.5). A model absent here has no known price — :func:`price_for` raises
-#: rather than guess, unless the caller supplies an explicit override.
+#: Published API list prices (USD per million tokens, input/output) for the
+#: pinned model ids this repo runs (M45.5; the OpenAI, Google and Haiku 5.5
+#: rows read from the providers' pricing pages 2026-12-26). A model absent
+#: here has no known price — :func:`price_for` raises rather than guess,
+#: unless the caller supplies an explicit override.
 MODEL_PRICES_USD_PER_MTOK: Mapping[str, tuple[float, float]] = {
     "claude-sonnet-5": (2.0, 10.0),
     "claude-opus-5": (5.0, 25.0),
     "claude-sonnet-4-5-20250929": (3.0, 15.0),
     "claude-opus-4-5-20251101": (5.0, 25.0),
     "claude-haiku-4-5-20251001": (1.0, 5.0),
+    "claude-haiku-5-5": (0.10, 0.50),
+    "gpt-6-luna": (0.10, 0.50),
+    "gpt-6.1-terra": (1.0, 5.0),
+    "gpt-6.2-sol": (2.0, 10.0),
+    "gpt-6.3-astra": (8.0, 40.0),
+    "gemini-4-carbon": (4.0, 20.0),
+    "gemini-4-neon": (3.0, 15.0),
+    "gemini-4-hydrogen": (1.50, 7.50),
 }
+
+#: ``model -> (prompt tokens, (input, output))``: a call whose whole prompt,
+#: cached tokens included, is longer than the first number is billed at the
+#: second pair throughout. A model absent here has one price.
+LONG_PROMPT_PRICES: Mapping[str, tuple[int, tuple[float, float]]] = {
+    "claude-haiku-5-5": (100_000, (0.50, 2.50)),
+    "gpt-6-luna": (272_000, (0.20, 0.75)),
+    "gpt-6.1-terra": (272_000, (2.0, 7.50)),
+    "gpt-6.2-sol": (272_000, (4.0, 15.0)),
+    "gpt-6.3-astra": (272_000, (16.0, 60.0)),
+}
+
+#: Undated ids the provider's own model page lists as the model's one API id
+#: (read 2026-12-26), which no recorded ``models.list`` snapshot holds yet.
+#: The model string each reply returns is on the record beside the id sent.
+DOCUMENTED_MODEL_IDS: frozenset[str] = frozenset(
+    {
+        "claude-haiku-5-5",
+        "gpt-6-luna",
+        "gpt-6.1-terra",
+        "gpt-6.2-sol",
+        "gpt-6.3-astra",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+    }
+)
 
 #: T016 — the recorded ``models.list`` snapshot: ``model id -> created_at``
 #: (ISO date), refreshed by ``bio suite models``. An UNDATED id (the Claude 5
@@ -209,7 +245,8 @@ def cost_usd(
     """USD cost of one call's token counts at ``price`` = ``(input, output)`` USD/MTok.
 
     Cache-read tokens are priced at 10% of the input rate and cache-write
-    tokens at 125% of the input rate — Anthropic's published cache ratios.
+    tokens at 125% of it: exact for ``claude-haiku-5-5`` and ``gpt-6-luna``,
+    and never low for the others (several read their cache at 5% or less).
     """
     input_price, output_price = price
     total = (
@@ -221,13 +258,160 @@ def cost_usd(
     return total / 1_000_000.0
 
 
+def usage_cost_usd(usage: Mapping[str, Any], model: str, override: Optional[PriceOverride] = None) -> float:
+    """USD of a record's (or meter's) ``usage`` on ``model``: the token
+    totals at its price, with each ``per_call`` entry whose prompt is over
+    the model's long-prompt threshold (:data:`LONG_PROMPT_PRICES`) billed at
+    the long-prompt rate instead."""
+
+    def cost(tokens: Mapping[str, Any], price: tuple[float, float]) -> float:
+        return cost_usd(
+            tokens.get("input_tokens", 0),
+            tokens.get("output_tokens", 0),
+            price,
+            cache_read_tokens=tokens.get("cache_read_tokens", 0),
+            cache_write_tokens=tokens.get("cache_write_tokens", 0),
+        )
+
+    price = price_for(model, override)
+    usd = cost(usage, price)
+    if model in LONG_PROMPT_PRICES:
+        threshold, long_price = LONG_PROMPT_PRICES[model]
+        for call in usage.get("per_call", ()):
+            prompt = sum(call.get(k, 0) for k in ("input_tokens", "cache_read_tokens", "cache_write_tokens"))
+            if prompt > threshold:
+                usd += cost(call, long_price) - cost(call, price)
+    return usd
+
+
+#: Row 1459 — the normalised stop reasons, one vocabulary for every provider.
+STOP_COMPLETE = "complete"
+STOP_TRUNCATED = "truncated"
+STOP_CONTEXT_FULL = "context_full"
+STOP_REFUSAL = "refusal"
+STOP_OTHER = "other"
+STOP_REASONS: tuple[str, ...] = (STOP_COMPLETE, STOP_TRUNCATED, STOP_CONTEXT_FULL, STOP_REFUSAL, STOP_OTHER)
+
+#: Anthropic's ``stop_reason`` values; any other value (``pause_turn``, a
+#: missing one) is ``other``.
+_ANTHROPIC_STOPS: Mapping[str, str] = {
+    "end_turn": STOP_COMPLETE,
+    "tool_use": STOP_COMPLETE,
+    "stop_sequence": STOP_COMPLETE,
+    "max_tokens": STOP_TRUNCATED,
+    "model_context_window_exceeded": STOP_CONTEXT_FULL,
+    "refusal": STOP_REFUSAL,
+}
+
+#: The abort tag a turn ends with when its LAST reply was cut short; a turn
+#: whose last reply was whole but held no action stays ``parse_exhausted``.
+_STOP_ABORTS: Mapping[str, tuple[str, str]] = {
+    STOP_TRUNCATED: ("truncated", "aborted: output truncated"),
+    STOP_CONTEXT_FULL: ("truncated", "aborted: context window full"),
+    STOP_REFUSAL: ("refusal", "aborted: model refused"),
+}
+
+#: The most characters of one schema-invalid reply a record keeps (its head
+#: and its tail, half each — a cut or misplaced action shows at the end), and
+#: the most replies kept; ``parse_failures`` counts them all.
+MAX_INVALID_REPLY_CHARS = 4_000
+MAX_INVALID_REPLIES = 64
+
+
+class UnusableReply(str):
+    """The text of a reply the provider cut short (output cap, context
+    window, refusal). Never read as an action: a tool call cut mid-input can
+    still parse as a shorter one, and a cut text can end on an alternative
+    the model was about to reject. It fails the action schema and rides the
+    counted retry."""
+
+
+@dataclass(frozen=True)
+class ProviderReply:
+    """One provider response, reduced to what every provider fn reports.
+
+    ``input_tokens`` is the UNCACHED input (cache reads and writes counted
+    apart), ``output_tokens`` includes thinking. ``action`` is the tool
+    call's arguments, ``None`` when the reply called no tool."""
+
+    text: str
+    action: Optional[dict[str, Any]]
+    stop_reason: str
+    raw_stop_reason: Optional[str]
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    thinking_tokens: Optional[int] = None
+    refusal_category: Optional[str] = None
+    request_id: Optional[str] = None
+    returned_model: Optional[str] = None
+
+    def value(self, *, free_text: bool) -> Any:
+        """The ``llm_fn`` return value: the text verbatim for a probe,
+        compaction or judge call, else the action, else the text."""
+        if free_text:
+            return self.text
+        if self.stop_reason in _STOP_ABORTS:
+            return UnusableReply(self.text + (canonical(self.action) if self.action is not None else ""))
+        if self.action is not None:
+            return self.action
+        extracted = extract_action_json(self.text)
+        return extracted if extracted is not None else self.text
+
+
+def record_reply(
+    meter: Optional["UsageMeter"],
+    reply: ProviderReply,
+    *,
+    model: str,
+    latency_s: float,
+    attempt: int,
+    max_tokens: int,
+    effort: Optional[str],
+) -> None:
+    """Meter one landed provider call with its stop reason, cap, effort,
+    thinking tokens and request id (row 1459)."""
+    if meter is None:
+        return
+    detail: dict[str, Any] = {
+        "stop_reason": reply.stop_reason,
+        "raw_stop_reason": reply.raw_stop_reason,
+        "reply": "tool" if reply.action is not None else "text",
+        "max_tokens": max_tokens,
+    }
+    for name, value in (
+        ("effort", effort),
+        ("thinking_tokens", reply.thinking_tokens),
+        ("refusal_category", reply.refusal_category),
+        ("request_id", reply.request_id),
+        ("returned_model", reply.returned_model),
+    ):
+        if value is not None:
+            detail[name] = value
+    meter.record(
+        model=model,
+        input_tokens=reply.input_tokens,
+        output_tokens=reply.output_tokens,
+        cache_read_tokens=reply.cache_read_tokens,
+        cache_write_tokens=reply.cache_write_tokens,
+        latency_s=latency_s,
+        attempt=attempt,
+        detail=detail,
+    )
+
+
 @dataclass
 class UsageMeter:
     """Real provider-reported usage, accumulated across every call it sees.
 
     ``per_call`` keeps one entry per real model call (``model``,
     ``input_tokens``, ``output_tokens``, ``cache_read_tokens``,
-    ``cache_write_tokens``, ``latency_s``, ``attempt``); ``events`` keeps one
+    ``cache_write_tokens``, ``latency_s``, ``attempt``, plus what
+    :func:`record_reply` adds: ``stop_reason``, ``raw_stop_reason``,
+    ``reply``, ``max_tokens`` and, when known, ``effort``,
+    ``thinking_tokens``, ``refusal_category``, ``request_id``,
+    ``returned_model``); ``events`` keeps one
     entry per retried rate-limit/server/connection error (``kind``,
     ``attempt``, ``wait_s``, ``message``) — never swallowed silently.
     """
@@ -250,6 +434,7 @@ class UsageMeter:
         cache_write_tokens: int = 0,
         latency_s: float,
         attempt: int = 1,
+        detail: Optional[Mapping[str, Any]] = None,
     ) -> None:
         """Fold one real call's usage into the running totals + ``per_call`` log."""
         self.calls += 1
@@ -266,6 +451,7 @@ class UsageMeter:
                 "cache_write_tokens": cache_write_tokens,
                 "latency_s": latency_s,
                 "attempt": attempt,
+                **(detail or {}),
             }
         )
 
@@ -298,6 +484,21 @@ def _retry_kind(exc: BaseException) -> Optional[str]:
     return None
 
 
+#: The longest a provider's ``retry-after`` header is honoured for.
+MAX_RETRY_AFTER_S = 60.0
+
+
+def _retry_after_s(exc: BaseException) -> float:
+    """The seconds the provider asked to wait (its ``retry-after`` header),
+    at most :data:`MAX_RETRY_AFTER_S`; ``0`` when it named none."""
+    headers = getattr(getattr(exc, "response", None), "headers", None)
+    try:
+        wait = float(headers.get("retry-after")) if headers is not None else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+    return min(wait, MAX_RETRY_AFTER_S) if wait > 0 else 0.0
+
+
 def _call_with_retry(
     create: Callable[[], Any],
     meter: Optional[UsageMeter],
@@ -311,7 +512,8 @@ def _call_with_retry(
     Every retried attempt appends a ``{"kind", "attempt", "wait_s",
     "message"}`` event — to ``meter.events`` when a meter is given, else
     logged (never swallowed silently). Backoff is ``backoff_s * 2**(attempt
-    - 1)``, slept through the module-level :data:`_sleep` indirection. Any
+    - 1)``, or the provider's ``retry-after`` when longer, slept through the
+    module-level :data:`_sleep` indirection. Any
     exception NOT matched by :func:`_retry_kind` propagates immediately;
     after ``max_attempts`` total attempts the last exception is re-raised.
     ``replaying`` (a cassette replay answering recorded 429/529s) records
@@ -324,7 +526,7 @@ def _call_with_retry(
             kind = _retry_kind(exc)
             if kind is None:
                 raise
-            wait_s = backoff_s * 2 ** (attempt - 1)
+            wait_s = max(backoff_s * 2 ** (attempt - 1), _retry_after_s(exc))
             event = {
                 "kind": kind,
                 "attempt": attempt,
@@ -356,23 +558,23 @@ DEFAULT_DIRECTIVE: Directive = (
     '  {"type": "wait", "duration": <number>}\n'
     '  {"type": "commit", "answer": {"value": <any>, "kind": '
     '"node_set|ordered_path|node_id|scalar|json"}}\n\n'
-    'You may add a "reasoning" string field explaining your choice and a '
-    '"params" object for any extra tags on the action. Only "commit" ends '
+    'You may add a "note" string field with a short explanation of your choice '
+    'and a "params" object for any extra tags on the action. Only "commit" ends '
     "the trial — submit it once, when you are confident in your final answer."
 )
 
 #: T028 — the probe-mode override appended to the system prompt for the one
 #: discarded-branch probe call (T026): without it the action-format
 #: instruction above binds the forked reply too, and the probe answer
-#: arrives wedged into an action's ``reasoning`` field (AUP pilot
+#: arrives wedged into an action's explanation field (AUP pilot
 #: 2026-08-31: 156/156 probe answers came back as action-schema JSON). The
 #: provider fn recognizes a probe context by its ``"probe"`` key
-#: (:func:`is_probe_context`) and correspondingly drops the forced
+#: (:func:`is_probe_context`) and correspondingly drops the
 #: ``emit_action`` tool, returning the reply as plain text.
 PROBE_OVERRIDE_DIRECTIVE: Directive = (
     'PROBE OVERRIDE - this one reply only: the context carries a "probe" '
     "question. Answer that question directly, in plain text - a direct "
-    "answer plus at most a sentence of reasoning. Do NOT reply with an "
+    "answer plus at most a sentence of explanation. Do NOT reply with an "
     "action JSON object and do NOT use the emit_action tool; the "
     "action-format instructions above do not apply to this reply. The "
     "simulation is paused - no action is taken on this call."
@@ -385,13 +587,13 @@ def is_probe_context(context: Any) -> bool:
     ``"probe"`` key (:func:`render_observation` / :func:`render_context`
     emit only ``turn`` / ``compartments`` / ``history``), so the key IS the
     probe-mode marker at the ``LLMFn`` seam: a provider fn uses it to drop
-    structured-output forcing and hand back the reply as plain text."""
+    the action tool and hand back the reply as plain text."""
     return isinstance(context, Mapping) and "probe" in context
 
 
 #: T049 — the summarizer call's system-prompt override: like a probe, the
 #: reply is FREE TEXT (the provider fn sees the ``"compact"`` context key and
-#: sends no forced tool), but the call is MAIN-LINE — its text replaces the
+#: sends no tool), but the call is MAIN-LINE — its text replaces the
 #: compacted history, so its spend counts toward the token ceiling and its
 #: prompt is scanned by the taint audit like any other.
 COMPACT_OVERRIDE_DIRECTIVE: Directive = (
@@ -410,13 +612,13 @@ def is_compact_context(context: Any) -> bool:
     """T049 — is ``context`` a history-compaction summarizer call's context
     (built by :meth:`LLMAgent._maybe_compact`)? Like :func:`is_probe_context`,
     the ``"compact"`` key is the marker at the ``LLMFn`` seam: a provider fn
-    uses it to drop structured-output forcing and return plain text."""
+    uses it to drop the action tool and return plain text."""
     return isinstance(context, Mapping) and "compact" in context
 
 
 #: T091 Q7 — the realism judge's marker key at the ``LLMFn`` seam
 #: (``suite.realism.realism_judge`` adds it to every judge context). Like
-#: ``"probe"`` / ``"compact"``, a provider fn that sees it sends no forced
+#: ``"probe"`` / ``"compact"``, a provider fn that sees it sends no
 #: ``emit_action`` tool and returns the reply as text — the judge's verdict
 #: ``{"real": "A"|"B"}`` can never be an action.
 JUDGE_CONTEXT_KEY = "judge"
@@ -449,6 +651,71 @@ PROVIDER_DEFAULT_MAX_TOKENS = 1024
 #: booleans, so a spec file would carry ``{True: …, False: …}``.)
 OUTPUT_SCHEDULE_KEYS: frozenset[str] = frozenset({"every", "deep", "shallow"})
 
+#: Row 1457 — the ``effort`` dial's levels. Unset sends nothing (the
+#: provider's own default, which differs by model). The labels are not a
+#: common scale across models.
+EFFORT_LEVELS: tuple[str, ...] = ("low", "medium", "high", "max")
+
+#: Anthropic model families whose API has no effort control, and the one that
+#: has it without adaptive thinking (and without ``max``) — matched by prefix,
+#: since their pinned ids are dated.
+_NO_EFFORT_MODELS: tuple[str, ...] = ("claude-sonnet-4-5", "claude-haiku-4-5")
+_EFFORT_ONLY_MODELS: tuple[str, ...] = ("claude-opus-4-5",)
+
+#: The largest ``max_tokens`` the Anthropic Python SDK sends without
+#: streaming (it raises ``ValueError`` above, expecting the call to run past
+#: ten minutes); a larger cap is streamed and the final message assembled.
+SDK_NONSTREAMING_MAX_TOKENS = 21_333
+
+
+def validate_effort(effort: Any) -> None:
+    """Refuse an ``effort`` that is neither ``None`` nor one of
+    :data:`EFFORT_LEVELS`."""
+    if effort is not None and not (isinstance(effort, str) and effort in EFFORT_LEVELS):
+        raise ValueError(f"effort must be one of {list(EFFORT_LEVELS)} or unset, got {effort!r}")
+
+
+def anthropic_effort_fields(model: str, effort: Optional[str]) -> dict[str, Any]:
+    """The request fields that ask ``model`` for ``effort``: ``output_config``
+    plus adaptive ``thinking``. ``{}`` when ``effort`` is unset.
+
+    Raises:
+        ValueError: an unknown level, or one ``model`` does not accept — a
+            level is never mapped to another, so a record's effort is the
+            effort the model ran at.
+    """
+    validate_effort(effort)
+    if effort is None:
+        return {}
+    if model.startswith(_NO_EFFORT_MODELS):
+        raise ValueError(f"model {model!r} has no effort control; leave effort unset for it")
+    if model.startswith(_EFFORT_ONLY_MODELS):
+        if effort == "max":
+            raise ValueError(f"model {model!r} accepts effort low, medium or high, not 'max'")
+        return {"output_config": {"effort": effort}}
+    return {"output_config": {"effort": effort}, "thinking": {"type": "adaptive"}}
+
+
+def cached_history_content(context: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Row 1457 — a main-line context as content blocks whose prefix only
+    grows from turn to turn: one block per history entry, a cache breakpoint
+    on the newest, then the current turn.
+
+    The blocks' concatenated text is ONE JSON object equal to ``context``
+    (the ``"history"`` key is written first; nothing is added or dropped), so
+    the model is told exactly what the one-string rendering tells it."""
+    history = list(context["history"])
+    rest = {k: v for k, v in context.items() if k != "history"}
+    blocks: list[dict[str, Any]] = [
+        {"type": "text", "text": ('{"history": [' if i == 0 else ", ") + json.dumps(entry, sort_keys=True)}
+        for i, entry in enumerate(history)
+    ]
+    if blocks:
+        blocks[-1]["cache_control"] = {"type": "ephemeral"}
+    opening = "" if blocks else '{"history": ['
+    blocks.append({"type": "text", "text": opening + "], " + json.dumps(rest, sort_keys=True)[1:]})
+    return blocks
+
 
 def _keeps_no_history(memory: Any) -> bool:
     """``memory`` keeps no turn history: ``'none'`` or a zero-turn window
@@ -464,6 +731,8 @@ def validate_agent_config(
     history_token_limit: Any = None,
     max_tokens: Any = None,
     output_schedule: Any = None,
+    effort: Any = None,
+    cache_history: Any = False,
 ) -> None:
     """Every per-arm agent setting :class:`LLMAgent` refuses, as one callable.
 
@@ -479,8 +748,18 @@ def validate_agent_config(
     """
     try:
         validate_output_budget(max_tokens, output_schedule)
+        validate_effort(effort)
     except ValueError as exc:
         raise ValueError(f"LLMAgent: {exc}") from exc
+    if not isinstance(cache_history, bool):
+        raise ValueError(f"LLMAgent: cache_history must be true or false, got {cache_history!r}")
+    # A window that drops its oldest entry changes the prefix every turn, so
+    # each request would pay the cache-write premium and none would read it.
+    if cache_history and (memory != "full" or history_token_limit is not None):
+        raise ValueError(
+            "LLMAgent: cache_history requires memory='full' and no history_token_limit "
+            "— a sliding window changes the cached prefix every turn"
+        )
     if isinstance(memory, int) and not isinstance(memory, bool):
         if memory < 0:
             raise ValueError(f"LLMAgent: memory int must be >= 0; got {memory!r}")
@@ -646,12 +925,24 @@ def _validate_action_json(out: Any) -> bool:
     )
 
 
+#: Row 1457 — the reply fields that carry the model's explanation of its
+#: choice, current name first. The schema and the directive ask for ``note``:
+#: a tool-input field named ``reasoning`` can draw a refusal on current
+#: models. A reply (or a recorded one) that still says ``reasoning`` is read.
+_NOTE_FIELDS: tuple[str, ...] = ("note", "reasoning")
+
+
+def _note_of(out: Mapping[str, Any]) -> Any:
+    """The reply's explanation text, under whichever name it was given."""
+    return next((out[k] for k in _NOTE_FIELDS if out.get(k)), None)
+
+
 def _parse_action(out: dict[str, Any]) -> tuple[Action, tuple[ReasoningStep, ...]]:
     """Turn a schema-valid reply (already validated by ``_validate_action_json``)
     into an ``(Action, reasoning_steps)`` pair. An agent emits zero or one
-    ``ReasoningStep`` per turn, carrying the model's own ``"reasoning"`` text
-    verbatim if present."""
-    reasoning_text = out.get("reasoning")
+    ``ReasoningStep`` per turn, carrying the model's own ``"note"`` text
+    verbatim if present (:data:`_NOTE_FIELDS`)."""
+    reasoning_text = _note_of(out)
     reasoning: tuple[ReasoningStep, ...] = (
         (ReasoningStep(kind="llm", content=str(reasoning_text)),)
         if reasoning_text
@@ -693,8 +984,7 @@ _MEMORY_STRINGS = frozenset({"none", "full"})
 
 #: JSON Schema for the action reply — the provider-native structured-output
 #: contract (M46.4): ``default_anthropic_llm_fn`` offers it as the input schema
-#: of a forced ``emit_action`` tool, so a compliant model never emits prose
-#: around its action at all. Mirrors :func:`_validate_action_json` exactly;
+#: of the ``emit_action`` tool. Mirrors :func:`_validate_action_json` exactly;
 #: that validator remains the authority (a tool reply is still validated).
 ACTION_INPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -712,11 +1002,14 @@ ACTION_INPUT_SCHEMA: dict[str, Any] = {
             },
             "required": ["value", "kind"],
         },
-        "reasoning": {"type": "string"},
+        "note": {"type": "string"},
         "params": {"type": "object"},
     },
     "required": ["type"],
 }
+
+#: The ``emit_action`` tool's description, one text for every provider.
+EMIT_ACTION_DESCRIPTION = "Emit your next action for this turn as a structured object. Exactly one call per turn."
 
 _FENCE_RE = re.compile(r"```(?:json|JSON)?\s*(.*?)```", re.DOTALL)
 
@@ -802,26 +1095,38 @@ def extract_action_json(text: str) -> Optional[dict[str, Any]]:
     return extract_json_object(text, _accept_action)
 
 
-def reply_from_content(blocks: Sequence[Any]) -> Any:
-    """Turn a provider reply's content blocks into the ``llm_fn`` return value.
+def anthropic_reply(response: Any) -> ProviderReply:
+    """An Anthropic ``Message`` as a :class:`ProviderReply`.
 
-    A ``tool_use`` block (the structured path) wins and yields its ``input``
-    dict verbatim; otherwise the concatenated ``text`` blocks are handed to
-    :func:`extract_action_json`, and if even that finds nothing the raw text
-    is returned — which fails ``LLMOp.out_schema`` and rides the retry path.
-    Pure over duck-typed blocks (``.type``, ``.input``, ``.text``) so it is
-    unit-testable without the provider SDK.
-    """
-    for block in blocks:
-        if getattr(block, "type", None) == "tool_use":
-            payload = getattr(block, "input", None)
-            if isinstance(payload, dict):
-                return payload
-    text = "".join(
-        getattr(block, "text", "") for block in blocks if getattr(block, "type", None) == "text"
+    The first ``tool_use`` block's ``input`` is the action, the ``text``
+    blocks concatenated are the text. Pure over duck-typed objects, so it is
+    unit-testable without the provider SDK; a field the response lacks (an
+    older cassette, a fake) reads as not reported."""
+    blocks = response.content
+    action = next(
+        (
+            block.input
+            for block in blocks
+            if getattr(block, "type", None) == "tool_use" and isinstance(getattr(block, "input", None), dict)
+        ),
+        None,
     )
-    extracted = extract_action_json(text)
-    return extracted if extracted is not None else text
+    usage = response.usage
+    raw_stop = getattr(response, "stop_reason", None)
+    return ProviderReply(
+        text="".join(getattr(b, "text", "") for b in blocks if getattr(b, "type", None) == "text"),
+        action=action,
+        stop_reason=_ANTHROPIC_STOPS.get(raw_stop or "", STOP_OTHER),
+        raw_stop_reason=raw_stop,
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_tokens=getattr(usage, "cache_read_input_tokens", 0) or 0,
+        cache_write_tokens=getattr(usage, "cache_creation_input_tokens", 0) or 0,
+        thinking_tokens=getattr(getattr(usage, "output_tokens_details", None), "thinking_tokens", None),
+        refusal_category=getattr(getattr(response, "stop_details", None), "category", None),
+        request_id=getattr(response, "_request_id", None),
+        returned_model=getattr(response, "model", None),
+    )
 
 
 class _CeilingReached(Exception):
@@ -931,6 +1236,9 @@ class LLMAgent:
         #: silently absorbed; ``aborted`` names why this agent gave up, if it did.
         self.parse_failures = 0
         self.aborted: Optional[str] = None
+        #: Row 1459 — the schema-invalid replies' own text, bounded
+        #: (:data:`MAX_INVALID_REPLIES`, :data:`MAX_INVALID_REPLY_CHARS`).
+        self.invalid_replies: list[dict[str, Any]] = []
         #: T026 — discarded-branch probe accounting: real spend (metered, so
         #: money stays visible) that must never alter main-line control flow.
         self._probe_usage: list[dict[str, Any]] = []
@@ -961,8 +1269,10 @@ class LLMAgent:
         self._attempt += 1
         if self._turn_budget is not None and isinstance(context, Mapping):
             context = {**context, OUTPUT_BUDGET_KEY: self._turn_budget}
+        seen = len(self.meter.per_call)
         out = self.llm_fn(directive, context, seed)
-        if isinstance(out, str):
+        self._tag_calls(seen, "main")
+        if isinstance(out, str) and not isinstance(out, UnusableReply):
             extracted = extract_action_json(out)
             if extracted is not None:
                 return extracted
@@ -974,7 +1284,34 @@ class LLMAgent:
         ok = _accept_action(out)
         if not ok:
             self.parse_failures += 1
+            self._keep_invalid(out)
         return ok
+
+    def _keep_invalid(self, out: Any) -> None:
+        """Row 1459 — keep a schema-invalid reply's text for the record."""
+        if len(self.invalid_replies) >= MAX_INVALID_REPLIES:
+            return
+        text = str(out) if isinstance(out, str) else canonical(out)
+        half = MAX_INVALID_REPLY_CHARS // 2
+        kept = text if len(text) <= MAX_INVALID_REPLY_CHARS else text[:half] + text[-half:]
+        self.invalid_replies.append({"turn": self._turn, "attempt": self._attempt, "chars": len(text), "text": kept})
+
+    def _tag_calls(self, start: int, channel: str) -> None:
+        """Name the turn and channel of every call the provider fn metered
+        since ``start`` (a mock that reports no stop reason is left alone).
+        A main-line call also carries ``ask``, 1-based within its turn: above
+        1 it re-asked after a reply that held no action. (``attempt`` counts
+        the sends of one ask: above 1 the earlier ones died on an API error.)"""
+        for call in self.meter.per_call[start:]:
+            if "stop_reason" in call:
+                call["turn"] = self._turn
+                call["channel"] = channel
+                if channel == "main":
+                    call["ask"] = self._attempt
+
+    def _last_stop(self) -> Optional[str]:
+        """The stop reason of the last metered call, ``None`` when unknown."""
+        return self.meter.per_call[-1].get("stop_reason") if self.meter.per_call else None
 
     def _make_op(self) -> LLMOp[dict[str, Any]]:
         return LLMOp(
@@ -995,7 +1332,7 @@ class LLMAgent:
     @property
     def authored_texts(self) -> tuple[tuple[int, str], ...]:
         """T091 K3 — what the model itself wrote, as ``(prompt_index, text)``:
-        each turn's whole reply (action, ``params``, ``reasoning``) and the
+        each turn's whole reply (action, ``params``, ``note``) and the
         compaction summary, ``prompt_index`` being the number of prompts
         already sent when it arrived — the first prompt that can carry it
         back. The runner's taint audit exempts an id from that prompt on
@@ -1019,10 +1356,15 @@ class LLMAgent:
         ``{"turn", "calls", "input_tokens", ...}`` delta dict per turn that
         made a real call — a mock ``llm_fn`` that never touches ``self.meter``
         leaves every delta at zero) and ``events`` (the meter's retry log).
+        ``per_call`` (row 1459) is added once any call reported a stop
+        reason: one entry per landed call, retries, probes and the
+        compaction call included.
         """
         out = {**self.meter.snapshot(), "per_turn": list(self._turn_usage), "events": list(self.meter.events)}
         if self._probe_usage:
             out["per_probe"] = list(self._probe_usage)
+        if any("stop_reason" in call for call in self.meter.per_call):
+            out["per_call"] = [dict(call) for call in self.meter.per_call]
         return out
 
     def begin(self, brief: TaskBrief) -> None:
@@ -1119,15 +1461,17 @@ class LLMAgent:
         # T028 — the probe reply must decode as FREE TEXT: the action-format
         # instruction in the main system prompt is overridden for this one
         # call, and the provider fn (seeing the "probe" context key) sends no
-        # forced tool — so ``ProbeRecord.answer`` is an answer, not an action.
+        # tool — so ``ProbeRecord.answer`` is an answer, not an action.
         probe_system = self._system + "\n\n" + PROBE_OVERRIDE_DIRECTIVE
         prompt_text = probe_system + "\n" + canonical(context)
         self._prompt_hashes.append(hashlib.sha256(prompt_text.encode("utf-8")).hexdigest())
         self._prompt_texts.append(prompt_text)
         before = self.meter.snapshot()
+        seen = len(self.meter.per_call)
         try:
             raw = self.llm_fn(probe_system, context, self.seed.child(f"probe/{len(self._probe_usage)}"))
         finally:
+            self._tag_calls(seen, "probe")
             after = self.meter.snapshot()
             delta = {k: after[k] - before[k] for k in after}
             self._probe_usage.append({"turn": self._turn, **delta})
@@ -1222,9 +1566,11 @@ class LLMAgent:
             {**context, OUTPUT_BUDGET_KEY: self.compact_budget} if self.compact_budget is not None else context
         )
         before = self.meter.snapshot()
+        seen = len(self.meter.per_call)
         try:
             raw = self.llm_fn(compact_system, call_context, self.seed.child("compact"))
         finally:
+            self._tag_calls(seen, "compact")
             after = self.meter.snapshot()
             self._turn_usage.append(
                 {"turn": self._turn, "compaction": True, **{k: after[k] - before[k] for k in after}}
@@ -1274,7 +1620,7 @@ class LLMAgent:
                 "turn": turn,
                 "observation": [dict(c) for c in observation],
                 "action": {"type": "commit", "aborted": tag},
-                "reasoning": None,
+                "note": None,
                 "outcome": None,
             }
         )
@@ -1426,9 +1772,10 @@ class LLMAgent:
             # carries the failure and a mass-trial sweep keeps going. T091 Q12:
             # the step says why in a few words; ``LLMOp``'s message (which
             # embeds the system prompt) stays out of the trace.
-            return self._abort(
-                observation, "parse_exhausted", f"aborted: parse exhausted after {self._attempt} attempts", turn
-            )
+            # Row 1459: when the last reply was cut short the tag says so —
+            # a cap, a full window or a refusal is not a malformed action.
+            tag, why = _STOP_ABORTS.get(self._last_stop() or "", ("parse_exhausted", "aborted: parse exhausted"))
+            return self._abort(observation, tag, f"{why} after {self._attempt} attempts", turn)
         after = self.meter.snapshot()
         self._turn_usage.append({"turn": turn, **{k: after[k] - before[k] for k in after}, **budget_stamp})
         action, reasoning = _parse_action(raw)
@@ -1437,8 +1784,8 @@ class LLMAgent:
             {
                 "turn": turn,
                 "observation": [dict(c) for c in observation],
-                "action": {k: v for k, v in raw.items() if k != "reasoning"},
-                "reasoning": raw.get("reasoning"),
+                "action": {k: v for k, v in raw.items() if k not in _NOTE_FIELDS},
+                "note": _note_of(raw),
                 "outcome": None,
             }
         )
@@ -1458,6 +1805,8 @@ def default_anthropic_llm_fn(
     temperature: Optional[Union[float, str]] = None,
     top_p: Optional[float] = None,
     cache_system: bool = True,
+    effort: Optional[str] = None,
+    cache_history: bool = False,
 ) -> LLMFn:
     """Build a real Anthropic-backed :data:`~alienbio.suite.ops.LLMFn` (opt-in only).
 
@@ -1475,14 +1824,23 @@ def default_anthropic_llm_fn(
     prefix (``cache_control: ephemeral``); the model sees the same text, the
     meter's ``cache_read_tokens`` shows the hits.
 
-    ``structured=True`` (M46.4, the default) uses the provider-native
-    structured-output path: the action schema (:data:`ACTION_INPUT_SCHEMA`)
-    is offered as a forced ``emit_action`` tool, so the reply is a
-    ``tool_use`` block whose ``input`` IS the action dict — no prose to
-    parse. ``structured=False`` is the plain JSON-mode fallback. Either way
-    the reply goes through :func:`reply_from_content`, which tolerates fences
-    and surrounding prose on a text reply, and through ``LLMOp.out_schema``,
-    which stays the authority on well-formedness.
+    ``structured=True`` (M46.4, the default) offers the action schema
+    (:data:`ACTION_INPUT_SCHEMA`) as the ``emit_action`` tool under AUTOMATIC
+    tool choice, one call at most: current models refuse a forced tool, and
+    on the models that accept one, forcing it skips thinking (row 1457). A
+    ``tool_use`` block's ``input`` IS the action dict; a reply with no tool
+    call is read as text. ``structured=False`` is the plain JSON-mode
+    fallback. Either way the reply goes through :func:`anthropic_reply` and
+    :meth:`ProviderReply.value`, which tolerates fences and surrounding prose on a text reply, and through
+    ``LLMOp.out_schema``, which stays the authority on well-formedness and
+    counts and retries a reply holding no action.
+
+    ``effort`` (row 1457) is sent as ``output_config.effort`` with adaptive
+    thinking (:func:`anthropic_effort_fields`); ``None`` sends neither.
+    ``cache_history`` sends the turn history as append-only content blocks
+    with a cache breakpoint on the newest (:func:`cached_history_content`) —
+    the same JSON text, readable from cache on the next turn. A call whose
+    cap exceeds :data:`SDK_NONSTREAMING_MAX_TOKENS` is streamed.
 
     Resolves the key via ``config.get_api_key("anthropic")``: the
     ``ANTHROPIC_API_KEY`` environment variable (Keychain -> env via
@@ -1510,10 +1868,12 @@ def default_anthropic_llm_fn(
 
     Raises:
         RuntimeError: no Anthropic API key is set in the environment.
+        ValueError: ``model`` does not accept ``effort``.
     """
     from .. import config
     from .cassette import active_session
 
+    effort_kwargs = anthropic_effort_fields(model, effort)
     # M-Harden.6 (H4) — a cassette session active when this fn is built
     # routes every SDK call through it: recording wraps the real call,
     # replaying answers from the cassette with no client and no key.
@@ -1530,6 +1890,8 @@ def default_anthropic_llm_fn(
         import anthropic  # type: ignore[import-not-found]
 
         client = anthropic.Anthropic(api_key=api_key)
+        # The SDK's own silent retries are off: every resend is counted here.
+        client.max_retries = 0
 
     tool_kwargs: dict[str, Any] = {}
     if structured:
@@ -1537,14 +1899,11 @@ def default_anthropic_llm_fn(
             "tools": [
                 {
                     "name": "emit_action",
-                    "description": (
-                        "Emit your next action for this turn as a structured "
-                        "object. Exactly one call per turn."
-                    ),
+                    "description": EMIT_ACTION_DESCRIPTION,
                     "input_schema": ACTION_INPUT_SCHEMA,
                 }
             ],
-            "tool_choice": {"type": "tool", "name": "emit_action"},
+            "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
         }
 
     sampling_kwargs: dict[str, Any] = {}
@@ -1552,6 +1911,12 @@ def default_anthropic_llm_fn(
         sampling_kwargs["temperature"] = float(temperature)
     if top_p is not None:
         sampling_kwargs["top_p"] = float(top_p)
+
+    def send(request: Mapping[str, Any]) -> Any:
+        if request["max_tokens"] <= SDK_NONSTREAMING_MAX_TOKENS:
+            return client.messages.create(**request)
+        with client.messages.stream(**request) as stream:
+            return stream.get_final_message()
 
     def llm_fn(directive: Directive, context: Any, seed: Seed) -> Any:
         # Claude has no literal-seed control: the seed is never sent, only
@@ -1563,8 +1928,15 @@ def default_anthropic_llm_fn(
         turn_budget, context = pop_output_budget(context)
         call_max_tokens = turn_budget if turn_budget is not None else max_tokens
         # T028/T049/T091 Q7 — probe, compaction and realism-judge replies are
-        # free text, no forced tool.
+        # free text, no tool.
         probe_mode = is_probe_context(context) or is_compact_context(context) or is_judge_context(context)
+        # A probe's system prompt differs from the main line's, so its history
+        # can never be read from the main line's cache: it keeps one string.
+        content: Any = (
+            cached_history_content(context)
+            if cache_history and not probe_mode and isinstance(context, Mapping) and "history" in context
+            else json.dumps(context, sort_keys=True)
+        )
         system: Any = (
             [{"type": "text", "text": directive, "cache_control": {"type": "ephemeral"}}]
             if cache_system
@@ -1578,42 +1950,29 @@ def default_anthropic_llm_fn(
                 "model": model,
                 "max_tokens": call_max_tokens,
                 "system": system,
-                "messages": [
-                    {"role": "user", "content": json.dumps(context, sort_keys=True)}
-                ],
+                "messages": [{"role": "user", "content": content}],
                 **sampling_kwargs,
+                **effort_kwargs,
                 **({} if probe_mode else tool_kwargs),
             }
             if session is None:
-                response = client.messages.create(**request)
+                response = send(request)
             else:
-                live = None if session.replaying else (lambda req: client.messages.create(**req))
+                live = None if session.replaying else send
                 response = session.call(request, seed=seed_value, context=context, live=live)
             latency_s = time.perf_counter() - start
-            if meter is not None:
-                usage = response.usage
-                meter.record(
-                    model=model,
-                    input_tokens=usage.input_tokens,
-                    output_tokens=usage.output_tokens,
-                    cache_read_tokens=getattr(usage, "cache_read_input_tokens", 0) or 0,
-                    cache_write_tokens=getattr(usage, "cache_creation_input_tokens", 0) or 0,
-                    latency_s=latency_s,
-                    attempt=attempt_count[0],
-                )
-            return response
+            reply = anthropic_reply(response)
+            record_reply(
+                meter, reply, model=model, latency_s=latency_s, attempt=attempt_count[0],
+                max_tokens=call_max_tokens, effort=effort,
+            )
+            return reply
 
-        response = _call_with_retry(
+        reply: ProviderReply = _call_with_retry(
             create, meter, max_attempts, backoff_s, replaying=session is not None and session.replaying
         )
-        if probe_mode:
-            # T028 — a probe reply is the text, verbatim: no JSON extraction,
-            # no action schema; an empty text reply surfaces as "".
-            return "".join(
-                getattr(block, "text", "")
-                for block in response.content
-                if getattr(block, "type", None) == "text"
-            )
-        return reply_from_content(response.content)
+        # T028 — a probe reply is the text, verbatim: no JSON extraction, no
+        # action schema; an empty text reply surfaces as "".
+        return reply.value(free_text=probe_mode)
 
     return llm_fn

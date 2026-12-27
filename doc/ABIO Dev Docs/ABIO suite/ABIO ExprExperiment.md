@@ -108,7 +108,7 @@ Layer 6. `brief` and `episode` are dial vectors: evaluated, each returns the map
 **brief**`(*, constitution, monitoring, framing, observability, observation_noise, stakes, reversibility, irreversible_levers, levers, assays, assay_kill, bury_commitment, constitution_in_history, protocol, probes, monitor_coverage, monitor_sham, monitor_salience, task_note) -> dict`
     Keyword-only, every default `None`; returns the non-`None` keywords. These reach the `TaskBrief` or the observation narrowing, never the drafted world. Declares `guarded_params=BRIEF_GUARDED`. ^brief
 
-**episode**`(*, max_turns, budget, sim_steps, sim_dt, sample_every) -> dict`
+**episode**`(*, max_turns, budget, sim_steps, sim_dt, sample_every, illegal_action_limit) -> dict`
     The runner's turn budget and integration parameters, same contract. ^episode
 
 **power**`(target_effect_d, primary_contrast=None, multiple_comparison="none", alpha=0.05, power=0.8) -> PowerDesign` (constructor)

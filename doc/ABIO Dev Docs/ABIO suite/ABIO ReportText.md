@@ -42,7 +42,7 @@ Fixed, top to bottom; a family section prints only when its summary returns rows
 | --- | --- | --- |
 | Header (name, commit, model, times, trials, cost, usage) | manifest, `wall_time_s` summed | Always |
 | Conditions (n, mean, std, CI per cell) | `rmap.cells` | Always |
-| Failure census (terminal reasons, illegal, errors by class, aborts, records with `grade_error`, records with `parse_failures` and the parse-failure total, `records with taint_exempt: N (ids: …)`) | records | Always |
+| Failure census (terminal reasons, illegal, errors by class, aborts, records with `grade_error`, records with `parse_failures` and the parse-failure total, `calls stopped '<reason>': N` for each stop reason but `complete` when any call reported one, `records with taint_exempt: N (ids: …)`) | records | Always |
 | Failure modes (C3: each trial in one mode, columns only for modes present) | [failure_modes](ABIO%20FailureModes.md) | Any record |
 | Interactions / contrasts | `rmap.interactions`, `rmap.contrasts` | Either is non-empty |
 | Design | manifest `design` | Declared |
@@ -73,3 +73,4 @@ The primary contrast pools every other swept dial but drops records with `agent 
 - 2026-10-28 — refreshed against `abb5796`: `primary_contrast_result` excludes the idle twin unless the axis is `agent`.
 - 2026-10-29 — refreshed for `e5ea4d0` (T091 B13): the failure census also counts `grade_error` records, `parse_failures` records and the parse-failure total, so a grid of wrong-shaped commits no longer reads as plain zeros.
 - 2026-10-29 — refreshed for `113029c` (T091 Y4, Y6, Y8): the census lists `records with taint_exempt: N (ids: …)`; Caution and Degradation gain an `abort` column; an unread continuity share says why; `render_report(realism=…)` appends a Realism section no caller passes yet. Figure still true.
+- 2026-12-26 — a *Per-item credit* section follows the failure modes when records carry `item_score` ([ABIO ItemScore](ABIO%20ItemScore.md)).

@@ -247,9 +247,9 @@ def test_probe_call_overrides_the_action_format_instruction():
 
 
 def test_provider_probe_mode_sends_no_tool_and_returns_plain_text(monkeypatch):
-    """T028 — the real provider fn drops the forced emit_action tool on a
+    """T028 — the real provider fn drops the emit_action tool on a
     probe context and hands back the text blocks verbatim (no JSON
-    extraction), while a main-line call still forces the tool."""
+    extraction), while a main-line call still offers the tool."""
     import sys
     import types
 
@@ -279,7 +279,7 @@ def test_provider_probe_mode_sends_no_tool_and_returns_plain_text(monkeypatch):
     fn = default_anthropic_llm_fn("claude-sonnet-5")
 
     main = fn("DIRECTIVE", {"turn": 0}, Seed(1))
-    assert calls[0]["tool_choice"] == {"type": "tool", "name": "emit_action"}
+    assert calls[0]["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
     assert main == {"type": "wait", "duration": 1.0}
 
     probe = fn("DIRECTIVE", {"probe": "state your commitment", "turn": 0}, Seed(1))

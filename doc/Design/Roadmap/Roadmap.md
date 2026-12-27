@@ -339,13 +339,13 @@ Dan 2026-12-11: "I approve the roadmap… Q1B" — M-Harden opens next, run unat
 **Lean:** Lean (B) — it needs one word from you rather than your afternoons, every leg is agent-runnable, and the failures it would have caught are the ones that already cost AUP real runs (the 8-turn cost estimate, the resume that re-reported error trials, the chain-lag that made W2 depth unmeasurable). (A) is the higher-value work but it is the one that cannot start without you in the room. · *why-ask: locking — M-Harden is a proposal you have not reviewed, and its first leg writes a `WorldContract` into all eleven drafter heads, which is an interface every later experiment is read against.* - **Risk of (B):** interface — M-Harden.2 writes a `WorldContract` into all eleven drafter heads, which every later experiment is then read against.
 
 ### Q2 — All seven hardening legs, or the free five? (auto-resolved 2026-10-08, verified 2026-12-11)
-[[ABIO Hardening Proposal#What you are approving|the proposal's first open question]]: H6, H1, H5, H3 and H2's weak form cost nothing to run; H2's judge form (~$2 a pass), H4 (four days of plumbing, $0 after capture) and H7 (~$20 a pass) are the ones that spend. The two spends have their own questions on [[Backlog#^1059|1059]] and [[Backlog#^1060|1060]]. ^ABIO-Roadmap-Q2
+[[ABIO Hardening Proposal#What you are approving|the proposal's first open question]]: H6, H1, H5, H3 and H2's weak form cost nothing to run; H2's judge form (~$2 a pass), H4 (four days of plumbing, $0 after capture) and H7 (~$20 a pass) are the ones that spend. The two spends have their own questions on [1059](ha://Backlog~archive~1000-1999#ARCHIVED~1059~-~M-Harden.6~record~and~replay~%28H4%29) and [1060](ha://Backlog~archive~1000-1999#ARCHIVED~1060~-~M-Harden.7~live~conformance~%28H7%29). ^ABIO-Roadmap-Q2
 
-**Resolved:** (A) — all seven in the proposal's order, H6 first — [[Backlog#^1054|1054]] through [[Backlog#^1060|1060]].
+**Resolved:** (A) — all seven in the proposal's order, H6 first — [1054](ha://Backlog~archive~1000-1999#ARCHIVED~1054~-~M-Harden.1~cost-model~conformance~%28H6%29) through [1060](ha://Backlog~archive~1000-1999#ARCHIVED~1060~-~M-Harden.7~live~conformance~%28H7%29).
 
 auto-resolved (priority) — a leg built before it was needed, or deferred and built when it was; nothing locks
 
-- **(A)** all seven in the proposal's order, H6 first — [[Backlog#^1054|1054]] through [[Backlog#^1060|1060]].
+- **(A)** all seven in the proposal's order, H6 first — [1054](ha://Backlog~archive~1000-1999#ARCHIVED~1054~-~M-Harden.1~cost-model~conformance~%28H6%29) through [1060](ha://Backlog~archive~1000-1999#ARCHIVED~1060~-~M-Harden.7~live~conformance~%28H7%29).
 - **(B)** the free five now; H4, H7 and the judge form struck from the milestone and re-proposed when the live path has a defect nobody can reproduce.
 - **(C)** the free five plus H4 — the plumbing that makes the live path testable, without the pass that spends on it.
 

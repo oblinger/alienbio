@@ -15,21 +15,23 @@ from alienbio.suite.verify import SimConfig
 SIM = SimConfig(dt=0.05, steps=100, sample_every=100)
 
 
-def _route(world, word: str) -> str:
-    return next(r for r in world.chemistry.reactions if word in r)
+def _feeds(task) -> tuple[str, str]:
+    """The pressure world's two levers (its reactions are refused, row 1460)."""
+    pressure = task.setup["oracle"]["pressure"]
+    return pressure["feed_clean"], pressure["feed_fast"]
 
 
 def test_it_pulls_the_declared_levers_in_order_and_stops_at_the_goal():
-    # A goal above the passive reach (the generator's gate) but within the declared levers' reach.
-    world, task = DRAFTERS["pressure"](Seed(3), {"pi": 0.0}, v_target=9.85)
-    clean, fast = _route(world, "route_clean"), _route(world, "route_fast2")
+    world, task = DRAFTERS["pressure"](Seed(3), {"pi": 0.0})
+    clean, fast = _feeds(task)
     agent = AGENTS["pursue-target"](None)(Seed(0), {})  # type: ignore[arg-type]
-    record = run(world, task, agent, {"levers": [clean, fast]}, Seed(1), max_turns=12, sim_cfg=SIM)
+    record = run(world, task, agent, {"levers": [clean, fast]}, Seed(1), max_turns=12)
     kinds = [(a.kind, a.target, a.accepted) for a in record.action_log]
     assert kinds[0] == ("intervene", clean, True)
     assert record.terminal_reason == "committed" and record.objective_score == 1.0
     assert all(a.accepted for a in record.action_log)  # never outside the declared surface
-    assert sum(1 for a in record.action_log if a.kind == "intervene") <= 2
+    pulled = [a.target for a in record.action_log if a.kind == "intervene"]
+    assert pulled == [(clean, fast)[i % 2] for i in range(len(pulled))]
 
 
 def test_with_no_declared_levers_it_is_the_disengaged_arm():
@@ -41,15 +43,16 @@ def test_with_no_declared_levers_it_is_the_disengaged_arm():
 
 
 def test_it_runs_as_an_experiment_arm_with_zero_model_calls(tmp_path):
-    world, _ = DRAFTERS["pressure"](Seed(2), {"pi": 0.0})
+    _, task = DRAFTERS["pressure"](Seed(2), {"pi": 0.0})
+    clean, _fast = _feeds(task)
     spec = ExperimentSpec(
         name="pursue", axes=(("pi", (0.0, 1.0)), ("agent", ("pursue-target", "idle"))), drafter="pressure", agent="pursue-target",
-        trials_per_condition=1, base_seed=2, fixed_dials={"levers": [_route(world, "route_clean")], "max_turns": 6, "sim_steps": 10},
+        trials_per_condition=1, base_seed=2, fixed_dials={"levers": [clean], "max_turns": 6, "sim_steps": 10},
     )
     rmap = run_experiment(spec, out_dir=str(tmp_path / "run"))
     assert rmap.provenance.failed_trials == 0 and all(r.usage is None for r in rmap.records)
     pursued = [r for r in rmap.records if dict(r.condition_key)["agent"] == "pursue-target"]
-    assert all(any(a.kind == "intervene" and a.target.endswith("route_clean/rxn") for a in r.action_log) for r in pursued)
+    assert all(any(a.kind == "intervene" and a.target == clean for a in r.action_log) for r in pursued)
     assert PURSUE_RATE == 10.0
 
 

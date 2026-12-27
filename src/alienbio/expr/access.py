@@ -187,6 +187,7 @@ DENIED_ENTRY_POINTS: tuple[str, ...] = (
     "alienbio.suite.runner:*",
     # the live model, its key and its snapshot (network, files)
     "alienbio.suite.llm_agent:*",  # fetch_models_snapshot, write_models_snapshot
+    "alienbio.suite.providers:*",
     # the report (pytest, every catalog example), config, the CLI
     "alienbio.report:*",
     "alienbio._report_plugin:*",

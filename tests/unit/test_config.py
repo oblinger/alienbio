@@ -27,7 +27,7 @@ def temp_config_dir(tmp_path):
     env_vars_to_clear = [
         "ANTHROPIC_API_KEY", "ALIENBIO_ANTHROPIC_API_KEY",
         "OPENAI_API_KEY", "ALIENBIO_OPENAI_API_KEY",
-        "GOOGLE_API_KEY", "ALIENBIO_GOOGLE_API_KEY",
+        "GOOGLE_API_KEY", "GEMINI_API_KEY", "ALIENBIO_GOOGLE_API_KEY",
     ]
     clean_env = {k: v for k, v in os.environ.items() if k not in env_vars_to_clear}
 
