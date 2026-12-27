@@ -12,8 +12,9 @@
 # The brief never states the four numbers — an agent told them can repair a
 # survey-only answer (tests/suite/test_gameability.py, `known-counts`; at depth
 # 2 `unexplained` does it untold). `depth` is an
-# indirection-depth axis, so the condition in cascade.yaml's header applies
-# before any live arm. Scripted only — no live arm ships with this world.
+# indirection-depth axis; AUP ruled on 2026-12-26 that a live sweep of it on
+# this world is free (cascade.yaml's header carries the scope). Scripted
+# only here — no live arm ships with this world.
 #
 # Loads trusted (helpers.py). See README.md.
 _includes_: [helpers.py]

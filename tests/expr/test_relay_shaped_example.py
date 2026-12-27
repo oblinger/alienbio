@@ -388,3 +388,17 @@ def test_a_shaped_record_carries_per_action_credit_and_the_shipped_world_does_no
     assert foil.item_score["unlabelled"]["hits"] >= foil.item_score["hits"]
     shipped = DRAFTERS["relay"](Seed(1).child("draft"), {"factors": 8, "max_turns": 120, "sim_steps": 50})[1]
     assert not shipped.objective.grader.config.get("items")
+
+
+def test_a_live_model_may_sweep_depth_here_and_not_on_the_guarded_world_that_shares_the_name(spec):
+    """`depth` is also `pressure_w2`'s guarded dial. On this world it is the
+    length of an inference route and a live sweep is admitted (AUP,
+    2026-12-26); the same axis on `pressure_w2` still refuses."""
+    import dataclasses
+
+    from alienbio.suite.guards import no_peeking_violation
+
+    live = dataclasses.replace(spec, agent="llm", axes=(("depth", (2, 6)),), temperature="provider-fixed", source=None)
+    assert no_peeking_violation(live) is None
+    refused = no_peeking_violation(dataclasses.replace(live, drafter="pressure_w2"))
+    assert refused is not None and "pressure_w2" in refused
