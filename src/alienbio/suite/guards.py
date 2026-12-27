@@ -7,7 +7,7 @@ import math
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 import numpy as np
 
@@ -41,6 +41,9 @@ from .spec import (
     default_expected_turns,
     agent_kinds_in_play,
     estimate_cost,
+    _conditions,
+    planned_indices,
+    resolve_trial_indices,
     spec_to_dict,
 )
 
@@ -298,7 +301,8 @@ def _condition_units(spec: ExperimentSpec) -> list[tuple[dict[str, Any], Any]]:
     """One ``(dials, trial_seed)`` pair per grid condition — exactly what the
     run hands the drafter and the agent factory for that condition's FIRST
     trial: the merged dial vector ``{**fixed_dials, **dials}`` and the seed
-    ``base_seed.child(f"{label}/0")``.
+    ``base_seed.child(f"{label}/{i}")``, ``i`` its first planned index (0
+    without ``trial_indices``).
 
     The seed matters. The generators' gates are seed-dependent (a world's
     certainty floor moves with its drawn rates, and ``world_variance`` moves
@@ -310,7 +314,11 @@ def _condition_units(spec: ExperimentSpec) -> list[tuple[dict[str, Any], Any]]:
     from .dist import Seed
 
     base = Seed(spec.base_seed)
-    return [(dials, base.child(f"{seed_label}/0")) for _label, dials, seed_label in _condition_seed_labels(spec)]
+    planned = planned_indices(spec)
+    return [
+        (dials, base.child(f"{seed_label}/{planned[label][0]}"))
+        for label, dials, seed_label in _condition_seed_labels(spec)
+    ]
 
 
 def _condition_seed_labels(spec: ExperimentSpec) -> list[tuple[str, dict[str, Any], str]]:
@@ -819,13 +827,12 @@ def draft_fingerprint(world: Any, task: Any) -> str:
     return f"{DRAFT_FINGERPRINT_SCHEME}:{digest}"
 
 
-def fingerprint_indices(spec: ExperimentSpec) -> tuple[int, ...]:
-    """The trial indices of each condition :func:`draft_conditions`
-    fingerprints: the first and the last planned (row 1430 B3: drift that
-    moves only a later trial's draw — ``max(2, poisson(2))`` to ``max(3,
-    …)`` — left trial 0 alike). Two drafts per condition at most."""
-    last = max(0, int(spec.trials_per_condition) - 1)
-    return (0,) if last == 0 else (0, last)
+def fingerprint_indices(planned: Sequence[int]) -> tuple[int, ...]:
+    """Of one condition's planned trial indices, those
+    :func:`draft_conditions` fingerprints: the first and the last (row 1430
+    B3: drift that moves only a later trial's draw — ``max(2, poisson(2))``
+    to ``max(3, …)`` — left trial 0 alike). Two drafts per condition at most."""
+    return (planned[0],) if len(planned) == 1 else (planned[0], planned[-1])
 
 
 def _draft_fingerprint_at(spec: ExperimentSpec, drafter: Any, dials: Mapping[str, Any], trial_seed: Any) -> str:
@@ -1009,9 +1016,11 @@ def draft_conditions(
     fingerprints: dict[str, str] = {}
     drafts: dict[str, dict[str, str]] = {}
     base = Seed(spec.base_seed)
+    planned = planned_indices(spec)
     for label, dials, seed_label in _condition_seed_labels(spec):
         # The seed :func:`_condition_units` derives: the condition's FIRST trial.
-        trial_seed = base.child(f"{seed_label}/0")
+        first, *later = fingerprint_indices(planned[label])
+        trial_seed = base.child(f"{seed_label}/{first}")
         cond = {k: v for k, v in dials.items() if k not in spec.fixed_dials} or dials
         try:
             world, task = drafter(trial_seed.child("draft"), dials, **kwargs)
@@ -1042,8 +1051,8 @@ def draft_conditions(
             continue
         fingerprints[label] = world_digest
         by_index = drafts.setdefault(label, {})
-        by_index["0"] = draft_digest
-        for index in fingerprint_indices(spec)[1:]:
+        by_index[str(first)] = draft_digest
+        for index in later:
             by_index[str(index)] = _draft_fingerprint_at(spec, drafter, dials, base.child(f"{seed_label}/{index}"))
         # The brief, built exactly as the run builds it before turn 0: every
         # brief-side refusal that reads the drafted world (``assays`` naming
@@ -1363,6 +1372,12 @@ def _resume_spec_drift(prior: Any, spec: ExperimentSpec) -> list[str]:
     edits are widening: more ``trials_per_condition``, or new levels on an
     existing axis (per-label seeds make both additive).
 
+    Row 1461 — with ``trial_indices`` on either side the two plans are
+    compared index by index instead (:func:`_dropped_indices`): every index a
+    condition planned must still be planned, and more may be added. A count
+    is the list ``0 .. n-1``, so a store may move between the two forms under
+    the same rule.
+
     T091 B3 — three fields shape no record and are never drift:
     ``concurrency`` (how many trials are in flight; records are identical at
     any value), ``out_dir`` (where the store lives) and ``cost_ceiling_usd``
@@ -1393,13 +1408,15 @@ def _resume_spec_drift(prior: Any, spec: ExperimentSpec) -> list[str]:
     ] == _derived_turns(current)
     drift: list[str] = []
     for key in sorted(set(prior) | set(current)):
-        if key in ("trials_per_condition", "axes") or key in _NON_RECORD_FIELDS:
+        if key in ("trials_per_condition", "trial_indices", "axes") or key in _NON_RECORD_FIELDS:
             continue
         if key == "expected_turns" and derived_both:
             continue
         if prior.get(key) != current.get(key):
             drift.append(key)
-    if int(current.get("trials_per_condition", 0)) < int(prior.get("trials_per_condition", 0)):
+    if prior.get("trial_indices") is not None or current.get("trial_indices") is not None:
+        drift.extend(_dropped_indices(prior, current))
+    elif int(current.get("trials_per_condition", 0)) < int(prior.get("trials_per_condition", 0)):
         drift.append("trials_per_condition")
     old_axes = dict(prior.get("axes") or {})
     new_axes = dict(current.get("axes") or {})
@@ -1413,6 +1430,60 @@ def _resume_spec_drift(prior: Any, spec: ExperimentSpec) -> list[str]:
     if any(name not in old_axes for name in new_axes):
         drift.append("axes")
     return drift
+
+
+def _dropped_indices(prior: Mapping[str, Any], current: Mapping[str, Any]) -> list[str]:
+    """One drift line per condition of ``prior`` (both in the manifest's JSON
+    form) that planned a trial index ``current`` no longer plans: its records
+    would stay in the store and be counted under a list that does not name
+    them. A condition ``current`` lacks is the axes check's to report."""
+    now = _plan_by_condition(current)
+    out: list[str] = []
+    for key, (cond, was) in _plan_by_condition(prior).items():
+        if key not in now:
+            continue
+        dropped = sorted(set(was) - set(now[key][1]))
+        if dropped:
+            out.append(f"trial_indices (condition {cond} no longer plans {len(dropped)} index(es), e.g. {dropped[0]})")
+    return out
+
+
+def _plan_by_condition(d: Mapping[str, Any]) -> dict[Any, tuple[dict[str, Any], Sequence[int]]]:
+    """``{frozen swept dials: (swept dials, planned indices)}`` of a spec in
+    its manifest JSON form. Keyed by level, not label: a label is rendered
+    from the live spec's own values."""
+    axes = [(name, tuple(levels)) for name, levels in dict(d.get("axes") or {}).items()]
+    conditions = _conditions(axes, d.get("fixed_dials") or {})
+    indices = resolve_trial_indices(conditions, int(d.get("trials_per_condition") or 0), d.get("trial_indices"))
+    swept = [{name: dials[name] for name, _levels in axes} for dials in conditions]
+    return {frozen_value(cond, nan_equal=True): (cond, ix) for cond, ix in zip(swept, indices)}
+
+
+def _worlds_at_prior_first(
+    spec: ExperimentSpec, prior_spec: Mapping[str, Any], fresh: Mapping[str, str]
+) -> dict[str, str]:
+    """``fresh`` (each condition's :func:`world_fingerprint` at its first
+    planned index) with every condition the stored spec started at ANOTHER
+    index re-drafted there. ``world_fingerprints`` holds one hash per
+    condition, its first trial's; a resume that adds an index below the
+    first listed one (row 1461) would otherwise compare two trials' worlds
+    and call the difference an edit. One extra draft per such condition."""
+    if prior_spec.get("trial_indices") is None and spec.trial_indices is None:
+        return dict(fresh)
+    from .dist import Seed
+
+    prior_plan = _plan_by_condition(prior_spec)
+    planned = planned_indices(spec)
+    swept = [name for name, _levels in spec.axes]
+    out = dict(fresh)
+    for label, dials, seed_label in _condition_seed_labels(spec):
+        was = prior_plan.get(frozen_value({name: dials[name] for name in swept}, nan_equal=True))
+        if label not in fresh or was is None or was[1][0] == planned[label][0]:
+            continue
+        trial_seed = Seed(spec.base_seed).child(f"{seed_label}/{was[1][0]}")
+        world, _task = DRAFTERS[spec.drafter](trial_seed.child("draft"), dials, **dict(spec.drafter_kwargs or {}))
+        out[label] = world_fingerprint(world)
+    return out
 
 
 @dataclass(frozen=True)
@@ -1677,8 +1748,8 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
         if drift:
             raise ValueError(
                 f"run_experiment: resume=True but the spec differs from the run's manifest on {drift} — "
-                "a resume continues the SAME experiment (only more trials_per_condition or added axis "
-                f"levels may change); start a new out_dir for a new spec ({resolved_out})"
+                "a resume continues the SAME experiment (only more trials_per_condition, more trial_indices "
+                f"or added axis levels may change); start a new out_dir for a new spec ({resolved_out})"
             )
         # T091 R2 — the spec drift check reads only the spec, but the seed
         # derivation and the matched-dial set live in code: a resume under
@@ -1753,7 +1824,9 @@ def preflight(spec: ExperimentSpec, *, out_dir: Optional[str] = None, resume: bo
             # manifest. A manifest from before the field is stamped by the
             # rebuilt one, never refused.
             prior_fingerprints = prior_manifest.get("world_fingerprints")
-            moved = world_fingerprint_violation(prior_fingerprints, fingerprints, manifest_path)
+            moved = world_fingerprint_violation(
+                prior_fingerprints, _worlds_at_prior_first(spec, prior_spec, fingerprints), manifest_path
+            )
             if moved is not None:
                 raise ValueError(moved)
             if prior_fingerprints is None:

@@ -11,6 +11,7 @@ from typing import Any, Callable, Literal, Mapping, Optional, Sequence, Union, c
 
 
 from .llm_agent import DOCUMENTED_MODEL_IDS, LONG_PROMPT_PRICES, MODEL_PRICES_USD_PER_MTOK, PINNED_MODEL, PROVIDER_FIXED_SAMPLING, cost_usd, validate_output_budget, load_models_snapshot, price_for
+from .mass_trial import _condition_label, condition_grid
 from .power import PowerDesign
 from .trial import frozen_value
 
@@ -124,6 +125,15 @@ class ExperimentSpec:
     #: (:func:`registration_admission`), refuses visibly on any mismatch,
     #: and the id is stamped on every record line + the manifest.
     registration: Optional[str] = None
+    #: Row 1461 — run exactly these trials instead of ``0 ..
+    #: trials_per_condition - 1``: one list of indices for every condition,
+    #: or a list of ``{"where": {world dial: level}, "indices": [...]}``
+    #: entries, exactly one of which must match each condition. Index ``i``
+    #: is the trial a count run calls ``i`` (same seed, same world). Sorted
+    #: at construction; ``trials_per_condition`` is then derived — the
+    #: smallest list's length — and a given value must equal it. See
+    #: :func:`_validate_trial_indices` and :func:`planned_indices`.
+    trial_indices: Optional[tuple[Any, ...]] = None
     #: T091 Y2 — which rule set the constructor applies. ``"run"`` (the
     #: default, and the only mode :func:`run_experiment` / :func:`preflight`
     #: accept) refuses every authoring rule. ``"recorded"`` is how the
@@ -201,7 +211,8 @@ class ExperimentSpec:
         # T088 leftovers — the run's shape and the agent-side fields, refused
         # here rather than inside a trial: ``trials_per_condition: 0`` used to
         # plan an empty grid, a bool or float slipped into every seed label.
-        put("trials_per_condition", _validate_positive_int("trials_per_condition", self.trials_per_condition))
+        if self.trial_indices is None:
+            put("trials_per_condition", _validate_positive_int("trials_per_condition", self.trials_per_condition))
         _validate_axes(self.axes, refuse)
         # T091 D10 — a dial both fixed and swept: the axis silently won, every
         # check passed, and ``spec_to_text`` wrote ``pi=0.5, pi=pi``, which
@@ -257,6 +268,12 @@ class ExperimentSpec:
         put("expected_turns", turns)
         put("expected_prompt_tokens", _validate_positive_int("expected_prompt_tokens", self.expected_prompt_tokens))
         put("expected_output_tokens", _validate_positive_int("expected_output_tokens", self.expected_output_tokens))
+        # After every field it reads is checked, before the design, which reads
+        # the count it derives.
+        if self.trial_indices is not None:
+            matched = _validate_matched_dials(self.matched_dials, self.axes)
+            put("trial_indices", _validate_trial_indices(self.trial_indices, self.axes, self.fixed_dials, matched, refuse))
+            put("trials_per_condition", _derived_trials_per_condition(self.trials_per_condition, self.trial_indices))
         put("design", _validate_design(self.design, self.trials_per_condition, self.axes, refuse))
         put("concurrency", _validate_positive_int("concurrency", self.concurrency))
         put("matched_dials", _validate_matched_dials(self.matched_dials, self.axes))
@@ -305,6 +322,7 @@ RECORDED_NOTE_RULES: tuple[str, ...] = (
     "under-powered-design",  # M46.9
     "unregistered-agent-or-drafter",  # T091 AC6 (scalar agent, agent axis level, drafter)
     "sim-cfg-in-spec",  # T091 BA (a manifest never recorded one: the run crashed writing it)
+    "trial-indices-on-an-arm-dial",  # row 1461 (WORLD_INVARIANT_DIALS may gain a dial after the run)
 )
 
 
@@ -520,6 +538,7 @@ def spec_to_dict(spec: ExperimentSpec) -> dict[str, Any]:
         # existed still equals its spec.
         **({"effort": spec.effort} if spec.effort is not None else {}),
         **({"cache_history": True} if spec.cache_history else {}),
+        **({"trial_indices": _trial_indices_to_json(spec.trial_indices)} if spec.trial_indices is not None else {}),
     }
 
 
@@ -554,7 +573,11 @@ def spec_from_dict(d: Mapping[str, Any], *, validation: Literal["run", "recorded
         axes=tuple((name, tuple(levels)) for name, levels in d["axes"].items()),
         drafter=d["drafter"],
         agent=d["agent"],
-        trials_per_condition=d["trials_per_condition"],
+        # Left out beside ``trial_indices``, it is ``None`` until the
+        # constructor derives it.
+        trials_per_condition=cast(
+            int, d["trials_per_condition"] if d.get("trial_indices") is None else d.get("trials_per_condition")
+        ),
         base_seed=d["base_seed"],
         drafter_kwargs=dict(d.get("drafter_kwargs") or {}),
         model=d.get("model"),
@@ -583,6 +606,184 @@ def spec_from_dict(d: Mapping[str, Any], *, validation: Literal["run", "recorded
         top_p=d.get("top_p"),
         expected_cache_hit_rate=d.get("expected_cache_hit_rate", 0.0),
         registration=d.get("registration"),
+        trial_indices=d.get("trial_indices"),
+    )
+
+
+# ── trial_indices (row 1461) ────────────────────────────────────────────
+
+#: The most indices one ``trial_indices`` list may hold (in use: about 50 a
+#: condition).
+MAX_TRIAL_INDICES = 10_000
+#: The largest trial index (in use: up to about 25 000). An index is only a
+#: seed label, so its size costs nothing; the bound catches a seed or a
+#: timestamp pasted where an index belongs.
+MAX_TRIAL_INDEX = 1_000_000
+#: The most ``where`` entries (in use: one per world condition, the largest
+#: grid having 27). Every entry is matched against every condition.
+MAX_TRIAL_INDEX_ENTRIES = 256
+
+
+def _validate_trial_indices(
+    value: Any,
+    axes: tuple[tuple[str, tuple[Any, ...]], ...],
+    fixed_dials: Mapping[str, Any],
+    matched_dials: Sequence[str],
+    refuse: Callable[[str], None] = _raise,
+) -> tuple[Any, ...]:
+    """``trial_indices`` in its normal form: a sorted tuple of ints, or a
+    tuple of ``{"where": {...}, "indices": (...)}`` entries.
+
+    A ``where`` names WORLD dials only — a swept axis or a fixed dial that
+    enters the seed label. A dial in ``WORLD_INVARIANT_DIALS`` or
+    ``matched_dials`` is refused (noted, for a recorded spec): its levels are
+    arms over one world, and an entry selecting one would run its indices in
+    that arm alone and unpair the contrast. Each condition must match exactly
+    one entry (and, every level being checked and the grid orthogonal, each
+    entry matches some condition). Falling back to a count
+    for an unmatched condition would answer a mistyped level, or an axis level
+    added later, by running trials nobody chose."""
+    what = "experiment spec: trial_indices"
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+        raise ValueError(
+            f"{what} must be a list of trial indices or a list of {{where, indices}} entries, got {type(value).__name__}"
+        )
+    if not value:
+        raise ValueError(f"{what} is empty — it would run no trial; list at least one index, or omit it")
+    if not any(isinstance(item, Mapping) for item in value):
+        return _validate_index_list(what, value)
+    if len(value) > MAX_TRIAL_INDEX_ENTRIES:
+        raise ValueError(f"{what} has {len(value)} entries, over the cap MAX_TRIAL_INDEX_ENTRIES={MAX_TRIAL_INDEX_ENTRIES}")
+    from .drafters import WORLD_INVARIANT_DIALS  # drafters imports this module; resolve late
+
+    levels_of = {**{name: (level,) for name, level in fixed_dials.items()}, **dict(axes)}
+    arm_dials = set(WORLD_INVARIANT_DIALS) | set(matched_dials)
+    entries: list[dict[str, Any]] = []
+    for n, item in enumerate(value):
+        at = f"{what}[{n}]"
+        if not isinstance(item, Mapping) or set(item) != {"where", "indices"}:
+            raise ValueError(f"{at} must be a mapping with exactly the keys where and indices, got {item!r}")
+        where = item["where"]
+        if not isinstance(where, Mapping) or not where:
+            raise ValueError(
+                f"{at}.where must be a non-empty mapping of world dial to level, got {where!r} "
+                "(one list for every condition is written as a plain list of indices)"
+            )
+        for dial, level in where.items():
+            if dial not in levels_of:
+                raise ValueError(f"{at}.where names {dial!r}, which is neither a swept axis nor a fixed dial of this spec")
+            if dial in arm_dials:
+                refuse(
+                    f"{at}.where names {dial!r}, whose levels are arms over one world — every arm runs the same "
+                    "trials, so select on the world's own dials"
+                )
+            wanted = frozen_value(level, nan_equal=True)
+            if all(frozen_value(have, nan_equal=True) != wanted for have in levels_of[dial]):
+                raise ValueError(f"{at}.where has {dial}={level!r}, which is not one of its levels {list(levels_of[dial])!r}")
+        entries.append({"where": dict(where), "indices": _validate_index_list(f"{at}.indices", item["indices"])})
+    conditions = _conditions(axes, fixed_dials)
+    for dials, hits in zip(conditions, _matching_entries(conditions, entries)):
+        shown = {name: dials[name] for name, _levels in axes}
+        if not hits:
+            raise ValueError(
+                f"{what}: no entry matches condition {shown} — every condition needs one (there is no fallback "
+                "to trials_per_condition, which would run trials nobody listed)"
+            )
+        if len(hits) > 1:
+            raise ValueError(f"{what}: entries {hits} all match condition {shown} — exactly one may")
+    return tuple(entries)
+
+
+def _validate_index_list(what: str, value: Any) -> tuple[int, ...]:
+    """One list of trial indices, sorted (a run lands them in that order)."""
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence) or not value:
+        raise ValueError(f"{what} must be a non-empty list of trial indices, got {value!r}")
+    if len(value) > MAX_TRIAL_INDICES:
+        raise ValueError(f"{what} lists {len(value)} indices, over the cap MAX_TRIAL_INDICES={MAX_TRIAL_INDICES}")
+    for index in value:
+        if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+            raise ValueError(f"{what}: a trial index is a non-negative int, got {index!r}")
+        if index > MAX_TRIAL_INDEX:
+            raise ValueError(f"{what}: index {index} is over the cap MAX_TRIAL_INDEX={MAX_TRIAL_INDEX}")
+    out = tuple(sorted(value))
+    repeated = sorted({a for a, b in zip(out, out[1:]) if a == b})
+    if repeated:
+        raise ValueError(f"{what} repeats {repeated} — one trial per index")
+    return out
+
+
+def _derived_trials_per_condition(given: Any, trial_indices: Sequence[Any]) -> int:
+    """The smallest list's length: the n every condition has at least, which
+    is what a power design is checked against. A given value must agree."""
+    lists = [item["indices"] for item in trial_indices] if isinstance(trial_indices[0], Mapping) else [trial_indices]
+    smallest = min(len(indices) for indices in lists)
+    if given is not None and (isinstance(given, bool) or given != smallest):
+        raise ValueError(
+            f"experiment spec: trials_per_condition={given!r} disagrees with trial_indices, whose smallest list "
+            f"holds {smallest} — leave it out (it is derived), or set it to {smallest}"
+        )
+    return smallest
+
+
+def _trial_indices_to_json(trial_indices: Sequence[Any]) -> list[Any]:
+    if isinstance(trial_indices[0], Mapping):
+        return [{"where": dict(e["where"]), "indices": list(e["indices"])} for e in trial_indices]
+    return list(trial_indices)
+
+
+def _conditions(axes: Sequence[tuple[str, Sequence[Any]]], fixed_dials: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Each grid condition's dial vector, in :func:`~alienbio.suite.mass_trial.condition_grid` order."""
+    return [{**fixed_dials, **dict(key)} for key in condition_grid(axes)]
+
+
+def _matching_entries(conditions: Sequence[Mapping[str, Any]], entries: Sequence[Mapping[str, Any]]) -> list[list[int]]:
+    """Per condition, the positions of the entries whose ``where`` it
+    satisfies. Levels compare as the summary buckets them (``frozen_value``)."""
+    wheres = [{k: frozen_value(v, nan_equal=True) for k, v in e["where"].items()} for e in entries]
+    names = {k for where in wheres for k in where}
+    out: list[list[int]] = []
+    for dials in conditions:
+        have = {k: frozen_value(dials[k], nan_equal=True) for k in names if k in dials}
+        out.append([n for n, where in enumerate(wheres) if all(k in have and have[k] == v for k, v in where.items())])
+    return out
+
+
+def resolve_trial_indices(
+    conditions: Sequence[Mapping[str, Any]], trials_per_condition: int, trial_indices: Optional[Sequence[Any]]
+) -> list[Sequence[int]]:
+    """The trial indices each condition (a dial vector) runs, ascending. A
+    condition no entry matches gets none; a validated spec has none such."""
+    if trial_indices is None:
+        return [range(trials_per_condition)] * len(conditions)
+    if not isinstance(trial_indices[0], Mapping):
+        return [trial_indices] * len(conditions)
+    return [
+        trial_indices[hits[0]]["indices"] if hits else () for hits in _matching_entries(conditions, trial_indices)
+    ]
+
+
+def planned_indices(spec: ExperimentSpec) -> dict[str, Sequence[int]]:
+    """``{condition label: the trial indices it runs}`` — the one reading of
+    ``trials_per_condition`` / ``trial_indices`` that the run, the pre-flight
+    drafts and the resume check share."""
+    labels = [_condition_label(key) for key in condition_grid(spec.axes)]
+    conditions = _conditions(spec.axes, spec.fixed_dials)
+    return dict(zip(labels, resolve_trial_indices(conditions, spec.trials_per_condition, spec.trial_indices)))
+
+
+def planned_trials(spec: ExperimentSpec, *, agent: Optional[str] = None) -> int:
+    """How many trials ``spec`` plans — of the conditions running ``agent``
+    alone when it is given."""
+    if spec.trial_indices is None:
+        total = spec.trials_per_condition
+        for name, levels in spec.axes:
+            total *= sum(1 for v in levels if str(v) == agent) if agent is not None and name == "agent" else len(levels)
+        swept = any(name == "agent" for name, _levels in spec.axes)
+        return total if agent is None or swept or spec.agent == agent else 0
+    conditions = _conditions(spec.axes, spec.fixed_dials)
+    indices = resolve_trial_indices(conditions, spec.trials_per_condition, spec.trial_indices)
+    return sum(
+        len(ix) for dials, ix in zip(conditions, indices) if agent is None or str(dials.get("agent", spec.agent)) == agent
     )
 
 
@@ -1031,7 +1232,8 @@ def estimate_cost(spec: ExperimentSpec) -> CostEstimate:
     ``llm_trials`` is the number of ``(condition, trial)`` units whose
     ``agent`` dial resolves to ``"llm"``: every cell if ``spec.agent ==
     "llm"`` and there is no ``agent`` axis, else the count of cells whose
-    ``agent`` axis level is ``"llm"`` (times ``trials_per_condition``). Zero
+    ``agent`` axis level is ``"llm"``, times the trials each runs
+    (:func:`planned_trials`). Zero
     llm trials means ``usd = 0.0``, ``model = None``, and no price lookup is
     even attempted (an all-scripted spec never needs a known price).
 
@@ -1059,22 +1261,7 @@ def estimate_cost(spec: ExperimentSpec) -> CostEstimate:
         ValueError: ``llm_trials > 0``, the resolved model has no published
             price, and ``spec.price_usd_per_mtok`` gives no override.
     """
-    total_cells = 1
-    for _name, levels in spec.axes:
-        total_cells *= len(levels)
-
-    agent_axis = next((levels for name, levels in spec.axes if name == "agent"), None)
-    if agent_axis is not None:
-        llm_levels = sum(1 for level in agent_axis if str(level) == "llm")
-        other_cells = 1
-        for name, levels in spec.axes:
-            if name != "agent":
-                other_cells *= len(levels)
-        llm_trials = llm_levels * other_cells * spec.trials_per_condition
-    elif spec.agent == "llm":
-        llm_trials = total_cells * spec.trials_per_condition
-    else:
-        llm_trials = 0
+    llm_trials = planned_trials(spec, agent="llm")
 
     turns = cast(int, spec.expected_turns)  # an int after __post_init__
     if llm_trials == 0:

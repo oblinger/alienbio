@@ -580,8 +580,9 @@ def experiment(
     name: str,
     task: Any,
     agent: str,
-    trials_per_condition: int,
     base_seed: int,
+    trials_per_condition: Optional[int] = None,
+    trial_indices: Optional[Sequence[Any]] = None,
     brief: Any = None,
     episode: Any = None,
     axes: Optional[Mapping[str, Sequence[Any]]] = None,
@@ -618,7 +619,11 @@ def experiment(
     the quoted ``task`` / ``brief`` / ``episode`` calls, plus the factory
     dials (:data:`EXPERIMENT_AXES` = ``FACTORY_DIALS``: ``agent``, ``model``,
     ``memory``, the forgetting and output-budget dials …), which sweep with
-    no binding; the other keywords of those calls are the fixed dials."""
+    no binding; the other keywords of those calls are the fixed dials.
+    ``trials_per_condition`` is required unless ``trial_indices`` names the
+    trials to run."""
+    if trials_per_condition is None and trial_indices is None:
+        raise env.error("experiment: missing trials_per_condition (or trial_indices, a list of the trials to run)")
     axes = dict(axes or {})
     for axis, levels in axes.items():
         if isinstance(levels, str) or not isinstance(levels, (list, tuple)):
@@ -675,6 +680,7 @@ def experiment(
         ("top_p", top_p),
         ("expected_cache_hit_rate", expected_cache_hit_rate),
         ("registration", registration),
+        ("trial_indices", trial_indices),
         ("compact_at", compact_at),
         ("compact_budget", compact_budget),
         ("history_token_limit", history_token_limit),
@@ -986,7 +992,10 @@ def spec_to_text(spec: ExperimentSpec, *, header: str = "") -> str:
         out.append(f"matched_dials: {_yaml_inline(list(spec.matched_dials))}")
     if spec.key_readout:
         out.append(f"key_readout: {_yaml_inline(spec.key_readout)}")
-    out.append(f"trials_per_condition: {spec.trials_per_condition}")
+    if spec.trial_indices is None:
+        out.append(f"trials_per_condition: {spec.trials_per_condition}")
+    else:  # the count is derived from the lists at load
+        out.append(f"trial_indices: {_yaml_inline(d['trial_indices'])}")
     out.append(f"base_seed: {spec.base_seed}")
     for key in ("expected_turns", "expected_prompt_tokens", "expected_output_tokens", "concurrency"):
         if scalars[key] is not None:

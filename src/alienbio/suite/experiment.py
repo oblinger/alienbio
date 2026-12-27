@@ -79,6 +79,7 @@ from .spec import (  # noqa: F401
     agent_kinds_in_play,
     estimate_cost,
     load_spec,
+    planned_indices,
     resolve_source_path,
     spec_from_dict,
     spec_to_dict,
@@ -465,6 +466,7 @@ def run_experiment(
             matched_dials=tuple(WORLD_INVARIANT_DIALS) + tuple(spec.matched_dials),
             concurrency=spec.concurrency,
             stop=stop,
+            trial_indices=planned_indices(spec) if spec.trial_indices is not None else None,
         )
     except BaseException:
         # The grid died (a raised trial, a kill, Ctrl-C): record what landed
