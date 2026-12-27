@@ -351,6 +351,17 @@ auto-resolved (priority) — a leg built before it was needed, or deferred and b
 
 **Lean:** Lean (A) — the spends are gated by their own questions, so (A) commits attention, not credits, and H4 is what every later parser change is guarded by. - **Risk of (A):** commitment — AUP's asks: two build-weeks on the instrument's tests queue behind any drop they send while their phase-4 runs are read.
 
+## [ ] M-DOL — DOL build: two independent dials and three providers, up to a pilot gate [1445](ABIO%201445.md) 
+### [ ] M-DOL.1 — Dial parameters on the relay world [1446](ABIO%201446.md) 
+### [ ] parallel M-DOL.2 — OpenAI and Google providers beside Anthropic [1447](ABIO%201447.md) 
+### [ ] parallel M-DOL.3 — Agent loop: no forced tool call, thinking on, history cached [1448](ABIO%201448.md) 
+### [ ] parallel M-DOL.4 — Scoring: per-action beside all-or-nothing, and a true 50 percent threshold [1449](ABIO%201449.md) 
+### [ ] parallel M-DOL.5 — Run records: turn limit above 107, provider stop reason in every record [1450](ABIO%201450.md) 
+### [ ] M-DOL.6 — GATE: pilot evidence before anything below [1451](ABIO%201451.md) 
+### [ ] M-DOL.7 — After the gate: a second scaffold [1452](ABIO%201452.md) 
+
+### .
+
 ## ___
 line:: ABIO Roadmap · 0 ready · [1 on Dan](Roadmap.md#M-Bench%201%20%E2%80%94%20Interactive%20design-session%20workflow%201409%20ABIO%20201409%20md) 
 kind:: roadmap
