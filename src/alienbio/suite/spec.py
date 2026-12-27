@@ -60,6 +60,13 @@ class ExperimentSpec:
     #: so either can be swept. Unset, the provider fn's own cap applies.
     max_tokens: Optional[int] = None
     output_schedule: Optional[Mapping[str, int]] = None
+    #: Row 1457 — the live agent's reasoning effort (``low`` / ``medium`` /
+    #: ``high`` / ``max``); unset sends nothing and the model's own default
+    #: applies. ``cache_history`` sends the turn history as an append-only
+    #: cached prefix (``memory="full"`` only). A trial dial of the same name
+    #: overrides either, so both can be swept.
+    effort: Optional[str] = None
+    cache_history: bool = False
     token_ceiling: Optional[int] = None
     fixed_dials: Mapping[str, Any] = field(default_factory=dict)
     out_dir: Optional[str] = None
@@ -331,8 +338,10 @@ def _validate_agent_fields(spec: "ExperimentSpec") -> None:
     supply the partner field."""
     from .llm_agent import validate_agent_config
 
+    if not isinstance(spec.cache_history, bool):
+        raise ValueError(f"experiment spec: cache_history must be true or false, got {spec.cache_history!r}")
     try:
-        validate_agent_config(memory=spec.memory)
+        validate_agent_config(memory=spec.memory, effort=spec.effort)
     except ValueError as exc:
         raise ValueError(f"experiment spec: {str(exc).removeprefix('LLMAgent: ')}") from exc
     for name in ("compact_at", "compact_budget", "history_token_limit"):
@@ -507,6 +516,10 @@ def spec_to_dict(spec: ExperimentSpec) -> dict[str, Any]:
         "top_p": spec.top_p,
         "expected_cache_hit_rate": spec.expected_cache_hit_rate,
         "registration": spec.registration,
+        # Present only when set, so a manifest written before these fields
+        # existed still equals its spec.
+        **({"effort": spec.effort} if spec.effort is not None else {}),
+        **({"cache_history": True} if spec.cache_history else {}),
     }
 
 
@@ -551,6 +564,8 @@ def spec_from_dict(d: Mapping[str, Any], *, validation: Literal["run", "recorded
         history_token_limit=d.get("history_token_limit"),
         max_tokens=d.get("max_tokens"),
         output_schedule=d.get("output_schedule"),
+        effort=d.get("effort"),
+        cache_history=d.get("cache_history", False),
         token_ceiling=d.get("token_ceiling"),
         fixed_dials=dict(d.get("fixed_dials") or {}),
         out_dir=d.get("out_dir"),

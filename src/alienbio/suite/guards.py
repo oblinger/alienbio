@@ -356,7 +356,7 @@ def agent_construction_violation(spec: ExperimentSpec) -> Optional[str]:
     building an agent makes no model call, so this is free.
     """
     from .agents import AGENTS, _agent_factory_for
-    from .llm_agent import validate_agent_config
+    from .llm_agent import PINNED_MODEL, anthropic_effort_fields, validate_agent_config
 
     for dials, trial_seed in _condition_units(spec):
         cond = {k: v for k, v in dials.items() if k not in spec.fixed_dials} or dials
@@ -378,6 +378,11 @@ def agent_construction_violation(spec: ExperimentSpec) -> Optional[str]:
                     history_token_limit=dials.get("history_token_limit", spec.history_token_limit),
                     max_tokens=dials.get("max_tokens", spec.max_tokens),
                     output_schedule=dials.get("output_schedule", spec.output_schedule),
+                    effort=dials.get("effort", spec.effort),
+                    cache_history=dials.get("cache_history", spec.cache_history),
+                )
+                anthropic_effort_fields(
+                    str(dials.get("model") or spec.model or PINNED_MODEL), dials.get("effort", spec.effort)
                 )
             except Exception as exc:  # noqa: BLE001 — the message is the verdict
                 return f"{spec.name}: condition {cond} — {exc}"

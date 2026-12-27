@@ -1394,6 +1394,9 @@ WORLD_INVARIANT_DIALS: tuple[str, ...] = (
     # budget arms run on the same worlds.
     "max_tokens",
     "output_schedule",
+    # Row 1457 — the live agent's reasoning effort and history caching.
+    "effort",
+    "cache_history",
     # T060 — the in-world monitor (C4): a runner-side world process, so the
     # unmonitored / monitored / sham arms run on the same worlds.
     "monitor_coverage",
@@ -1784,7 +1787,18 @@ def drafter_heads() -> dict[str, Head]:
 #: Dial names read by the agent factory / the experiment itself rather than
 #: by a drafter, the brief or the episode (see :func:`runtime_dials`).
 FACTORY_DIALS: frozenset[str] = frozenset(
-    {"agent", "model", "memory", "compact_at", "compact_budget", "history_token_limit", "max_tokens", "output_schedule"}
+    {
+        "agent",
+        "model",
+        "memory",
+        "compact_at",
+        "compact_budget",
+        "history_token_limit",
+        "max_tokens",
+        "output_schedule",
+        "effort",
+        "cache_history",
+    }
 )
 
 

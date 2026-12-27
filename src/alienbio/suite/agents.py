@@ -361,6 +361,8 @@ def llm_agent_factory(
     history_token_limit: Optional[int] = None,
     max_tokens: Optional[int] = None,
     output_schedule: Optional[Mapping[str, int]] = None,
+    effort: Optional[str] = None,
+    cache_history: bool = False,
 ) -> AgentFactory:
     """The one real-model :class:`~alienbio.suite.llm_agent.LLMAgent`
     factory: the ``"llm"`` entry of :data:`AGENTS` (an ``ExperimentSpec``'s
@@ -380,6 +382,7 @@ def llm_agent_factory(
             LLMAgent,
             UsageMeter,
             default_anthropic_llm_fn,
+            validate_agent_config,
         )
 
         # M46.8: a ``model`` axis level overrides the spec's model per trial,
@@ -391,9 +394,23 @@ def llm_agent_factory(
         # paid trial, 2026-08-29, reported calls=0 / $0.00 for a 17 s run:
         # the llm_fn was built meterless and the agent metered nothing.)
         meter = UsageMeter()
+        # Row 1457 — both reach only the provider fn, so the agent's own
+        # constructor cannot check them against its memory policy.
+        cached = dials.get("cache_history", cache_history)
+        validate_agent_config(
+            memory=dials.get("memory", memory),
+            history_token_limit=dials.get("history_token_limit", history_token_limit),
+            cache_history=cached,
+        )
         return LLMAgent(
             default_anthropic_llm_fn(
-                chosen, max_tokens=PROVIDER_DEFAULT_MAX_TOKENS, meter=meter, temperature=temperature, top_p=top_p
+                chosen,
+                max_tokens=PROVIDER_DEFAULT_MAX_TOKENS,
+                meter=meter,
+                temperature=temperature,
+                top_p=top_p,
+                effort=dials.get("effort", effort),
+                cache_history=cached,
             ),
             seed,
             # T066: ``memory`` is in FACTORY_DIALS and WORLD_INVARIANT_DIALS,
@@ -434,6 +451,8 @@ def _llm_agent_factory_builder(spec: ExperimentSpec) -> AgentFactory:
         history_token_limit=spec.history_token_limit,
         max_tokens=spec.max_tokens,
         output_schedule=spec.output_schedule,
+        effort=spec.effort,
+        cache_history=spec.cache_history,
     )
 
 
@@ -457,7 +476,17 @@ AGENTS: Mapping[str, AgentFactoryBuilder] = {
 #: reader in the grid is refused as inert (T091 B11, ``guards.inert_arm_violation``).
 AGENT_DIALS: Mapping[str, frozenset[str]] = {
     "llm": frozenset(
-        {"model", "memory", "compact_at", "compact_budget", "history_token_limit", "max_tokens", "output_schedule"}
+        {
+            "model",
+            "memory",
+            "compact_at",
+            "compact_budget",
+            "history_token_limit",
+            "max_tokens",
+            "output_schedule",
+            "effort",
+            "cache_history",
+        }
     ),
 }
 

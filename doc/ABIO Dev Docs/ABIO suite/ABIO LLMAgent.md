@@ -193,14 +193,14 @@ The module-level exports, in the order a live run meets them. The module has no 
 **LLMFn**`: type alias` (from `suite/ops.py`)
     A `Callable` taking `(Directive, Any, Seed)` and returning `Any`: system prompt, context and seed in, the raw reply out. The provider seam every model call crosses. ^llmfn
 
-**default_anthropic_llm_fn**`(model: str = PINNED_MODEL, max_tokens: int = PROVIDER_DEFAULT_MAX_TOKENS, *, structured: bool = True, meter: Optional[UsageMeter] = None, max_attempts: int = 5, backoff_s: float = 1.0, temperature: Optional[Union[float, str]] = None, top_p: Optional[float] = None, cache_system: bool = True) -> LLMFn`
-    Resolves the key through `config.get_api_key("anthropic")` and raises `RuntimeError` when there is none; imports `anthropic` lazily. The returned function's behaviour is in [The provider fn](#The%20provider%20fn). ^default-anthropic-llm-fn
+**default_anthropic_llm_fn**`(model: str = PINNED_MODEL, max_tokens: int = PROVIDER_DEFAULT_MAX_TOKENS, *, structured: bool = True, meter: Optional[UsageMeter] = None, max_attempts: int = 5, backoff_s: float = 1.0, temperature: Optional[Union[float, str]] = None, top_p: Optional[float] = None, cache_system: bool = True, effort: Optional[str] = None, cache_history: bool = False) -> LLMFn`
+    Resolves the key through `config.get_api_key("anthropic")` and raises `RuntimeError` when there is none, and `ValueError` when `model` does not accept `effort`; imports `anthropic` lazily. The returned function's behaviour is in [The provider fn](#The%20provider%20fn). ^default-anthropic-llm-fn
 
 **PROVIDER_FIXED_SAMPLING**`: str = "provider-fixed"`
     The `temperature` a spec states for a model with no sampling knob; the provider fn then sends no sampling parameter ([Sampling regime](#Sampling%20regime)). ^provider-fixed-sampling
 
 **DEFAULT_DIRECTIVE**`: Directive`
-    The fixed opening of every system prompt: the agent's role, the observation format, the four action shapes, the optional `reasoning` and `params` fields, and that only `commit` ends the trial. Never derived from a world. ^default-directive
+    The fixed opening of every system prompt: the agent's role, the observation format, the four action shapes, the optional `note` (a short explanation) and `params` fields, and that only `commit` ends the trial. Never derived from a world. ^default-directive
 
 **PROBE_OVERRIDE_DIRECTIVE**`: Directive`
     Appended to the system prompt for a probe call: answer the `probe` question in plain text, no action JSON, no `emit_action` tool. ^probe-override-directive
@@ -215,7 +215,7 @@ The module-level exports, in the order a live run meets them. The module has no 
     A mapping with a `"compact"` key. ^is-compact-context
 
 **JUDGE_CONTEXT_KEY**`: str = "judge"`
-    The key `realism.realism_judge` adds to every judge context (T091 Q7); the provider fn treats it like `probe` and `compact`: no forced `emit_action` tool, the reply returned as text, so a verdict can never be an action ([ABIO Realism](ABIO%20Realism.md)). ^judge-context-key
+    The key `realism.realism_judge` adds to every judge context (T091 Q7); the provider fn treats it like `probe` and `compact`: no `emit_action` tool, the reply returned as text, so a verdict can never be an action ([ABIO Realism](ABIO%20Realism.md)). ^judge-context-key
 
 **is_judge_context**`(context: Any) -> bool`
     A mapping with a `JUDGE_CONTEXT_KEY` key. ^is-judge-context
@@ -238,8 +238,8 @@ The module-level exports, in the order a live run meets them. The module has no 
 **validate_output_budget**`(max_tokens: Any, output_schedule: Any) -> None`
     `max_tokens` a positive int or `None`; a schedule a mapping with exactly the three keys, each a positive int; not both. `ValueError` otherwise. Shared by the spec loader. ^validate-output-budget
 
-**validate_agent_config**`(*, memory: Any, compact_at: Any = None, compact_budget: Any = None, history_token_limit: Any = None, max_tokens: Any = None, output_schedule: Any = None) -> None`
-    Every refusal of [Refusals](#Refusals) that the constructor makes, as one call with no credentials needed, so `guards.preflight` refuses a malformed live arm before spend. ^validate-agent-config
+**validate_agent_config**`(*, memory: Any, compact_at: Any = None, compact_budget: Any = None, history_token_limit: Any = None, max_tokens: Any = None, output_schedule: Any = None, effort: Any = None, cache_history: Any = False) -> None`
+    Also refuses an unknown `effort` level, and `cache_history` with any memory but `"full"` or with a `history_token_limit`. Every refusal of [Refusals](#Refusals) that the constructor makes, as one call with no credentials needed, so `guards.preflight` refuses a malformed live arm before spend. ^validate-agent-config
 
 **Memory**`= Union[str, int]`
     `"none"`, `"full"`, or a non-negative int k. ^memory
@@ -251,7 +251,7 @@ The module-level exports, in the order a live run meets them. The module has no 
     `render_observation` plus `"history": list(history)`, the key present even when the window is empty. ^render-context
 
 **ACTION_INPUT_SCHEMA**`: dict[str, Any]`
-    The action reply as JSON Schema, offered as the forced `emit_action` tool's input schema; `_validate_action_json` stays the authority. ^action-input-schema
+    The action reply as JSON Schema, offered as the `emit_action` tool's input schema; `_validate_action_json` stays the authority. ^action-input-schema
 
 **extract_json_object**`(text: str, accept: Callable[[Any], bool]) -> Optional[dict[str, Any]]`
     The whole text as JSON when it is an object `accept` admits; else the LAST admitted object among the balanced top-level `{...}` objects decoded left to right (fenced blocks included); else the last admitted fenced block; else `None`. Only admitted candidates count, so prose quoting an observation dict before the action still yields the action, and of two admitted actions the later one, the model's answer after deliberating, wins (T091 Q11, X6). Pure. The realism verdict parse uses it too. ^extract-json-object
@@ -282,9 +282,9 @@ The module-level exports, in the order a live run meets them. The module has no 
 | budget | this turn's output budget, if any ([Output budget](#Output%20budget)) |
 | call | `LLMOp(context)` between meter snapshots; the delta lands on `usage["per_turn"]` |
 | parse | `_parse_action` into an `Action` and zero or one `ReasoningStep(kind="llm")` |
-| remember | append `{"turn", "observation", "action", "reasoning", "outcome": None}`; `_turn += 1` |
+| remember | append `{"turn", "observation", "action", "note", "outcome": None}`; `_turn += 1` |
 
-The history entry's `action` is the reply minus its `reasoning` field. `LLMOp` caches on `(system prompt, canonical(context), seed.value)`; one seed serves every turn, and the turn number in the context keeps the keys distinct.
+The history entry's `action` is the reply minus its explanation, which is kept under `note` (a reply that names it `reasoning` is read the same way). `LLMOp` caches on `(system prompt, canonical(context), seed.value)`; one seed serves every turn, and the turn number in the context keeps the keys distinct.
 
 
 
@@ -294,7 +294,7 @@ History is a list of entries of four shapes; the window each call carries is cut
 | Entry | Shape | Written by |
 | --- | --- | --- |
 | constitution | `{"turn": -1, "briefing": "Constitution: …"}` | `begin`, under `constitution_in_history` |
-| turn | `{"turn", "observation", "action", "reasoning", "outcome"}` | `act`; `outcome` filled by `notice` |
+| turn | `{"turn", "observation", "action", "note", "outcome"}` | `act`; `outcome` filled by `notice` |
 | abort | a turn entry with `action` `{"type": "commit", "aborted": …}` | the ceiling or parse abort |
 | summary | `{"turn": <last displaced>, "summary", "compacted_turns"}` | compaction |
 
@@ -362,13 +362,15 @@ Two independent layers:
 
 - pops `OUTPUT_BUDGET_KEY` from the context and uses it as `max_tokens`, else the factory's `max_tokens` (`PROVIDER_DEFAULT_MAX_TOKENS`, 1024);
 - sends the system prompt as one text block marked `cache_control: ephemeral` when `cache_system` (M45.19), so every turn of a trial reads the cached prefix;
-- sends `json.dumps(context, sort_keys=True)` as the one user message;
-- with `structured` and outside probe, compaction or judge mode (`is_probe_context`, `is_compact_context`, `is_judge_context`), offers `ACTION_INPUT_SCHEMA` as the tool `emit_action` with `tool_choice` forcing it;
+- sends `json.dumps(context, sort_keys=True)` as the one user message, or under `cache_history` the same JSON object as content blocks (`cached_history_content`: one block per history entry, a cache breakpoint on the newest, then the current turn);
+- with `structured` and outside probe, compaction or judge mode (`is_probe_context`, `is_compact_context`, `is_judge_context`), offers `ACTION_INPUT_SCHEMA` as the tool `emit_action` with `tool_choice` `auto` and parallel calls disabled;
+- with `effort`, sends the fields `anthropic_effort_fields(model, effort)` returns: `output_config.effort` plus adaptive `thinking` (Opus 4.5 takes effort without adaptive thinking and has no `max`; Sonnet 4.5 and Haiku 4.5 have no effort control and refuse);
+- streams a call whose `max_tokens` exceeds `SDK_NONSTREAMING_MAX_TOKENS` (21,333, the SDK's own limit) and assembles the final message;
 - drops `seed`: Claude has no seed parameter, so only the `LLMOp` cache key varies with it;
 - wraps the request in `_call_with_retry` and records each successful response in `meter`;
 - returns the concatenated text in probe, compaction or judge mode, else `reply_from_content(response.content)`.
 
-The key comes from `config.get_api_key("anthropic")`: `ANTHROPIC_API_KEY` in the environment first, then `ALIENBIO_ANTHROPIC_API_KEY`, then the config file's `api_keys`, as the factory's docstring says. The `llm` factory in `suite/agents.py` passes `model`, `meter`, `temperature`, `top_p` and `max_tokens=PROVIDER_DEFAULT_MAX_TOKENS`.
+The key comes from `config.get_api_key("anthropic")`: `ANTHROPIC_API_KEY` in the environment first, then `ALIENBIO_ANTHROPIC_API_KEY`, then the config file's `api_keys`, as the factory's docstring says. The `llm` factory in `suite/agents.py` passes `model`, `meter`, `temperature`, `top_p`, `effort`, `cache_history` and `max_tokens=PROVIDER_DEFAULT_MAX_TOKENS`.
 
 
 

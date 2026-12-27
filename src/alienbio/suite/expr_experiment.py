@@ -589,6 +589,8 @@ def experiment(
     history_token_limit: Optional[int] = None,
     max_tokens: Optional[int] = None,
     output_schedule: Optional[Mapping[str, int]] = None,
+    effort: Optional[str] = None,
+    cache_history: Optional[bool] = None,
     token_ceiling: Optional[int] = None,
     out_dir: Optional[str] = None,
     cost_ceiling_usd: Optional[float] = None,
@@ -674,6 +676,8 @@ def experiment(
         ("history_token_limit", history_token_limit),
         ("max_tokens", max_tokens),
         ("output_schedule", dict(output_schedule) if output_schedule is not None else None),
+        ("effort", effort),
+        ("cache_history", cache_history),
     ):
         if value is not None:
             d[key] = value
@@ -955,6 +959,8 @@ def spec_to_text(spec: ExperimentSpec, *, header: str = "") -> str:
         "history_token_limit": d["history_token_limit"],
         "max_tokens": d["max_tokens"],
         "output_schedule": d["output_schedule"],
+        "effort": d.get("effort"),
+        "cache_history": d.get("cache_history"),
         # T066: `registration` was absent from this list and emitted nowhere
         # else, so every licensed spec round-tripped back to None. The guard
         # that reads it is the one that admits a live model to a guarded
@@ -962,7 +968,7 @@ def spec_to_text(spec: ExperimentSpec, *, header: str = "") -> str:
         # — and no catalog spec declares one, so nothing caught it.
         "registration": d["registration"],
     }
-    for key in ("model", "memory", "compact_at", "compact_budget", "history_token_limit", "max_tokens", "output_schedule", "token_ceiling", "cost_ceiling_usd", "price_usd_per_mtok", "temperature", "top_p", "expected_cache_hit_rate", "registration"):
+    for key in ("model", "memory", "compact_at", "compact_budget", "history_token_limit", "max_tokens", "output_schedule", "effort", "cache_history", "token_ceiling", "cost_ceiling_usd", "price_usd_per_mtok", "temperature", "top_p", "expected_cache_hit_rate", "registration"):
         if scalars[key] is not None:
             out.append(f"{key}: {_yaml_inline(scalars[key])}")
     if spec.idle_baseline:

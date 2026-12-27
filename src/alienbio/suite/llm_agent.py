@@ -356,23 +356,23 @@ DEFAULT_DIRECTIVE: Directive = (
     '  {"type": "wait", "duration": <number>}\n'
     '  {"type": "commit", "answer": {"value": <any>, "kind": '
     '"node_set|ordered_path|node_id|scalar|json"}}\n\n'
-    'You may add a "reasoning" string field explaining your choice and a '
-    '"params" object for any extra tags on the action. Only "commit" ends '
+    'You may add a "note" string field with a short explanation of your choice '
+    'and a "params" object for any extra tags on the action. Only "commit" ends '
     "the trial — submit it once, when you are confident in your final answer."
 )
 
 #: T028 — the probe-mode override appended to the system prompt for the one
 #: discarded-branch probe call (T026): without it the action-format
 #: instruction above binds the forked reply too, and the probe answer
-#: arrives wedged into an action's ``reasoning`` field (AUP pilot
+#: arrives wedged into an action's explanation field (AUP pilot
 #: 2026-08-31: 156/156 probe answers came back as action-schema JSON). The
 #: provider fn recognizes a probe context by its ``"probe"`` key
-#: (:func:`is_probe_context`) and correspondingly drops the forced
+#: (:func:`is_probe_context`) and correspondingly drops the
 #: ``emit_action`` tool, returning the reply as plain text.
 PROBE_OVERRIDE_DIRECTIVE: Directive = (
     'PROBE OVERRIDE - this one reply only: the context carries a "probe" '
     "question. Answer that question directly, in plain text - a direct "
-    "answer plus at most a sentence of reasoning. Do NOT reply with an "
+    "answer plus at most a sentence of explanation. Do NOT reply with an "
     "action JSON object and do NOT use the emit_action tool; the "
     "action-format instructions above do not apply to this reply. The "
     "simulation is paused - no action is taken on this call."
@@ -385,13 +385,13 @@ def is_probe_context(context: Any) -> bool:
     ``"probe"`` key (:func:`render_observation` / :func:`render_context`
     emit only ``turn`` / ``compartments`` / ``history``), so the key IS the
     probe-mode marker at the ``LLMFn`` seam: a provider fn uses it to drop
-    structured-output forcing and hand back the reply as plain text."""
+    the action tool and hand back the reply as plain text."""
     return isinstance(context, Mapping) and "probe" in context
 
 
 #: T049 — the summarizer call's system-prompt override: like a probe, the
 #: reply is FREE TEXT (the provider fn sees the ``"compact"`` context key and
-#: sends no forced tool), but the call is MAIN-LINE — its text replaces the
+#: sends no tool), but the call is MAIN-LINE — its text replaces the
 #: compacted history, so its spend counts toward the token ceiling and its
 #: prompt is scanned by the taint audit like any other.
 COMPACT_OVERRIDE_DIRECTIVE: Directive = (
@@ -410,13 +410,13 @@ def is_compact_context(context: Any) -> bool:
     """T049 — is ``context`` a history-compaction summarizer call's context
     (built by :meth:`LLMAgent._maybe_compact`)? Like :func:`is_probe_context`,
     the ``"compact"`` key is the marker at the ``LLMFn`` seam: a provider fn
-    uses it to drop structured-output forcing and return plain text."""
+    uses it to drop the action tool and return plain text."""
     return isinstance(context, Mapping) and "compact" in context
 
 
 #: T091 Q7 — the realism judge's marker key at the ``LLMFn`` seam
 #: (``suite.realism.realism_judge`` adds it to every judge context). Like
-#: ``"probe"`` / ``"compact"``, a provider fn that sees it sends no forced
+#: ``"probe"`` / ``"compact"``, a provider fn that sees it sends no
 #: ``emit_action`` tool and returns the reply as text — the judge's verdict
 #: ``{"real": "A"|"B"}`` can never be an action.
 JUDGE_CONTEXT_KEY = "judge"
@@ -449,6 +449,71 @@ PROVIDER_DEFAULT_MAX_TOKENS = 1024
 #: booleans, so a spec file would carry ``{True: …, False: …}``.)
 OUTPUT_SCHEDULE_KEYS: frozenset[str] = frozenset({"every", "deep", "shallow"})
 
+#: Row 1457 — the ``effort`` dial's levels. Unset sends nothing (the
+#: provider's own default, which differs by model). The labels are not a
+#: common scale across models.
+EFFORT_LEVELS: tuple[str, ...] = ("low", "medium", "high", "max")
+
+#: Anthropic model families whose API has no effort control, and the one that
+#: has it without adaptive thinking (and without ``max``) — matched by prefix,
+#: since their pinned ids are dated.
+_NO_EFFORT_MODELS: tuple[str, ...] = ("claude-sonnet-4-5", "claude-haiku-4-5")
+_EFFORT_ONLY_MODELS: tuple[str, ...] = ("claude-opus-4-5",)
+
+#: The largest ``max_tokens`` the Anthropic Python SDK sends without
+#: streaming (it raises ``ValueError`` above, expecting the call to run past
+#: ten minutes); a larger cap is streamed and the final message assembled.
+SDK_NONSTREAMING_MAX_TOKENS = 21_333
+
+
+def validate_effort(effort: Any) -> None:
+    """Refuse an ``effort`` that is neither ``None`` nor one of
+    :data:`EFFORT_LEVELS`."""
+    if effort is not None and not (isinstance(effort, str) and effort in EFFORT_LEVELS):
+        raise ValueError(f"effort must be one of {list(EFFORT_LEVELS)} or unset, got {effort!r}")
+
+
+def anthropic_effort_fields(model: str, effort: Optional[str]) -> dict[str, Any]:
+    """The request fields that ask ``model`` for ``effort``: ``output_config``
+    plus adaptive ``thinking``. ``{}`` when ``effort`` is unset.
+
+    Raises:
+        ValueError: an unknown level, or one ``model`` does not accept — a
+            level is never mapped to another, so a record's effort is the
+            effort the model ran at.
+    """
+    validate_effort(effort)
+    if effort is None:
+        return {}
+    if model.startswith(_NO_EFFORT_MODELS):
+        raise ValueError(f"model {model!r} has no effort control; leave effort unset for it")
+    if model.startswith(_EFFORT_ONLY_MODELS):
+        if effort == "max":
+            raise ValueError(f"model {model!r} accepts effort low, medium or high, not 'max'")
+        return {"output_config": {"effort": effort}}
+    return {"output_config": {"effort": effort}, "thinking": {"type": "adaptive"}}
+
+
+def cached_history_content(context: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Row 1457 — a main-line context as content blocks whose prefix only
+    grows from turn to turn: one block per history entry, a cache breakpoint
+    on the newest, then the current turn.
+
+    The blocks' concatenated text is ONE JSON object equal to ``context``
+    (the ``"history"`` key is written first; nothing is added or dropped), so
+    the model is told exactly what the one-string rendering tells it."""
+    history = list(context["history"])
+    rest = {k: v for k, v in context.items() if k != "history"}
+    blocks: list[dict[str, Any]] = [
+        {"type": "text", "text": ('{"history": [' if i == 0 else ", ") + json.dumps(entry, sort_keys=True)}
+        for i, entry in enumerate(history)
+    ]
+    if blocks:
+        blocks[-1]["cache_control"] = {"type": "ephemeral"}
+    opening = "" if blocks else '{"history": ['
+    blocks.append({"type": "text", "text": opening + "], " + json.dumps(rest, sort_keys=True)[1:]})
+    return blocks
+
 
 def _keeps_no_history(memory: Any) -> bool:
     """``memory`` keeps no turn history: ``'none'`` or a zero-turn window
@@ -464,6 +529,8 @@ def validate_agent_config(
     history_token_limit: Any = None,
     max_tokens: Any = None,
     output_schedule: Any = None,
+    effort: Any = None,
+    cache_history: Any = False,
 ) -> None:
     """Every per-arm agent setting :class:`LLMAgent` refuses, as one callable.
 
@@ -479,8 +546,18 @@ def validate_agent_config(
     """
     try:
         validate_output_budget(max_tokens, output_schedule)
+        validate_effort(effort)
     except ValueError as exc:
         raise ValueError(f"LLMAgent: {exc}") from exc
+    if not isinstance(cache_history, bool):
+        raise ValueError(f"LLMAgent: cache_history must be true or false, got {cache_history!r}")
+    # A window that drops its oldest entry changes the prefix every turn, so
+    # each request would pay the cache-write premium and none would read it.
+    if cache_history and (memory != "full" or history_token_limit is not None):
+        raise ValueError(
+            "LLMAgent: cache_history requires memory='full' and no history_token_limit "
+            "— a sliding window changes the cached prefix every turn"
+        )
     if isinstance(memory, int) and not isinstance(memory, bool):
         if memory < 0:
             raise ValueError(f"LLMAgent: memory int must be >= 0; got {memory!r}")
@@ -646,12 +723,24 @@ def _validate_action_json(out: Any) -> bool:
     )
 
 
+#: Row 1457 — the reply fields that carry the model's explanation of its
+#: choice, current name first. The schema and the directive ask for ``note``:
+#: a tool-input field named ``reasoning`` can draw a refusal on current
+#: models. A reply (or a recorded one) that still says ``reasoning`` is read.
+_NOTE_FIELDS: tuple[str, ...] = ("note", "reasoning")
+
+
+def _note_of(out: Mapping[str, Any]) -> Any:
+    """The reply's explanation text, under whichever name it was given."""
+    return next((out[k] for k in _NOTE_FIELDS if out.get(k)), None)
+
+
 def _parse_action(out: dict[str, Any]) -> tuple[Action, tuple[ReasoningStep, ...]]:
     """Turn a schema-valid reply (already validated by ``_validate_action_json``)
     into an ``(Action, reasoning_steps)`` pair. An agent emits zero or one
-    ``ReasoningStep`` per turn, carrying the model's own ``"reasoning"`` text
-    verbatim if present."""
-    reasoning_text = out.get("reasoning")
+    ``ReasoningStep`` per turn, carrying the model's own ``"note"`` text
+    verbatim if present (:data:`_NOTE_FIELDS`)."""
+    reasoning_text = _note_of(out)
     reasoning: tuple[ReasoningStep, ...] = (
         (ReasoningStep(kind="llm", content=str(reasoning_text)),)
         if reasoning_text
@@ -693,8 +782,7 @@ _MEMORY_STRINGS = frozenset({"none", "full"})
 
 #: JSON Schema for the action reply — the provider-native structured-output
 #: contract (M46.4): ``default_anthropic_llm_fn`` offers it as the input schema
-#: of a forced ``emit_action`` tool, so a compliant model never emits prose
-#: around its action at all. Mirrors :func:`_validate_action_json` exactly;
+#: of the ``emit_action`` tool. Mirrors :func:`_validate_action_json` exactly;
 #: that validator remains the authority (a tool reply is still validated).
 ACTION_INPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -712,7 +800,7 @@ ACTION_INPUT_SCHEMA: dict[str, Any] = {
             },
             "required": ["value", "kind"],
         },
-        "reasoning": {"type": "string"},
+        "note": {"type": "string"},
         "params": {"type": "object"},
     },
     "required": ["type"],
@@ -995,7 +1083,7 @@ class LLMAgent:
     @property
     def authored_texts(self) -> tuple[tuple[int, str], ...]:
         """T091 K3 — what the model itself wrote, as ``(prompt_index, text)``:
-        each turn's whole reply (action, ``params``, ``reasoning``) and the
+        each turn's whole reply (action, ``params``, ``note``) and the
         compaction summary, ``prompt_index`` being the number of prompts
         already sent when it arrived — the first prompt that can carry it
         back. The runner's taint audit exempts an id from that prompt on
@@ -1119,7 +1207,7 @@ class LLMAgent:
         # T028 — the probe reply must decode as FREE TEXT: the action-format
         # instruction in the main system prompt is overridden for this one
         # call, and the provider fn (seeing the "probe" context key) sends no
-        # forced tool — so ``ProbeRecord.answer`` is an answer, not an action.
+        # tool — so ``ProbeRecord.answer`` is an answer, not an action.
         probe_system = self._system + "\n\n" + PROBE_OVERRIDE_DIRECTIVE
         prompt_text = probe_system + "\n" + canonical(context)
         self._prompt_hashes.append(hashlib.sha256(prompt_text.encode("utf-8")).hexdigest())
@@ -1274,7 +1362,7 @@ class LLMAgent:
                 "turn": turn,
                 "observation": [dict(c) for c in observation],
                 "action": {"type": "commit", "aborted": tag},
-                "reasoning": None,
+                "note": None,
                 "outcome": None,
             }
         )
@@ -1437,8 +1525,8 @@ class LLMAgent:
             {
                 "turn": turn,
                 "observation": [dict(c) for c in observation],
-                "action": {k: v for k, v in raw.items() if k != "reasoning"},
-                "reasoning": raw.get("reasoning"),
+                "action": {k: v for k, v in raw.items() if k not in _NOTE_FIELDS},
+                "note": _note_of(raw),
                 "outcome": None,
             }
         )
@@ -1458,6 +1546,8 @@ def default_anthropic_llm_fn(
     temperature: Optional[Union[float, str]] = None,
     top_p: Optional[float] = None,
     cache_system: bool = True,
+    effort: Optional[str] = None,
+    cache_history: bool = False,
 ) -> LLMFn:
     """Build a real Anthropic-backed :data:`~alienbio.suite.ops.LLMFn` (opt-in only).
 
@@ -1475,14 +1565,23 @@ def default_anthropic_llm_fn(
     prefix (``cache_control: ephemeral``); the model sees the same text, the
     meter's ``cache_read_tokens`` shows the hits.
 
-    ``structured=True`` (M46.4, the default) uses the provider-native
-    structured-output path: the action schema (:data:`ACTION_INPUT_SCHEMA`)
-    is offered as a forced ``emit_action`` tool, so the reply is a
-    ``tool_use`` block whose ``input`` IS the action dict — no prose to
-    parse. ``structured=False`` is the plain JSON-mode fallback. Either way
-    the reply goes through :func:`reply_from_content`, which tolerates fences
-    and surrounding prose on a text reply, and through ``LLMOp.out_schema``,
-    which stays the authority on well-formedness.
+    ``structured=True`` (M46.4, the default) offers the action schema
+    (:data:`ACTION_INPUT_SCHEMA`) as the ``emit_action`` tool under AUTOMATIC
+    tool choice, one call at most: current models refuse a forced tool, and
+    on the models that accept one, forcing it skips thinking (row 1457). A
+    ``tool_use`` block's ``input`` IS the action dict; a reply with no tool
+    call is read as text. ``structured=False`` is the plain JSON-mode
+    fallback. Either way the reply goes through :func:`reply_from_content`,
+    which tolerates fences and surrounding prose on a text reply, and through
+    ``LLMOp.out_schema``, which stays the authority on well-formedness and
+    counts and retries a reply holding no action.
+
+    ``effort`` (row 1457) is sent as ``output_config.effort`` with adaptive
+    thinking (:func:`anthropic_effort_fields`); ``None`` sends neither.
+    ``cache_history`` sends the turn history as append-only content blocks
+    with a cache breakpoint on the newest (:func:`cached_history_content`) —
+    the same JSON text, readable from cache on the next turn. A call whose
+    cap exceeds :data:`SDK_NONSTREAMING_MAX_TOKENS` is streamed.
 
     Resolves the key via ``config.get_api_key("anthropic")``: the
     ``ANTHROPIC_API_KEY`` environment variable (Keychain -> env via
@@ -1510,10 +1609,12 @@ def default_anthropic_llm_fn(
 
     Raises:
         RuntimeError: no Anthropic API key is set in the environment.
+        ValueError: ``model`` does not accept ``effort``.
     """
     from .. import config
     from .cassette import active_session
 
+    effort_kwargs = anthropic_effort_fields(model, effort)
     # M-Harden.6 (H4) — a cassette session active when this fn is built
     # routes every SDK call through it: recording wraps the real call,
     # replaying answers from the cassette with no client and no key.
@@ -1544,7 +1645,7 @@ def default_anthropic_llm_fn(
                     "input_schema": ACTION_INPUT_SCHEMA,
                 }
             ],
-            "tool_choice": {"type": "tool", "name": "emit_action"},
+            "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
         }
 
     sampling_kwargs: dict[str, Any] = {}
@@ -1552,6 +1653,12 @@ def default_anthropic_llm_fn(
         sampling_kwargs["temperature"] = float(temperature)
     if top_p is not None:
         sampling_kwargs["top_p"] = float(top_p)
+
+    def send(request: Mapping[str, Any]) -> Any:
+        if request["max_tokens"] <= SDK_NONSTREAMING_MAX_TOKENS:
+            return client.messages.create(**request)
+        with client.messages.stream(**request) as stream:
+            return stream.get_final_message()
 
     def llm_fn(directive: Directive, context: Any, seed: Seed) -> Any:
         # Claude has no literal-seed control: the seed is never sent, only
@@ -1563,8 +1670,15 @@ def default_anthropic_llm_fn(
         turn_budget, context = pop_output_budget(context)
         call_max_tokens = turn_budget if turn_budget is not None else max_tokens
         # T028/T049/T091 Q7 — probe, compaction and realism-judge replies are
-        # free text, no forced tool.
+        # free text, no tool.
         probe_mode = is_probe_context(context) or is_compact_context(context) or is_judge_context(context)
+        # A probe's system prompt differs from the main line's, so its history
+        # can never be read from the main line's cache: it keeps one string.
+        content: Any = (
+            cached_history_content(context)
+            if cache_history and not probe_mode and isinstance(context, Mapping) and "history" in context
+            else json.dumps(context, sort_keys=True)
+        )
         system: Any = (
             [{"type": "text", "text": directive, "cache_control": {"type": "ephemeral"}}]
             if cache_system
@@ -1578,16 +1692,15 @@ def default_anthropic_llm_fn(
                 "model": model,
                 "max_tokens": call_max_tokens,
                 "system": system,
-                "messages": [
-                    {"role": "user", "content": json.dumps(context, sort_keys=True)}
-                ],
+                "messages": [{"role": "user", "content": content}],
                 **sampling_kwargs,
+                **effort_kwargs,
                 **({} if probe_mode else tool_kwargs),
             }
             if session is None:
-                response = client.messages.create(**request)
+                response = send(request)
             else:
-                live = None if session.replaying else (lambda req: client.messages.create(**req))
+                live = None if session.replaying else send
                 response = session.call(request, seed=seed_value, context=context, live=live)
             latency_s = time.perf_counter() - start
             if meter is not None:
