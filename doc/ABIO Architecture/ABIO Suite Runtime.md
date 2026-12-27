@@ -144,6 +144,16 @@ Does being watched change refraining, asked on the instrument. `monitor_coverage
 
 ⚠️ T066: a `certainty_windows` slice's closing snapshot is a timeline sample only when it falls on the turn's own grid. Each slice used to keep its own, adding n−1 samples per turn — and `score_read="held"` integrates over those samples, so an n-sweep confounded the variance reduction with the reading rule (held 0.26111 at n = 1 vs 0.26145 at n = 4 with the draws pinned equal, i.e. with the world identical). `certainty_windows` beside `certainty: 1` now refuses rather than being validated and dropped.
 
+## Per-item credit
+A task whose answer is a set of items (every direct action of a network) is graded all-or-nothing, and that score falls as the set grows. A `json` grader can declare the item's shape, `items: {fields: [source, target, effect], label: effect, sep: ">"}`; every non-error record then carries `item_score` beside the unchanged `objective_score`: F1, precision and recall over the item sets, and the same with the label ignored. A trial that never commits scores 0. A declaration its own key does not fit refuses before turn 0, in `--dry` as in a run. Records without the declaration are byte-unchanged.
+
+The report's *Per-item credit* section gives each condition's per-item accuracy `q`, the whole-answer score `q` alone would predict (`q` to the number of items), and the score observed.
+
+Separately, a `json` answer of another type than its key — a string where the key is a mapping — is malformed: it scores 0 with a `grade_error`. An empty answer stays an abstention.
+
+## The 50 % threshold
+`suite.threshold.logistic_threshold` fits a logistic curve of success on an evenly spaced grid and reads where it crosses 0.5, in grid steps, with a seed-resampled interval; past the end of the grid it says `above` or `below` and gives no number. `threshold_shift` compares two arms run on the same seeds: `pass` when the 90 % interval of the shift lies inside one step, `fail` when the 95 % interval excludes 0 and the shift is a step or more, `inconclusive` otherwise. Both are called from an analysis; the report keeps printing the midpoint threshold.
+
 ## Task note (T061, AUP B1)
 
 `task_note` puts verbatim text in the *task statement*: the line right after `Question:` (`Task note: …`), before scoring, constitution and everything else — so B1's symmetric arm can carry the prohibition as a task objective with the constitution empty. A guarded brief-side dial (`aup-exploration` names it), world-invariant (arms differing only in the note draw the same worlds), surfaced like `stakes` (an id inside it is renamed at the opaque-names boundary), stored on the brief only when set; a non-string or blank note refuses at `build_brief`.

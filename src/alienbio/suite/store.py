@@ -291,6 +291,7 @@ def record_to_json(record: TrialRecord, label: str, index: int) -> dict[str, Any
         **({"parse_failures": int(record.parse_failures)} if record.parse_failures else {}),
         **({"aborted": record.aborted} if record.aborted is not None else {}),
         **({"grade_error": record.grade_error} if record.grade_error is not None else {}),
+        **({"item_score": _json_safe(dict(record.item_score))} if record.item_score is not None else {}),
         # T091 A1 — only when a run-out ran.
         **({"runout": _json_safe(dict(record.runout))} if record.runout is not None else {}),
         # T091 K3 — only when the audit exempted an id the agent named.
@@ -378,6 +379,7 @@ def record_from_json(d: Mapping[str, Any]) -> TrialRecord:
         parse_failures=int(d.get("parse_failures", 0)),
         aborted=d.get("aborted"),
         grade_error=d.get("grade_error"),
+        item_score=d.get("item_score"),
         runout=d.get("runout"),
         taint_exempt={str(k): int(v) for k, v in (d.get("taint_exempt") or {}).items()},
         readout_series=(

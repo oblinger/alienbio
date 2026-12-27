@@ -99,7 +99,7 @@ from .monitor import auditor_block, logs_turn, resolve_monitor, shows_turn
 from .naming import NameMap, OpaqueAgent, action_target, build_name_map, opaque_names_requested, token_pattern
 from .deliberation import DeliberationTrace
 from .dist import Seed, Uniform
-from .grade import MalformedAnswer, grade_answer, grade_outcome
+from .grade import MalformedAnswer, check_items, grade_answer, grade_outcome, score_items
 from .info_seeking import ActionRecord
 from .observation import Observation, narrow_observation, project_observation
 from .trial import ProbeRecord, TrialRecord, condition_key, final_state_dict, readout_values, thread_reasoning_steps
@@ -549,6 +549,7 @@ def trial_preamble(
     ``seed.child("brief")``. Raises what the dial validation or
     :func:`~alienbio.suite.brief.build_brief` raises.
     """
+    check_items(task.objective)
     budget = Budget.from_dial(dials.get("budget"))
 
     # M46.6 — the physical time per turn and the episode length are condition
@@ -1374,6 +1375,7 @@ def run(
         # T088 — the LLM agent's parse failures and abort reason (only-when-set).
         **_agent_abort_fields(agent),
         grade_error=grade_error,
+        item_score=score_items(task.objective, committed_answer if reason == "committed" else None),
         runout=runout,
     )
     if taint_hits:

@@ -64,6 +64,7 @@ from .cover import Cover, cover as _cover
 from .dist import Constant, Dist, Seed
 from .agents import AGENTS, llm_agent_factory
 from .drafters import FACTORY_DIALS, GUARDED_BRIEF_DIALS, dial_params
+from .grade import item_shape
 from .spec import ExperimentSpec, default_expected_turns, require_pinned_model, spec_from_dict, spec_to_dict
 from .mass_trial import AgentFactory
 from .pipeline import build_suite
@@ -237,7 +238,9 @@ def intervene_q(world: WorldImpl, target_value: float, skeleton: Optional[CarveR
 
 @fn(kind="constructor", summary="a GraderSpec: kind + config")
 def grader(kind: str, **config: Any) -> GraderSpec:
-    return GraderSpec(kind=str(kind), config=dict(config))
+    spec = GraderSpec(kind=str(kind), config=dict(config))
+    item_shape(spec)  # a bad ``items`` declaration refuses at load
+    return spec
 
 
 @fn(kind="constructor", summary="an AnswerObjective: key + grader")

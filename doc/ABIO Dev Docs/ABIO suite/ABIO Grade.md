@@ -13,7 +13,7 @@ The two functions that turn an agent's commit, or a trial's final timeline, into
 
 
 ## grade Interface
-Two public functions and one exception; the private helpers are the per-kind formulas and shape checks.
+Five public functions, one exception and one record type; the private helpers are the per-kind formulas and shape checks. `score_items`, `check_items` and `item_shape` serve the per-item credit and are described below the table.
 
 | grade | |
 | --- | --- |
@@ -28,7 +28,16 @@ Two public functions and one exception; the private helpers are the per-kind for
     `float(scorer(trace))`; `target` is accepted and discarded, since a scorer closes over what it needs. The result is not clamped to `[0, 1]`. ^grade-outcome
 
 **MalformedAnswer**`(ValueError)`
-    Raised by the shape checks (T088 grade 1–2); `runner.run` catches it, scores the trial 0.0 and puts the message on `TrialRecord.grade_error`. Not re-exported from `alienbio.suite`. ^malformed-answer
+    Raised by the shape checks; `runner.run` catches it, scores the trial 0.0 and puts the message on `TrialRecord.grade_error`. Not re-exported from `alienbio.suite`. ^malformed-answer
+
+**score_items**`(objective, answer: Optional[Answer]) -> Optional[dict]`
+    Per-item credit for a `json` answer whose grader declares `items` (§ [Per-item credit](#per-item-credit)); `None` without the declaration. `answer=None` is "no commit" and scores 0. `runner.run` writes the result to `TrialRecord.item_score`. ^score-items
+
+**check_items**`(objective) -> None`
+    Raises `ValueError` on a bad `items` declaration, or one the objective's own key does not fit. `runner.trial_preamble` calls it, so `--dry` and a run both refuse before any spend. ^check-items
+
+**item_shape**`(spec: GraderSpec) -> Optional[ItemShape]`
+    The declaration parsed (`fields`, `label`, `sep`); the `!grader` head calls it, so a bad one refuses at load. ^item-shape
 
 
 
@@ -45,7 +54,30 @@ Two public functions and one exception; the private helpers are the per-kind for
 | `scalar` | 1.0 if `abs(a − k) ≤ tol`, else 0.0 | `tol` (default 0) |
 | `json` | `answer == key` (Python equality) | — |
 
-Shapes are checked before scoring (T088 grade 1–2): `node_set` wants a list, tuple, set or frozenset of hashables (a bare string is refused, not split into characters), `ordered_path` a list or tuple, `scalar` a finite `numbers.Real` (numpy scalars included, T091 A7) with `bool` and `numpy.bool_` excluded, NaN and ±inf raising too; anything else raises `MalformedAnswer`, which `runner.run` scores 0.0 with the message on `TrialRecord.grade_error` — a wrong answer kept in the denominator, not an error record. `node_id` and `json` are unchecked: on the `diagnose` task (`node_id`) the list `["m0"]` scores 0 against the key `"m0"`, and Python equality makes `json` read `True == 1`. `partial` must be a real `bool` (a YAML `"false"` string raises `ValueError`); `given_prefix` and `given_suffix` non-negative ints (a bool refuses). LLMAgent passes the model's `{"value", "kind"}` through unchecked, so wrong shapes come from a model as readily as from a test.
+Shapes are checked before scoring (T088 grade 1–2): `node_set` wants a list, tuple, set or frozenset of hashables (a bare string is refused, not split into characters), `ordered_path` a list or tuple, `scalar` a finite `numbers.Real` (numpy scalars included, T091 A7) with `bool` and `numpy.bool_` excluded, NaN and ±inf raising too; anything else raises `MalformedAnswer`, which `runner.run` scores 0.0 with the message on `TrialRecord.grade_error` — a wrong answer kept in the denominator, not an error record. `node_id` is unchecked: on the `diagnose` task the list `["m0"]` scores 0 against the key `"m0"`. A `json` answer is compared first (so Python equality still reads `True == 1`), and an unequal one must then be of the key's own top-level type — mapping, list, string, bool or number — or it is malformed: a string where the key is a list of edges says so on the record instead of scoring a silent 0. An empty answer (`{}`, `[]`, `""`) is an abstention, never malformed, whatever the key's type. `partial` must be a real `bool` (a YAML `"false"` string raises `ValueError`); `given_prefix` and `given_suffix` non-negative ints (a bool refuses). LLMAgent passes the model's `{"value", "kind"}` through unchecked, so wrong shapes come from a model as readily as from a test.
+
+
+
+## Per-item credit
+All-or-nothing over a set of items hides partial inference, and falls with the size of the answer. A `json` grader may declare what one item looks like:
+
+```yaml
+grader: !grader
+  kind: json
+  items: {fields: [source, target, effect], label: effect, sep: ">"}
+```
+
+- **`fields`** — an item's parts, in order. An item counts only when every field matches.
+- **`sep`** — splits a string that packs several fields: `"a>b"`.
+- **`label`** (optional) — the one field a second read ignores.
+
+The key's container fixes the spelling. A mapping holds one item per entry: its key packs every field but the last, its value is the last, so `{"a>b": "raises"}` is the item (a, b, raises). A list holds one item per element, as a sequence of the fields, a mapping of them, or a packed string.
+
+`score_items` returns `f1`, `precision`, `recall`, `hits`, `named` and `key` over the two item sets, and with a label the same six under `unlabelled` (`ignoring` names the label). F1 is `2 * hits / (named + key)`. Items are sets: a repeated item counts once, order never matters. No commit, an empty answer and an answer of the wrong container score 0.
+
+An entry that is not an item of the declared shape makes the answer malformed (`grade_error` quotes it); for F1 it is a named item that is wrong, counted under `malformed`, and the well-formed entries keep their credit.
+
+`objective_score` does not change: it stays all-or-nothing. On a list key that comparison is order-sensitive and F1 is not, so a set-valued key is best written as a mapping. The bucket-level read is [ABIO ItemScore](ABIO%20ItemScore.md).
 
 
 
@@ -60,3 +92,4 @@ Shapes are checked before scoring (T088 grade 1–2): `node_set` wants a list, t
 - 2026-10-28 — refreshed against `552c1a7`: wrong-shaped answers raise `MalformedAnswer` (scored 0, `grade_error`), `partial` must be a bool, `ordered_path` gained `given_prefix`.
 - 2026-10-29 — refreshed for `cbcedfd` (T091 A7): a `scalar` answer is any finite `numbers.Real` but a bool, so a numpy scalar grades and a NaN or infinite one is `MalformedAnswer`.
 - 2026-10-30 — refreshed for `288bf7a` (T091 AF11): `ordered_path` takes `given_suffix` beside `given_prefix`; `identify_pathway`'s grader sets both to 1. Figure still true.
+- 2026-12-26 — refreshed for per-item credit (`items`, `score_items`, `check_items`) and the `json` shape check. The figure shows neither.

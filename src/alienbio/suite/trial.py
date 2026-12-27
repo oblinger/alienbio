@@ -310,6 +310,11 @@ class TrialRecord:
     #: says which ids, from when, so a reader sees how far the audit was
     #: narrowed. Empty when nothing was exempted (not written).
     taint_exempt: Mapping[str, int] = field(default_factory=dict)
+    #: Per-item credit beside the all-or-nothing ``objective_score``, when the
+    #: task's grader declares ``items`` (:func:`~alienbio.suite.grade.score_items`:
+    #: F1, precision, recall, and the same ignoring the item's label). ``None``
+    #: without the declaration (not written, so goldens are byte-unchanged).
+    item_score: Optional[Mapping[str, Any]] = None
 
     @property
     def bucket_key(self) -> tuple[tuple[str, Any], ...]:
