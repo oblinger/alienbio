@@ -62,7 +62,7 @@ In order; the first that holds wins.
 | `out_of_turns` | never committed; terminal reason `max_turns` |
 | `no_commit` | never committed, any other ending |
 
-`PROVIDER_ERROR_CLASSES` lists the exception names a model API's SDK raises, rejected requests and bad keys included; matching by name lets a store written before the split classify the same way without the SDK installed.
+`PROVIDER_ERROR_CLASSES` lists the exception names a model API's SDK raises, rejected requests and bad keys included, and `ProviderNoCredit`; matching by name lets a store written before the split classify the same way without the SDK installed.
 
 An abort comes before the score: an agent that gave up is classified as having given up even on an outcome world whose state happened to score. A record with no brief (a hand-built fixture) is read as an answer task. A rejected commit is not a commit (`trial.accepted_commit_index`).
 

@@ -5,7 +5,7 @@ The reference for the `bio` CLI's four commands — `suite`, `report`, `test-mat
 | Command | CLI | Description |
 |---|---|---|
 | suite | `bio suite run <spec.yaml> [--out DIR] [--dry] [--cost-band X] [-v]` | Run a declared experiment ([Expr Spec](../ABIO%20Guides/ABIO%20Expr%20Spec.md) § experiments): drafts the grid, runs every trial, writes `records.jsonl`, `manifest.json`, `map.json`/`map.csv`, `report.txt`, and the run's one key figure `key.png` (+ `key.json`: readout and caption). `--dry` prints the grid, every preflight verdict and the cost estimate without running, and exits 1 when the run would refuse. At the end of every run the estimate per llm trial is compared with the actual spend per clean llm trial and stamped as `manifest.json` `cost_conformance`; beyond 1.5x either way a `cost:` line prints, and `--cost-band X` (X >= 1) exits 1 beyond X-fold, after every output is written. A scripted run must spend exactly its $0. |
-| | `bio suite resume <DIR> [--cost-ceiling USD]` | Continue a run from its record store (crashed or cost-stopped). Prints `cost ceiling: …` first. `--cost-ceiling` replaces the run's ceiling — the directory's budget, so it refuses a value at or below 0 or below what the records already spent, and the manifest's `cost_ceiling_history` gains it; a run the ceiling stopped needs it, since the stop overshoots the ceiling by the last trial. `bio suite run --dry` on the directory previews the recorded ceiling, not this flag. |
+| | `bio suite resume <DIR> [--cost-ceiling USD]` | Continue a run from its record store (crashed, stopped at its cost ceiling or for lack of credit, or holding error records). Prints `cost ceiling: …` first. `--cost-ceiling` replaces the run's ceiling — the directory's budget, so it refuses a value at or below 0 or below what the records already spent, and the manifest's `cost_ceiling_history` gains it; a run the ceiling stopped needs it, since the stop overshoots the ceiling by the last trial. `bio suite run --dry` on the directory previews the recorded ceiling, not this flag. |
 | | `bio suite aggregate <DIR>` | Rebuild the reliability map from `records.jsonl` alone. |
 | | `bio suite report <DIR>` | Render the text report and the key figure (`key.png`, `key.json`) from the record store alone. |
 | | `bio suite models` | Refresh the recorded `models.list` snapshot (`suite/models_snapshot.json`, id → `created_at`) that lets an undated generation id count as pinned; a free call. |
@@ -15,6 +15,10 @@ The reference for the `bio` CLI's four commands — `suite`, `report`, `test-mat
 | | `bio config list-keys` | List the configured providers. |
 | | `bio config test-key <provider>` | Check a key with one live call — billed for `anthropic`. |
 | | `bio config show` | Show the config, keys masked. There is no default agent or model setting: a run's model comes from its spec or `PINNED_MODEL`. |
+
+`bio suite run` and `bio suite resume` exit 1 when every landed trial is an error record. When only some are, they exit 0. Either way stderr shows one `error=<Class>: N` line per error class and the `bio suite resume <DIR>` command that retries them. A scripted arm's trials count as landed, so a run whose live trials all failed beside a clean scripted arm exits 0.
+
+A provider account with no credit, or one that has reached its spend limit, stops the run at the first refused call. That call is not retried. A `stopped early (no_credit)` line names the provider, the records so far are kept, and `bio suite resume <DIR>` continues once the account has credit.
 
 Every verb takes `--help`; `-v` goes before the command or after a `suite` verb.
 

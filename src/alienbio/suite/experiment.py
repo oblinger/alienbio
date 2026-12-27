@@ -235,7 +235,9 @@ def run_experiment(
     total from :func:`~alienbio.suite.store.directory_spend_usd` (``records.jsonl``
     plus every line earlier resumes moved to ``records.retried.jsonl``); once
     reached the grid stops cleanly (``manifest["stopped_reason"] ==
-    "cost_ceiling"``) rather than overspending. The manifest also carries the
+    "cost_ceiling"``) rather than overspending. A provider account with no
+    credit stops it too (``"no_credit"``): the refused trial is an error
+    record, so a resume retries it once the account is funded. The manifest also carries the
     dry-run ``cost_estimate`` (pinned at the start) and the actual
     ``cost_usd_spent``/``usage_totals`` (written at the end).
 
@@ -499,7 +501,11 @@ def run_experiment(
     manifest["cost_usd_spent"] = spent_state["usd"]
     manifest["cost_usd_retried"] = retried_usd
     manifest["cost_ceiling_usd"] = spec.cost_ceiling_usd
-    manifest["stopped_reason"] = "cost_ceiling" if rmap.provenance.stopped_early else None
+    manifest["stopped_reason"] = (
+        "no_credit" if rmap.provenance.no_credit is not None
+        else "cost_ceiling" if rmap.provenance.stopped_early
+        else None
+    )
     manifest["usage_totals"] = usage_totals
     _write_manifest(manifest_path, manifest)
 
@@ -520,7 +526,7 @@ def run_experiment(
     if conformance.verdict == "fail":
         # The CLI's stop line prints only after a return, so the stop rides here.
         ended = (
-            f"the grid stopped early (cost_ceiling) after {manifest['trials_completed']} of "
+            f"the grid stopped early ({manifest['stopped_reason']}) after {manifest['trials_completed']} of "
             f"{manifest['trials_planned']} trials"
             if rmap.provenance.stopped_early else "the run finished"
         )

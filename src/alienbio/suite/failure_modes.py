@@ -5,8 +5,9 @@ carries — no model, no judge, no text heuristics. The first rule that holds
 wins, in this order (:data:`MODES`):
 
 - ``provider_error`` — the trial died (``record.is_error``) on an error the
-  model API raised after its retries (:data:`PROVIDER_ERROR_CLASSES`): a
-  rerun on the same seed may land.
+  model API raised after its retries (:data:`PROVIDER_ERROR_CLASSES`), or
+  at once when the account has no credit (``ProviderNoCredit``): a rerun on
+  the same seed may land.
 - ``harness_error`` — the trial died any other way: the harness failed, not
   the agent.
 - ``token_ceiling`` / ``truncated`` / ``refusal`` / ``parse_exhausted`` —
@@ -137,6 +138,7 @@ PROVIDER_ERROR_CLASSES: frozenset[str] = frozenset(
         "OverloadedError",
         "DeadlineExceededError",
         "ProviderResponseFailed",
+        "ProviderNoCredit",
     }
 )
 

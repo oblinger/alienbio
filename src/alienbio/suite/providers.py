@@ -281,7 +281,9 @@ def _metered_llm_fn(
                 raise ProviderResponseFailed(f"{model}: {failure}")
             return reply
 
-        reply: ProviderReply = _call_with_retry(create, meter, max_attempts, backoff_s)
+        reply: ProviderReply = _call_with_retry(
+            create, meter, max_attempts, backoff_s, provider=provider_for(model)
+        )
         return reply.value(free_text=free_text)
 
     return llm_fn

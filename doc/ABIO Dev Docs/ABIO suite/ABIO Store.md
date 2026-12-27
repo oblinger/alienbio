@@ -214,7 +214,7 @@ The run's own proof, written by `_build_manifest` before any trial and updated i
 | `draft_fingerprints` | `{label: {index: guards.draft_fingerprint}}` at each condition's first and last planned trial; world, chemistry order and task (row 1430; below the table) | start, resume |
 | `started_at`, `trials_planned` | the start, and the grid size | start |
 | `finished_at`, `trials_completed`, `failed_trials` | null at start, with the lines a resume kept (0 on a fresh run); after a crash, what landed; at the end the count of records on the map, error records included, and of those the error count | start, crash, end |
-| `cost_usd_spent`, `usage_totals`, `stopped_reason` | priced usage of every landed record; on a resume the directory's total, starting from `directory_spend_usd`<br>summed token counts<br>`"cost_ceiling"` on an early stop | end |
+| `cost_usd_spent`, `usage_totals`, `stopped_reason` | priced usage of every landed record; on a resume the directory's total, starting from `directory_spend_usd`<br>summed token counts<br>`"cost_ceiling"` or `"no_credit"` on an early stop | end |
 | `cost_usd_retried` | the priced usage of the error lines a resume retried, already inside `cost_usd_spent` | end only |
 | `cost_conformance` | the estimate per llm trial against the store's actual spend per clean llm trial: `verdict`, both sides, `ratio` (`"inf"` for spend on a $0 estimate), `warn_ratio`, `band` ([ABIO CostConformance](ABIO%20CostConformance.md), M-Harden.1) | end only (a finished run) |
 

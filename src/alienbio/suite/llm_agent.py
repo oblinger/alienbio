@@ -75,7 +75,7 @@ from .agent import Action, ActionOutcome, Commit, Intervene, Measure, ProbeSkipp
 from .brief import TaskBrief, render_brief
 from .dist import Seed
 from .observation import Observation
-from .ops import LLMFn, LLMOp, canonical, estimate_tokens
+from .ops import LLMFn, LLMOp, ProviderNoCredit, canonical, estimate_tokens
 from .types import Answer, Directive
 
 #: One Sonnet-class model id, pinned (not a floating alias) so runs are
@@ -484,6 +484,55 @@ def _retry_kind(exc: BaseException) -> Optional[str]:
     return None
 
 
+#: The error codes OpenAI puts on a 429 that waiting does not clear: no
+#: credit, inactive billing, or a spend limit reached. A rate-limit 429
+#: carries ``rate_limit_exceeded``.
+OPENAI_NO_CREDIT_CODES: frozenset[str] = frozenset(
+    {
+        "insufficient_quota",
+        "credit_balance_exhausted",
+        "billing_not_active",
+        "organization_spend_limit_exceeded",
+        "project_spend_limit_exceeded",
+        "api_key_spend_limit_exceeded",
+    }
+)
+
+#: What a Google 429 says when waiting does not clear it. Its general "you
+#: exceeded your current quota, please check your plan and billing details"
+#: is also sent for a per-minute limit, so it is not here and is retried.
+GOOGLE_NO_CREDIT_PHRASES: tuple[str, ...] = ("prepayment credits are depleted", "exceeded its monthly spending cap")
+
+
+def is_no_credit(exc: BaseException, provider: str) -> bool:
+    """Whether ``exc`` is ``provider`` (``"anthropic"``, ``"openai"`` or
+    ``"google"``) saying the account has no credit left. Read off the HTTP
+    status and the error body, never by SDK class; anything ambiguous is
+    ``False`` and keeps its :func:`_retry_kind`.
+
+    - anthropic: error type ``billing_error``, or a 400 whose message names
+      the credit balance.
+    - openai: a 429 whose ``code`` or ``type`` is in :data:`OPENAI_NO_CREDIT_CODES`.
+    - google: a 402, or a 429 whose message holds one of
+      :data:`GOOGLE_NO_CREDIT_PHRASES`.
+    """
+    status = getattr(exc, "status_code", None)
+    body = getattr(exc, "body", None)
+    # OpenAI's SDK hands over the inner error object, the other two the whole reply.
+    inner = body.get("error", body) if isinstance(body, Mapping) else None
+    error: Mapping[str, Any] = inner if isinstance(inner, Mapping) else {}
+    message = str(error.get("message") or exc).lower()
+    if provider == "anthropic":
+        return error.get("type") == "billing_error" or (status == 400 and "credit balance" in message)
+    if provider == "openai":
+        return status == 429 and any(
+            isinstance(v, str) and v in OPENAI_NO_CREDIT_CODES for v in (error.get("code"), error.get("type"))
+        )
+    if provider == "google":
+        return status == 402 or (status == 429 and any(p in message for p in GOOGLE_NO_CREDIT_PHRASES))
+    raise ValueError(f"is_no_credit: unknown provider {provider!r}")
+
+
 #: The longest a provider's ``retry-after`` header is honoured for.
 MAX_RETRY_AFTER_S = 60.0
 
@@ -505,6 +554,7 @@ def _call_with_retry(
     max_attempts: int,
     backoff_s: float,
     *,
+    provider: str = "anthropic",
     replaying: bool = False,
 ) -> Any:
     """Call ``create()``, retrying on a rate-limit/server/connection error.
@@ -516,6 +566,9 @@ def _call_with_retry(
     module-level :data:`_sleep` indirection. Any
     exception NOT matched by :func:`_retry_kind` propagates immediately;
     after ``max_attempts`` total attempts the last exception is re-raised.
+    ``provider`` saying the account has no credit (:func:`is_no_credit`) is
+    never retried, whatever its status: it raises
+    :class:`~alienbio.suite.ops.ProviderNoCredit` from the SDK's exception.
     ``replaying`` (a cassette replay answering recorded 429/529s) records
     the same events but never sleeps: no server is waiting to recover.
     """
@@ -523,6 +576,11 @@ def _call_with_retry(
         try:
             return create()
         except Exception as exc:
+            if is_no_credit(exc, provider):
+                raise ProviderNoCredit(
+                    f"the {provider} account has no credit left, or its spend limit is reached "
+                    f"({type(exc).__name__}: {str(exc)[:300]})"
+                ) from exc
             kind = _retry_kind(exc)
             if kind is None:
                 raise

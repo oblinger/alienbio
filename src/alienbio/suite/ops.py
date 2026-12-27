@@ -42,6 +42,23 @@ Validator = Callable[[Any], bool]
 # injected — tests pass a mock; nothing in this module performs a live call.
 LLMFn = Callable[[Directive, Any, Seed], Any]
 
+
+class ProviderNoCredit(RuntimeError):
+    """The model provider refused a call because the account has no credit (or
+    has hit its billing or spend limit). Never sent again: every later call
+    would be refused the same way, so a trial it lands in ends and
+    :class:`~alienbio.suite.mass_trial.MassTrialRunner` stops the grid."""
+
+
+def no_credit_cause(exc: BaseException | None) -> ProviderNoCredit | None:
+    """The :class:`ProviderNoCredit` that ``exc`` is, or was raised from."""
+    while exc is not None:
+        if isinstance(exc, ProviderNoCredit):
+            return exc
+        exc = exc.__cause__
+    return None
+
+
 # Cache key: (directive, canonical(context), seed.value).
 _CacheKey = tuple[str, str, int]
 

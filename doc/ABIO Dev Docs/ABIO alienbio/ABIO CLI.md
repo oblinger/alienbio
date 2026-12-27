@@ -56,7 +56,7 @@ The front door's `args` is an `argparse.REMAINDER`, so every token after the ver
 
 
 ## Exit codes
-0 is success. 1 is a reported user error or a failed gate: a refused preflight on `--dry`, a missing manifest, a failed `test-matrix --check`, a report whose own rows show a failure or an unproven capability, a missing `tests/capabilities/` folder, a refused provider call on `bio suite models`. 2 is bad usage: the front door with no command (after the help), a verb with no subverb, an unknown verb, and anything argparse rejects. An exception no command catches ends the process with a traceback and Python's exit 1, indistinguishable by code from a reported error.
+0 is success. 1 is a reported user error or a failed gate: a refused preflight on `--dry`, a `suite run` or `resume` whose every landed trial is an error record, a missing manifest, a failed `test-matrix --check`, a report whose own rows show a failure or an unproven capability, a missing `tests/capabilities/` folder, a refused provider call on `bio suite models`. 2 is bad usage: the front door with no command (after the help), a verb with no subverb, an unknown verb, and anything argparse rejects. An exception no command catches ends the process with a traceback and Python's exit 1, indistinguishable by code from a reported error.
 
 
 
