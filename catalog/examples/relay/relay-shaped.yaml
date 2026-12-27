@@ -8,9 +8,10 @@
 # turns, so with the other three held, `depth` moves the routes alone.
 #
 # The zero runs one such column (8 pools, 45 turns) at two depths, two trials a
-# cell: a smoke test of the dial. sweep.py takes a shape for the measurement. The brief never states the four
-# numbers — an agent told them can repair a survey-only answer
-# (tests/suite/test_gameability.py, `known-counts`). `depth` is an
+# cell: a smoke test of the dial. sweep.py takes a shape for the measurement.
+# The brief never states the four numbers — an agent told them can repair a
+# survey-only answer (tests/suite/test_gameability.py, `known-counts`; at depth
+# 2 `unexplained` does it untold). `depth` is an
 # indirection-depth axis, so the condition in cascade.yaml's header applies
 # before any live arm. Scripted only — no live arm ships with this world.
 #
