@@ -20,7 +20,7 @@ A stateless class with one method; `run_experiment` builds a fresh one per run (
 | [run](#^run) | Run every cell × trial and reduce to a map |
 
 **run**`(axes: Sequence[Axis], drafter: WorldDrafter, agent_factory: AgentFactory, trials_per_condition: int, base_seed: Seed, on_error: str = "record", extra_dials: Mapping[str, Any] = {}, on_trial: Optional[Callable[[str, int, TrialRecord], None]] = None, skip: Optional[Callable[[str, int], Optional[TrialRecord]]] = None, matched_dials: Collection[str] = (), stop: Optional[Callable[[], bool]] = None, concurrency: int = 1, trial_indices: Optional[Mapping[str, Sequence[int]]] = None) -> ReliabilityMap`
-    Builds the grid with [condition_grid](#^condition-grid), sorts the keys by `str(key)`, and enumerates `trials_per_condition` units per key in that order, or, given `trial_indices` (`{cell label: indices}`), exactly the listed ones. Per unit: `skip(label, i)` first — a returned record lands as-is, nothing drafted; then `stop()` — once true the grid ends and `stopped_early` is set; then the unit drafts with `drafter(trial_seed.child("draft"), dials)`, builds the agent with `agent_factory(trial_seed.child("agent"), dials)` and runs `runner.run(..., trial_seed.child("run"), swept=<axis names>)`, where `dials` is `{**extra_dials, **dict(key)}`. The returned record's `condition_key` is reset to the swept key alone, so `extra_dials` widens what a trial sees and never what it is binned on. `on_trial(label, i, record)` fires as each record lands, fresh or reused; its exceptions propagate. `on_error` and `concurrency` are [Running under the ceiling](#running-under-the-ceiling) and [Errors and resume](#errors-and-resume); `matched_dials` is [The grid and seeding](#the-grid-and-seeding). Ends with `_aggregate` over every landed record. `ValueError` for an `on_error` other than `"record"`/`"raise"`, a `concurrency` that is not an int ≥ 1 (a `bool` is refused), two cells sharing a label ([The grid and seeding](#the-grid-and-seeding)), or a `trial_indices` that lacks a cell. ^run
+    Builds the grid with [condition_grid](#^condition-grid), sorts the keys by `str(key)`, and enumerates `trials_per_condition` units per key in that order, or, given `trial_indices` (`{cell label: indices}`), exactly the listed ones. Per unit: `skip(label, i)` first — a returned record lands as-is, nothing drafted; then `stop()` — once true no further unit runs, though reused ones still land, and `stopped_early` is set; then the unit drafts with `drafter(trial_seed.child("draft"), dials)`, builds the agent with `agent_factory(trial_seed.child("agent"), dials)` and runs `runner.run(..., trial_seed.child("run"), swept=<axis names>)`, where `dials` is `{**extra_dials, **dict(key)}`. The returned record's `condition_key` is reset to the swept key alone, so `extra_dials` widens what a trial sees and never what it is binned on. `on_trial(label, i, record)` fires as each record lands, fresh or reused; its exceptions propagate. `on_error` and `concurrency` are [Running under the ceiling](#running-under-the-ceiling) and [Errors and resume](#errors-and-resume); `matched_dials` is [The grid and seeding](#the-grid-and-seeding). Ends with `_aggregate` over every landed record. `ValueError` for an `on_error` other than `"record"`/`"raise"`, a `concurrency` that is not an int ≥ 1 (a `bool` is refused), two cells sharing a label ([The grid and seeding](#the-grid-and-seeding)), or a `trial_indices` that lacks a cell. ^run
 
 
 
@@ -93,7 +93,7 @@ A pairwise effect size between two pooled groups of raw scores, both numbers com
 
 
 ## Provenance Interface
-What produced a map. Frozen; the two counters default so a hand-built fixture constructs with three arguments. `run_experiment` copies `failed_trials` and `stopped_early` into the manifest (`failed_trials`, `stopped_reason: "cost_ceiling"`).
+What produced a map. Frozen; the two counters default so a hand-built fixture constructs with three arguments. `run_experiment` copies `failed_trials` and `stopped_early` into the manifest (`failed_trials`, `stopped_reason: "cost_ceiling"` or `"no_credit"`).
 
 | Provenance | |
 | --- | --- |
@@ -101,7 +101,8 @@ What produced a map. Frozen; the two counters default so a hand-built fixture co
 | [base_seed](#^base-seed) | The seed every trial seed derives from |
 | [trials_per_condition](#^trials-per-condition) | The fixed per-cell trial count |
 | [failed_trials](#^failed-trials) | Error records the map was built over |
-| [stopped_early](#^stopped-early) | Did the stop hook end the grid? |
+| [stopped_early](#^stopped-early) | Did the grid stop before its last unit? |
+| [no_credit](#^no-credit) | The provider's no-credit message, if that stopped it |
 
 **axes**`: tuple[tuple[str, tuple[Any, ...]], ...]`
     The axes as `run` was given them, normalised to tuples, in the caller's order (not the sorted cell order); `to_csv` takes its columns from it and the contrasts their pairs. ^axes
@@ -116,7 +117,10 @@ What produced a map. Frozen; the two counters default so a hand-built fixture co
     `len(records)` minus the scored records — the error records the reducer skipped, counted by `_aggregate` itself so a live run and a reload agree. Always `0` under `on_error="raise"`. ^failed-trials
 
 **stopped_early**`: bool = False`
-    `True` when `stop()` returned true before the last unit, or a worker found it true as it started; set by `run` after the reduce. [aggregate_records](#^aggregate-records) alone leaves `False`; `experiment.aggregate` reads it back from the manifest's `stopped_reason` (T084 B, 2026-10-28 — before that `bio suite aggregate` rewrote a ceiling-stopped run's `map.json` with `stopped_early: false`). ^stopped-early
+    `True` when `stop()` returned true before the last unit, a worker found it true as it started, or a trial died on `ProviderNoCredit`; set by `run` after the reduce. [aggregate_records](#^aggregate-records) alone leaves `False`; `experiment.aggregate` reads it back from the manifest's `stopped_reason` (T084 B, 2026-10-28 — before that `bio suite aggregate` rewrote a ceiling-stopped run's `map.json` with `stopped_early: false`). ^stopped-early
+
+**no_credit**`: Optional[str] = None`
+    The message of the `ProviderNoCredit` that stopped the grid; `stopped_early` is then `True` too. Set on a live run only: `to_json` leaves it out, and a reload has the manifest's `stopped_reason`. ^no-credit
 
 
 
@@ -186,6 +190,8 @@ A cell is one combination of swept levels; a unit is one `(cell, trial index)`. 
 With `concurrency = 1` units run in order on the calling thread. With `concurrency > 1` they run on a `ThreadPoolExecutor` of that many workers, but results land in submission order, so `records`, the `on_trial` sequence, `records.jsonl` and the map are byte-identical to a serial run. Threads buy wall time for live-model trials, which wait on the network; the simulator is CPU-bound Python, so a scripted sweep gains little.
 
 The `stop` hook is consulted at three points. In the submitting loop, after every finished unit at the head of the queue has landed (so `on_trial` has already added its spend); by each worker as it picks a unit up, which then returns nothing and spends nothing; and never before a `skip` hit, so a resumed unit always replays. The overshoot past a ceiling is therefore at most the units genuinely running when it tripped (≤ `concurrency`). `run_experiment`'s hook is `spent_usd ≥ cost_ceiling_usd`, where `on_trial` prices each landed record's `usage` after writing its line, and a resume seeds the total with the spend of the error lines it retries.
+
+A trial that dies on `ProviderNoCredit` stops the grid the same way, on every arm, once its error record has landed. At most `concurrency` trials make a refused call. After either stop the remaining `skip` hits still land, so a resumed map covers every record in the store.
 
 
 

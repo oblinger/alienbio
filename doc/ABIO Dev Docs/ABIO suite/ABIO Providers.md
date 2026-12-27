@@ -87,6 +87,17 @@ Anthropic and OpenAI cache up to marked breakpoints; Google caches a repeated pr
 - OpenAI sends the tool arguments as a JSON string. A string that is not an object is kept as text, so the reply counts as invalid and its text is on the record.
 - The SDKs' own silent retries are off for all three providers. Every resend is counted in `usage.events` and `attempt`.
 
+## No credit
+`llm_agent.is_no_credit` reads the HTTP status and the error body. A match raises `ProviderNoCredit` without a retry and stops the grid ([ABIO MassTrialRunner](ABIO%20MassTrialRunner.md)).
+
+| Provider | Counts as no credit |
+| --- | --- |
+| Anthropic | error type `billing_error`; or a 400 whose message names the credit balance |
+| OpenAI | a 429 whose `code` or `type` is in `OPENAI_NO_CREDIT_CODES` (`insufficient_quota`, inactive billing, a spend limit) |
+| Google | a 402; or a 429 saying the prepayment credits are depleted or the monthly spending cap is exceeded |
+
+Every other 429 is a rate limit and is retried. That includes Google's "You exceeded your current quota, please check your plan and billing details", which it also sends for a per-minute limit.
+
 ## Keys
 Environment only: `OPENAI_API_KEY` or `ALIENBIO_OPENAI_API_KEY`; `GOOGLE_API_KEY`, `GEMINI_API_KEY` or `ALIENBIO_GOOGLE_API_KEY`, in that order. The config file is not read for these two ([ABIO Config](../ABIO%20alienbio/ABIO%20Config.md)).
 
