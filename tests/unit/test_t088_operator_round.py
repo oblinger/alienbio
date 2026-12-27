@@ -54,10 +54,10 @@ def test_suite_models_without_a_key_is_a_refusal_not_a_traceback(monkeypatch, ca
 def test_a_cost_ceiling_stop_says_so(capsys):
     from alienbio.commands.suite_cmd import _report_stop
 
-    rmap = SimpleNamespace(records=[1, 2, 3], provenance=SimpleNamespace(stopped_early=True))
+    rmap = SimpleNamespace(records=[1, 2, 3], provenance=SimpleNamespace(stopped_early=True, no_credit=None))
     _report_stop(rmap, 10)
     assert "stopped early (cost_ceiling) after 3 of 10 trials" in capsys.readouterr().err
-    _report_stop(SimpleNamespace(records=[], provenance=SimpleNamespace(stopped_early=False)), 10)
+    _report_stop(SimpleNamespace(records=[], provenance=SimpleNamespace(stopped_early=False, no_credit=None)), 10)
     assert capsys.readouterr().err == ""
 
 

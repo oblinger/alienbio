@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import statistics
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 
 from .delta import delta_summary
@@ -22,6 +22,7 @@ from .threshold import threshold_lines
 from .power import bonferroni_alpha
 from .mass_trial import ReliabilityMap
 from .store import manifest_model_label
+from .trial import TrialRecord
 
 
 
@@ -29,6 +30,19 @@ from .store import manifest_model_label
 
 def _condition_label(key: Sequence[tuple[str, Any]]) -> str:
     return "&".join(f"{name}={value}" for name, value in key)
+
+
+def error_census_lines(records: Iterable[TrialRecord]) -> list[str]:
+    """``error=<Class>: N`` per error class among ``records``, sorted; empty
+    when none is an error record. The report and the CLI print these."""
+    counts: dict[str, int] = {}
+    for record in records:
+        if record.is_error:
+            # T054 #2: the operator could not tell six taints from six
+            # rate-limit errors — the class the record names.
+            klass = record.error_class or "error"
+            counts[klass] = counts.get(klass, 0) + 1
+    return [f"error={klass}: {count}" for klass, count in sorted(counts.items())]
 
 
 def render_report(
@@ -88,7 +102,6 @@ def render_report(
     terminal_counts: dict[str, int] = {}
     illegal_total = 0
     error_count = 0
-    error_classes: dict[str, int] = {}
     abort_counts: dict[str, int] = {}
     # T091 B13: a malformed answer scores 0 as data (``grade_error``) and an
     # unparsable reply is counted on the record (``parse_failures``); the
@@ -119,10 +132,6 @@ def render_report(
         illegal_total += record.illegal_actions
         if record.error:
             error_count += 1
-            # T054 #2: the operator could not tell six taints from six
-            # rate-limit errors — the class the record names.
-            klass = record.error_class or "error"
-            error_classes[klass] = error_classes.get(klass, 0) + 1
         # T088: read off the record's ``aborted`` (the agent's own tag) — the
         # abort step's prose never carried the tag, so this count was empty
         # on every run.
@@ -132,8 +141,7 @@ def render_report(
         lines.append(f"  terminal_reason={reason!r}: {count}")
     lines.append(f"  illegal_actions (total): {illegal_total}")
     lines.append(f"  records with error: {error_count}")
-    for klass, count in sorted(error_classes.items()):
-        lines.append(f"  error={klass}: {count}")
+    lines.extend(f"  {line}" for line in error_census_lines(rmap.records))
     for tag, count in sorted(abort_counts.items()):
         lines.append(f"  aborted={tag!r}: {count}")
     lines.append(f"  records with grade_error: {grade_error_count}")

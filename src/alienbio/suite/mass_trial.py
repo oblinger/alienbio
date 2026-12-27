@@ -58,6 +58,7 @@ from .deliberation import DeliberationTrace
 from .dist import Seed
 from .effect_size import cohens_d, welch_t
 from .faults import FlakyProviderThreadError
+from .ops import no_credit_cause
 from .reliability_grid import CellStats, aggregate_cells, two_way_interaction
 from .runner import run as run_trial
 from .stats_summary import mean_confidence_interval
@@ -201,6 +202,11 @@ class Provenance:
     the map it produced is built from whatever ``(condition, trial)`` units
     already existed at that point, not the full planned grid. Defaults to
     ``False`` so every existing hand-built fixture constructs unchanged.
+
+    ``no_credit`` is the message of the
+    :class:`~alienbio.suite.ops.ProviderNoCredit` that stopped the grid
+    (``stopped_early`` is then ``True`` too), else ``None``. Not serialized
+    in ``to_json``; the manifest's ``stopped_reason`` says ``no_credit``.
     """
 
     axes: tuple[tuple[str, tuple[Any, ...]], ...]
@@ -208,6 +214,7 @@ class Provenance:
     trials_per_condition: int
     failed_trials: int = 0
     stopped_early: bool = False
+    no_credit: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -581,6 +588,12 @@ class MassTrialRunner:
         the cost-ceiling seam: a caller closes over a running spend total and
         returns ``True`` once it reaches a cap.
 
+        A trial that dies because the provider's account has no credit
+        (:class:`~alienbio.suite.ops.ProviderNoCredit`) lands its error
+        record and stops the grid the same way, on every arm: at most
+        ``concurrency`` trials make a refused call. Units ``skip`` reuses
+        still land after either stop, so a resumed map covers the store.
+
         Raises:
             ValueError: ``on_error`` is neither ``"record"`` nor ``"raise"``;
                 ``concurrency`` is not an int >= 1; two cells share a
@@ -605,6 +618,11 @@ class MassTrialRunner:
 
         records: list[TrialRecord] = []
         stopped_early = False
+        no_credit: list[str] = []  # appended to from worker threads; the first is the reason
+
+        def stopping() -> bool:
+            return bool(no_credit) or (stop is not None and stop())
+
         if not isinstance(concurrency, int) or isinstance(concurrency, bool) or concurrency < 1:
             raise ValueError(f"MassTrialRunner.run: concurrency must be an int >= 1, got {concurrency!r}")
 
@@ -615,7 +633,7 @@ class MassTrialRunner:
             up (T051 box 4): a queued-but-unstarted unit then drafts nothing
             and spends nothing, so a cost-driven stop overshoots by at most
             the units that were genuinely running when it tripped."""
-            if stop is not None and stop():
+            if stopping():
                 return None
             dials = dict(key)
             seed_label = (
@@ -644,6 +662,9 @@ class MassTrialRunner:
                 for cause in (exc, getattr(exc, "cause", None)):
                     if isinstance(cause, FlakyProviderThreadError):
                         raise cause from None
+                empty = no_credit_cause(exc)
+                if empty is not None:
+                    no_credit.append(str(empty))
                 error = f"{type(exc).__name__}: {exc}"
                 # An exception that carries the trial's own record (TaintError)
                 # lands THAT record — its brief, taint hits and, above all, its
@@ -699,9 +720,9 @@ class MassTrialRunner:
                     if existing is not None:
                         land(label, i, existing)
                         continue
-                if stop is not None and stop():
+                if stopped_early or stopping():
                     stopped_early = True
-                    break
+                    continue  # reused units further on still land
                 land(label, i, run_one(key, label, i))
         else:
             from concurrent.futures import Future, ThreadPoolExecutor
@@ -737,9 +758,9 @@ class MassTrialRunner:
                         # Everything finished has landed; what can still overshoot
                         # is the (at most `concurrency`) units genuinely running,
                         # and each of those re-checks the hook as it starts.
-                        if stop is not None and stop():
+                        if stopped_early or stopping():
                             stopped_early = True
-                            break
+                            continue  # reused units further on still land
                         pending.append((label, i, pool.submit(run_one, key, label, i), None))
                         while len([p for p in pending if p[2] is not None and not p[2].done()]) >= concurrency:
                             label0, i0, fut0, rec0 = pending.pop(0)
@@ -767,4 +788,11 @@ class MassTrialRunner:
                     raise
 
         rmap = _aggregate(records, axes_tuple, base_seed, trials_per_condition)
-        return replace(rmap, provenance=replace(rmap.provenance, stopped_early=stopped_early))
+        return replace(
+            rmap,
+            provenance=replace(
+                rmap.provenance,
+                stopped_early=stopped_early or bool(no_credit),
+                no_credit=no_credit[0] if no_credit else None,
+            ),
+        )

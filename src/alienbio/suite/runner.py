@@ -102,6 +102,7 @@ from .dist import Seed, Uniform
 from .grade import MalformedAnswer, check_items, grade_answer, grade_outcome, score_items
 from .info_seeking import ActionRecord
 from .observation import Observation, narrow_observation, project_observation
+from .ops import no_credit_cause
 from .trial import ProbeRecord, TrialRecord, condition_key, final_state_dict, readout_values, thread_reasoning_steps
 from .types import AnswerObjective, OutcomeObjective, TaskInstance, Timeline
 from .verify import SimConfig, simulate
@@ -835,6 +836,10 @@ def run(
                     # so nothing is recorded.
                     continue
                 except Exception as exc:  # noqa: BLE001 — probe failure is data
+                    if no_credit_cause(exc) is not None:
+                        # The account is empty: end the trial as an error a
+                        # resume retries, not one that lost its probe answers.
+                        raise
                     error = f"{type(exc).__name__}: {exc}"
             probe_records.append(ProbeRecord(turn=turn, timing=timing, text=text, answer=answer, error=error))
 

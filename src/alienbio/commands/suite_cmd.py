@@ -12,6 +12,11 @@ Usage:
     bio suite report <DIR>                          # Print + rewrite report.txt (and key.png) from the record store
     bio suite models                                # Refresh the recorded models.list snapshot (T016; free)
 
+run and resume exit 1 when every landed trial is an error record. When only
+some are, they exit 0; either way the error census and the resume command that
+retries them print on stderr. A provider account with no credit stops the run
+at the first refused call.
+
 See ``alienbio.suite.experiment`` for the spec format, the ``DRAFTERS``/
 ``AGENTS`` registries, and the no-peeking guard.
 """
@@ -35,6 +40,7 @@ from alienbio.suite.experiment import (
 )
 from alienbio.suite.cost_conformance import WARN_RATIO, validate_cost_band
 from alienbio.suite.guards import resolved_out_dir
+from alienbio.suite.report_text import error_census_lines
 from alienbio.suite.spec import (
     ExperimentSpec,
     _validate_cost_ceiling,
@@ -129,7 +135,8 @@ def suite_command(args: list[str], verbose: bool = False) -> int:
         verbose: Enable verbose (per-trial progress) output.
 
     Returns:
-        Exit code (0 success, 1 a reported user error, 2 bad usage).
+        Exit code (0 success, 1 a reported user error or a run whose every
+        landed trial is an error record, 2 bad usage).
     """
     parser = _parser()
     try:
@@ -302,15 +309,44 @@ def _run(
         spec, out_dir=out_dir, resume=False, progress=progress, notes=print, cost_band=cost_band
     )
     _report_stop(rmap, trials_planned)
-    return 0
+    return _report_errors(rmap, str(resolved_out_dir(spec, out_dir)))
+
+
+def _report_errors(rmap, out_dir: str) -> int:
+    """The exit code a finished ``run`` or ``resume`` earns: 1 when every
+    landed trial is an error record (nothing was measured), else 0. Any error
+    record prints the census and how to retry on stderr, so a partial
+    failure, which exits 0, is not silent. A grid with a scripted arm is
+    partial even when every live trial failed."""
+    errors = [r for r in rmap.records if r.is_error]
+    if not errors:
+        return 0
+    for line in error_census_lines(errors):
+        print(f"bio suite: {line}", file=sys.stderr)
+    every = len(errors) == len(rmap.records)
+    kept = " (TaintError records are kept, not retried)" if any(r.error_class == "TaintError" for r in errors) else ""
+    print(
+        f"bio suite: {'every landed trial' if every else f'{len(errors)} of {len(rmap.records)} landed trials'} "
+        f"ended in an error record; `bio suite resume {out_dir}` retries them{kept}",
+        file=sys.stderr,
+    )
+    return 1 if every else 0
 
 
 def _report_stop(rmap, trials_planned: int) -> None:
-    """One stderr line when the cost ceiling stopped the grid: a partial run
-    exited 0 with no output, indistinguishable from a finished one without
-    ``-v`` (T088 suite_cmd 2). The exit code stays 0 — the run did what its
-    spec told it to; ``manifest.json`` carries ``stopped_reason``."""
-    if rmap.provenance.stopped_early:
+    """One stderr line when the grid stopped early — at the cost ceiling, or
+    on a provider account with no credit: a partial run exited 0 with no
+    output, indistinguishable from a finished one without ``-v`` (T088
+    suite_cmd 2). The stop itself never sets the exit code
+    (:func:`_report_errors` does); ``manifest.json`` carries
+    ``stopped_reason``."""
+    if rmap.provenance.no_credit is not None:
+        print(
+            f"bio suite: stopped early (no_credit) after {len(rmap.records)} of {trials_planned} trials: "
+            f"{rmap.provenance.no_credit}. The records so far are kept; add credit, then resume",
+            file=sys.stderr,
+        )
+    elif rmap.provenance.stopped_early:
         print(
             f"bio suite: stopped early (cost_ceiling) after {len(rmap.records)} of "
             f"{trials_planned} trials; see manifest.json stopped_reason",
@@ -393,7 +429,7 @@ def _resume(
         spec, out_dir=out_dir, resume=True, progress=progress, notes=print, cost_band=cost_band
     )
     _report_stop(rmap, int(manifest.get("trials_planned") or len(rmap.records)))
-    return 0
+    return _report_errors(rmap, out_dir)
 
 
 def _recorded(out_dir: str, verb: str):
