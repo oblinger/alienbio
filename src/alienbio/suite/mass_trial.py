@@ -187,7 +187,8 @@ class ContrastResult:
 class Provenance:
     """What produced a :class:`ReliabilityMap`: the swept axes, the base seed,
     and the fixed per-condition trial count (Q1 = C: a fixed floor, not a
-    power-driven top-up).
+    power-driven top-up) — under ``trial_indices``, the smallest list's
+    length; each cell's own ``n`` is on its summary.
 
     ``failed_trials`` (M46.3) is how many error records
     (``TrialRecord.is_error``) the map was built over — counted by the
@@ -488,8 +489,15 @@ class MassTrialRunner:
         matched_dials: Collection[str] = (),
         stop: Optional[Callable[[], bool]] = None,
         concurrency: int = 1,
+        trial_indices: Optional[Mapping[str, Sequence[int]]] = None,
     ) -> ReliabilityMap:
         """Run ``trials_per_condition`` seeded trials for every cell of ``axes``.
+
+        ``trial_indices`` (row 1461), when given, is ``{condition label: the
+        indices that condition runs}`` and replaces ``range(trials_per_condition)``;
+        it must name every condition. An index is the ``i`` of the seed
+        derivation below and nothing else, so trial 17000 of a list is trial
+        17000 of a count run. ``trials_per_condition`` is then provenance only.
 
         ``concurrency`` (M45.6) runs up to that many ``(condition, trial)``
         units at once on a thread pool. Every unit is a pure function of its
@@ -575,8 +583,9 @@ class MassTrialRunner:
 
         Raises:
             ValueError: ``on_error`` is neither ``"record"`` nor ``"raise"``;
-                ``concurrency`` is not an int >= 1; or two cells share a
-                condition label (:func:`label_collision`).
+                ``concurrency`` is not an int >= 1; two cells share a
+                condition label (:func:`label_collision`); or
+                ``trial_indices`` lacks a condition.
 
         Reproducible: identical ``(axes, drafter, agent_factory,
         trials_per_condition, base_seed)`` always yields byte-identical cell
@@ -674,8 +683,14 @@ class MassTrialRunner:
         # serially or on a pool, and records LAND in that order (results are
         # collected in submission order), so the store and the map are
         # byte-identical for any `concurrency`.
+        if trial_indices is not None:
+            unlisted = [label for label in map(_condition_label, keys) if label not in trial_indices]
+            if unlisted:
+                raise ValueError(f"MassTrialRunner.run: trial_indices names no indices for condition(s) {unlisted}")
         units: list[tuple[ConditionKey, str, int]] = [
-            (key, _condition_label(key), i) for key in keys for i in range(trials_per_condition)
+            (key, label, i)
+            for key, label in ((key, _condition_label(key)) for key in keys)
+            for i in (range(trials_per_condition) if trial_indices is None else trial_indices[label])
         ]
         if concurrency == 1:
             for key, label, i in units:

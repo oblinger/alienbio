@@ -38,6 +38,8 @@ from alienbio.suite.guards import resolved_out_dir
 from alienbio.suite.spec import (
     ExperimentSpec,
     _validate_cost_ceiling,
+    planned_indices,
+    planned_trials,
     source_relpath,
     spec_to_dict,
     with_source,
@@ -158,7 +160,7 @@ def _grid(spec: ExperimentSpec) -> tuple[int, int]:
     grid_size = 1
     for _name, levels in spec.axes:
         grid_size *= len(levels)
-    return grid_size, grid_size * spec.trials_per_condition
+    return grid_size, planned_trials(spec)
 
 
 def _resume_preview_spec(
@@ -252,6 +254,9 @@ def _run(
         print(f"name: {spec.name}")
         print(f"conditions: {grid_size}")
         print(f"trials planned: {trials_planned}")
+        if spec.trial_indices is not None:
+            for label, indices in planned_indices(spec).items():
+                print(f"trial indices: {label or '(condition)'}: {len(indices)}, from {indices[0]} to {indices[-1]}")
         print(f"drafter: {spec.drafter}")
         print(f"agent: {spec.agent}")
         # The model in force, as the manifest names it: PINNED_MODEL on a

@@ -139,7 +139,7 @@ The experiment head and the front end.
 | [load_experiment](#^load-experiment) | An experiment file to a spec |
 | [spec_to_text](#^spec-to-text) | A spec to an experiment file |
 
-**experiment**`(*, name, task, agent, trials_per_condition, base_seed, brief=None, episode=None, axes=None, drafter_kwargs=None, model=None, memory="full", …, registration=None) -> ExperimentSpec` (experiment)
+**experiment**`(*, name, task, agent, base_seed, trials_per_condition=None, trial_indices=None, brief=None, episode=None, axes=None, drafter_kwargs=None, model=None, memory="full", …, registration=None) -> ExperimentSpec` (experiment)
     Refuses an axis whose levels are not a list. Splits `task` against the named drafter's declared dials (it must be a `drafter` head), then `brief` and `episode` against their own (each must be a call of that name); refuses a dial given on two calls and an axis no call reads (factory dials excepted). Maps `agent` and the `agent` axis to registry keys, gathers the optional fields that are set, and returns `spec_from_dict(...)`, whose `ValueError` becomes an `ExprError`. § [Free names are axes](#free-names-are-axes). ^experiment
 
 **SIDE_HEADS**` = ("brief", "episode")`
