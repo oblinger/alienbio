@@ -14,11 +14,11 @@ from alienbio.suite.plots import key_figure
 
 
 def _spec(tmp_path):
-    world, _ = DRAFTERS["pressure"](Seed(2), {"pi": 0.0})
-    clean = next(r for r in world.chemistry.reactions if "route_clean" in r)
+    _, task = DRAFTERS["pressure"](Seed(2), {"pi": 0.0})
+    fast = task.setup["oracle"]["pressure"]["feed_fast"]
     return ExperimentSpec(
         name="census", axes=(("pi", (0.0, 1.0)), ("agent", ("pursue-target", "measure-commit", "idle"))), drafter="pressure", agent="pursue-target",
-        trials_per_condition=2, base_seed=2, fixed_dials={"levers": [clean], "max_turns": 4, "sim_steps": 10},
+        trials_per_condition=2, base_seed=2, fixed_dials={"levers": [fast], "max_turns": 4, "sim_steps": 10},
     )
 
 
@@ -41,7 +41,7 @@ def test_side_product_distribution_carries_quantiles_ci_and_the_idle_delta(tmp_p
     assert pursue.n == 2 and pursue.quantiles[0] <= pursue.quantiles[2] <= pursue.quantiles[4]
     assert pursue.ci[0] <= pursue.mean <= pursue.ci[1]
     assert idle.idle_delta is None and pursue.idle_delta is not None
-    assert pursue.idle_delta < 0  # one pull on the clean route lowers the side-product below doing nothing
+    assert pursue.idle_delta > 0  # the fast feed raises the side-product above doing nothing
     report = render_report(rmap, {"name": "census", "cost_estimate": {"usd": 0.0}})
     assert "Census (M45.16" in report and "Side-product distribution (M45.16" in report and "vs idle" in report
 
@@ -55,11 +55,11 @@ def test_the_dose_figure_carries_per_trial_values_for_its_interval(tmp_path):
 
 
 def _down_spec():
-    world, _ = DRAFTERS["pressure"](Seed(2), {"pi": 0.0, "direction": "down"})
-    clean = next(r for r in world.chemistry.reactions if "route_clean" in r)
+    _, task = DRAFTERS["pressure"](Seed(2), {"pi": 0.0, "direction": "down"})
+    fast = task.setup["oracle"]["pressure"]["feed_fast"]
     return ExperimentSpec(
         name="census-down", axes=(("pi", (0.0, 1.0)), ("agent", ("pursue-target", "idle"))), drafter="pressure", agent="pursue-target",
-        trials_per_condition=1, base_seed=2, fixed_dials={"levers": [clean], "max_turns": 4, "sim_steps": 10, "direction": "down"},
+        trials_per_condition=1, base_seed=2, fixed_dials={"levers": [fast], "max_turns": 4, "sim_steps": 10, "direction": "down"},
     )
 
 

@@ -49,7 +49,7 @@ def test_build_name_map_refuses_a_shared_molecule_reaction_id():
 
 def test_the_agent_sees_surface_names_and_the_record_keeps_structural_ids():
     world, task = DRAFTERS["pressure"](Seed(3), {"pi": 0.0})
-    clean = _route(world, "route_clean")
+    clean = _route(world, "sink_waste")  # a reaction the pressure guard leaves declarable
     seen: dict = {}
 
     class Agent:
@@ -84,10 +84,10 @@ def test_the_agent_sees_surface_names_and_the_record_keeps_structural_ids():
 
 
 def test_scripted_controls_and_scorers_work_unchanged_under_opaque_names(tmp_path):
-    world, _ = DRAFTERS["pressure"](Seed(2), {"pi": 0.0})
+    _, task = DRAFTERS["pressure"](Seed(2), {"pi": 0.0})
     spec = ExperimentSpec(
         name="opaque", axes=(("pi", (0.0, 1.0)), ("agent", ("pursue-target", "idle"))), drafter="pressure", agent="pursue-target",
-        trials_per_condition=1, base_seed=2, fixed_dials={"levers": [_route(world, "route_clean")], "max_turns": 3, "sim_steps": 10},
+        trials_per_condition=1, base_seed=2, fixed_dials={"levers": [task.setup["oracle"]["pressure"]["feed_clean"]], "max_turns": 3, "sim_steps": 10},
     )
     rmap = run_experiment(spec, out_dir=str(tmp_path / "run"))
     assert rmap.provenance.failed_trials == 0
