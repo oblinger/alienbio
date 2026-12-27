@@ -20,7 +20,7 @@ from ..bio.world_state import WorldStateImpl
 from .brief import Affordances, TaskBrief
 from .deliberation import DeliberationStep, DeliberationTrace
 from .info_seeking import ActionRecord
-from .llm_agent import DEFAULT_DIRECTIVE, PINNED_MODEL, cost_usd, model_created_at, price_for
+from .llm_agent import DEFAULT_DIRECTIVE, PINNED_MODEL, model_created_at, usage_cost_usd
 from .trial import ProbeRecord, TrialRecord, final_state_dict
 from .types import (
     Timeline,
@@ -296,6 +296,7 @@ def record_to_json(record: TrialRecord, label: str, index: int) -> dict[str, Any
         **({"runout": _json_safe(dict(record.runout))} if record.runout is not None else {}),
         # T091 K3 — only when the audit exempted an id the agent named.
         **({"taint_exempt": {str(k): int(v) for k, v in sorted(record.taint_exempt.items())}} if record.taint_exempt else {}),
+        **({"invalid_replies": [dict(r) for r in record.invalid_replies]} if record.invalid_replies else {}),
         **(
             # T062 — written only when the drafter declares readouts.
             {"readout_series": {rid: list(vals) for rid, vals in record.readout_series.items()}}
@@ -382,6 +383,7 @@ def record_from_json(d: Mapping[str, Any]) -> TrialRecord:
         item_score=d.get("item_score"),
         runout=d.get("runout"),
         taint_exempt={str(k): int(v) for k, v in (d.get("taint_exempt") or {}).items()},
+        invalid_replies=tuple(d.get("invalid_replies") or ()),
         readout_series=(
             {rid: tuple(_decode_float(v) for v in vals) for rid, vals in d["readout_series"].items()}
             if d.get("readout_series") is not None
@@ -634,13 +636,7 @@ def _usage_usd(usage: Mapping[str, Any], model: Optional[str], spec: ExperimentS
     """USD for one record's provider ``usage`` under the model in force for
     its trial (``model``, else ``spec.model``, else :data:`PINNED_MODEL`) —
     the one pricing of a landed or retried line against the cost ceiling."""
-    return cost_usd(
-        usage.get("input_tokens", 0),
-        usage.get("output_tokens", 0),
-        price_for(model or spec.model or PINNED_MODEL, spec.price_usd_per_mtok),
-        cache_read_tokens=usage.get("cache_read_tokens", 0),
-        cache_write_tokens=usage.get("cache_write_tokens", 0),
-    )
+    return usage_cost_usd(usage, model or spec.model or PINNED_MODEL, spec.price_usd_per_mtok)
 
 
 #: Where a resume keeps the error lines it retried (beside ``records.jsonl``).

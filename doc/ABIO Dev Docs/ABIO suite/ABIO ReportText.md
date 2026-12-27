@@ -42,7 +42,7 @@ Fixed, top to bottom; a family section prints only when its summary returns rows
 | --- | --- | --- |
 | Header (name, commit, model, times, trials, cost, usage) | manifest, `wall_time_s` summed | Always |
 | Conditions (n, mean, std, CI per cell) | `rmap.cells` | Always |
-| Failure census (terminal reasons, illegal, errors by class, aborts, records with `grade_error`, records with `parse_failures` and the parse-failure total, `records with taint_exempt: N (ids: …)`) | records | Always |
+| Failure census (terminal reasons, illegal, errors by class, aborts, records with `grade_error`, records with `parse_failures` and the parse-failure total, `calls stopped '<reason>': N` for each stop reason but `complete` when any call reported one, `records with taint_exempt: N (ids: …)`) | records | Always |
 | Failure modes (C3: each trial in one mode, columns only for modes present) | [failure_modes](ABIO%20FailureModes.md) | Any record |
 | Interactions / contrasts | `rmap.interactions`, `rmap.contrasts` | Either is non-empty |
 | Design | manifest `design` | Declared |

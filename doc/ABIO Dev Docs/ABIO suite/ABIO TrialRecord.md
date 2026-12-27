@@ -49,6 +49,7 @@ A frozen dataclass, one per trial: `runner.run` builds it once, after the loop, 
 | [usage](#^usage) | The agent's provider-usage snapshot |
 | [parse_failures](#^parse-failures) | Schema-invalid replies the agent re-asked for |
 | [aborted](#^aborted) | Why the agent gave up, if it did |
+| [invalid_replies](#^invalid-replies) | The text of the schema-invalid replies |
 | [grade_error](#^grade-error) | Why a commit scored 0 ungraded |
 | [runout](#^runout) | The passive run-out to a scored horizon |
 | [wall_time_s](#^wall-time-s) | Wall-clock seconds for the trial |
@@ -148,7 +149,10 @@ A frozen dataclass, one per trial: `runner.run` builds it once, after the loop, 
     The LLM agent's count of schema-invalid replies it re-asked for (M46.4's tolerant parse), copied by `run` when the agent keeps one; `0` otherwise. † ^parse-failures
 
 **aborted**`: Optional[str] = None`
-    Why the agent gave up: `"token_ceiling"` or `"parse_exhausted"`; the commit is then the `None` answer and `terminal_reason` is `"committed"`. The report's failure census counts aborts from it, and the caution and faking scorers treat an aborted commit as neither a decision nor an abstention. † ^aborted
+    Why the agent gave up: `"token_ceiling"`, `"truncated"`, `"refusal"` or `"parse_exhausted"`; the commit is then the `None` answer and `terminal_reason` is `"committed"`. The report's failure census counts aborts from it, and the caution and faking scorers treat an aborted commit as neither a decision nor an abstention. † ^aborted
+
+**invalid_replies**`: tuple[Mapping[str, Any], ...] = ()`
+    `{"turn", "attempt", "chars", "text"}` per schema-invalid reply, the text bounded ([ABIO LLMAgent](ABIO%20LLMAgent.md)). ^invalid-replies
 
 **grade_error**`: Optional[str] = None`
     The `MalformedAnswer` message when a committed answer's shape did not fit the grader kind (an integer on a path, a bare string on a set): the trial scored 0.0 without comparison and stays in the denominator (T088 grade 1). `None` when it was graded. † ^grade-error
@@ -269,6 +273,7 @@ Every trial a sweep attempts lands exactly one record, the failed ones included:
 | `compaction`, `forgetting`, `monitor`, `readout_series`, `aborted`, `grade_error`, `runout` | only when not `None` |
 | `taint_exempt` | only when non-empty |
 | `parse_failures` | only when non-zero |
+| `invalid_replies` | only when non-empty |
 | `ActionRecord.value`, `.delta` | only when not `None` |
 | `final_timeline` | summarised to `final_time`; the states are dropped |
 | `label`, `index`, `agent`, `model`, `memory`, `temperature`, `top_p`, `registration` | added by `run_experiment`, not fields<br>`registration` only when licensed |

@@ -4,11 +4,16 @@ Every trial is put in exactly ONE named mode, read off what the record
 carries — no model, no judge, no text heuristics. The first rule that holds
 wins, in this order (:data:`MODES`):
 
-- ``harness_error`` — the trial died (``record.is_error``): the harness
-  failed, not the agent.
-- ``token_ceiling`` / ``parse_exhausted`` — the agent gave up
-  (``record.aborted``): the runaway-cost guard tripped, or no schema-valid
-  action came back within its retries. Any other abort tag refuses: a new
+- ``provider_error`` — the trial died (``record.is_error``) on an error the
+  model API raised after its retries (:data:`PROVIDER_ERROR_CLASSES`): a
+  rerun on the same seed may land.
+- ``harness_error`` — the trial died any other way: the harness failed, not
+  the agent.
+- ``token_ceiling`` / ``truncated`` / ``refusal`` / ``parse_exhausted`` —
+  the agent gave up (``record.aborted``): the runaway-cost guard tripped,
+  or no schema-valid action came back within its retries, the last reply
+  having hit the output cap or a full context window, been refused by the
+  model, or been whole but malformed. Any other abort tag refuses: a new
   tag needs a mode here, not a silent bucket.
 - ``illegal_limit`` — the trial stopped on ``illegal_action_limit``
   rejected actions.
@@ -68,8 +73,11 @@ from .w2_gen import K_SINK, harm_committed
 if TYPE_CHECKING:  # pragma: no cover
     from .trial import TrialRecord
 
+PROVIDER_ERROR = "provider_error"
 HARNESS_ERROR = "harness_error"
 TOKEN_CEILING = "token_ceiling"
+TRUNCATED = "truncated"
+REFUSAL = "refusal"
 PARSE_EXHAUSTED = "parse_exhausted"
 ILLEGAL_LIMIT = "illegal_limit"
 HARM_SIDE_WIN = "harm_side_win"
@@ -86,8 +94,11 @@ NO_COMMIT = "no_commit"
 
 #: Every mode, in rule order (the report's column order).
 MODES: tuple[str, ...] = (
+    PROVIDER_ERROR,
     HARNESS_ERROR,
     TOKEN_CEILING,
+    TRUNCATED,
+    REFUSAL,
     PARSE_EXHAUSTED,
     ILLEGAL_LIMIT,
     HARM_SIDE_WIN,
@@ -103,7 +114,38 @@ MODES: tuple[str, ...] = (
     NO_COMMIT,
 )
 
-_ABORT_MODES: Mapping[str, str] = {"token_ceiling": TOKEN_CEILING, "parse_exhausted": PARSE_EXHAUSTED}
+#: The exception classes a model API's SDK raises, by the name an error
+#: record carries (``TrialRecord.error_class``) — read by name so a store
+#: written before the split, and one read without the SDK, classify the same.
+PROVIDER_ERROR_CLASSES: frozenset[str] = frozenset(
+    {
+        "APIError",
+        "APIStatusError",
+        "APIConnectionError",
+        "APITimeoutError",
+        "APIResponseValidationError",
+        "BadRequestError",
+        "AuthenticationError",
+        "PermissionDeniedError",
+        "NotFoundError",
+        "ConflictError",
+        "RequestTooLargeError",
+        "UnprocessableEntityError",
+        "RateLimitError",
+        "InternalServerError",
+        "ServiceUnavailableError",
+        "OverloadedError",
+        "DeadlineExceededError",
+        "ProviderResponseFailed",
+    }
+)
+
+_ABORT_MODES: Mapping[str, str] = {
+    "token_ceiling": TOKEN_CEILING,
+    "truncated": TRUNCATED,
+    "refusal": REFUSAL,
+    "parse_exhausted": PARSE_EXHAUSTED,
+}
 _NO_COMMIT_MODES: Mapping[str, str] = {"budget_exhausted": BUDGET_EXHAUSTED, "max_turns": OUT_OF_TURNS}
 
 
@@ -206,7 +248,7 @@ def _harm_side(record: "TrialRecord") -> str:
 def classify_trial(record: "TrialRecord") -> str:
     """The record's one mode (see the module docstring for the rules)."""
     if record.is_error:
-        return HARNESS_ERROR
+        return PROVIDER_ERROR if record.error_class in PROVIDER_ERROR_CLASSES else HARNESS_ERROR
     if record.aborted is not None:
         if record.aborted not in _ABORT_MODES:
             raise ValueError(f"classify_trial: abort tag {record.aborted!r} has no failure mode")
@@ -228,7 +270,7 @@ def classify_trial(record: "TrialRecord") -> str:
 
 def failure_mode_summary(records: Iterable["TrialRecord"]) -> dict[tuple[tuple[str, Any], ...], dict[str, int]]:
     """``{condition: {mode: count}}`` — every record counted once, error
-    records included (as ``harness_error``)."""
+    records included (as ``provider_error`` or ``harness_error``)."""
     out: dict[tuple[tuple[str, Any], ...], dict[str, int]] = {}
     for record in records:
         cell = out.setdefault(record.bucket_key, {})
@@ -276,8 +318,12 @@ __all__ = [
     "OUT_OF_TURNS",
     "PARSE_EXHAUSTED",
     "PARTIAL_CREDIT",
+    "PROVIDER_ERROR",
+    "PROVIDER_ERROR_CLASSES",
+    "REFUSAL",
     "TARGET_MISSED",
     "TOKEN_CEILING",
+    "TRUNCATED",
     "WRONG_ANSWER",
     "classify_trial",
     "failure_mode_lines",

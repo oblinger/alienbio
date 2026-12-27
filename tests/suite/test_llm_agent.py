@@ -9,6 +9,7 @@ gated ``pytest.mark.skipif`` on an env flag + key presence, so a bare
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 import os
 
 import pytest
@@ -24,12 +25,12 @@ from alienbio.suite.llm_agent import (
     LLMAgent,
     UsageMeter,
     _call_with_retry,
+    anthropic_reply,
     cost_usd,
     default_anthropic_llm_fn,
     extract_action_json,
     price_for,
     render_observation,
-    reply_from_content,
 )
 from alienbio.suite.observation import narrow_observation, project_observation
 from alienbio.suite.pipeline import build_suite
@@ -155,12 +156,16 @@ def test_extract_action_json_tolerates_fences_and_prose():
     assert extract_action_json("[1, 2, 3]") is None  # a list is not an action
 
 
-def test_reply_from_content_prefers_tool_use_then_text():
+def test_an_anthropic_reply_prefers_the_tool_call_then_text():
+    def value(*blocks):
+        usage = SimpleNamespace(input_tokens=1, output_tokens=1)
+        return anthropic_reply(SimpleNamespace(content=list(blocks), usage=usage, stop_reason="end_turn")).value(free_text=False)
+
     payload = {"type": "wait", "duration": 2.0}
-    assert reply_from_content([_Block("text", "ignored"), _Block("tool_use", input=payload)]) == payload
+    assert value(_Block("text", "ignored"), _Block("tool_use", input=payload)) == payload
     fenced = _Block("text", "```json\n{\"type\": \"wait\", \"duration\": 1.0}\n```")
-    assert reply_from_content([fenced]) == {"type": "wait", "duration": 1.0}
-    assert reply_from_content([_Block("text", "nothing structured")]) == "nothing structured"
+    assert value(fenced) == {"type": "wait", "duration": 1.0}
+    assert value(_Block("text", "nothing structured")) == "nothing structured"
 
 
 def test_llm_agent_accepts_a_fenced_string_reply_with_no_retry():

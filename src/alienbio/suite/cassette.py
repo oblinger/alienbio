@@ -14,7 +14,7 @@ text with no network and no key.
 provider fn: a wrapper around an ``LLMFn`` (the
 :class:`~alienbio.suite.faults.FlakyProvider` shape) would see the provider
 fn's *parsed* return value, so a replay through it would skip
-:func:`~alienbio.suite.llm_agent.reply_from_content` and the meter — the very
+:func:`~alienbio.suite.llm_agent.anthropic_reply` and the meter — the very
 code a real reply exercises first. The provider fn reads the
 :func:`active_session` when it is built; with none active (every ordinary
 run) nothing changes.
@@ -68,8 +68,11 @@ from typing import Any, Callable, Iterator, Mapping, Optional
 
 from .drafters import CONFLICT_FREE_ADMITTED_DIALS, CONFLICT_FREE_DRAFTERS, guarded_dials, guarded_drafters
 from .guards import _phase1_variants_in_play, dials_in_play
+from .llm_agent import PINNED_MODEL
 from .phase1_gen import PHASE1_DOWN_VARIANTS
+from .providers import ANTHROPIC, provider_for
 from .spec import REPO_ROOT, ExperimentSpec, agent_kinds_in_play, source_relpath, spec_to_dict, with_source
+from .store import _model_axis_levels
 
 #: The ``format`` string every cassette carries.
 CASSETTE_FORMAT = "alienbio-cassette"
@@ -80,20 +83,19 @@ CASSETTE_VERSION = 1
 #: Where the standing cassettes live; CI replays every ``*.json`` here.
 CASSETTE_DIR = REPO_ROOT / "tests" / "cassettes"
 
-#: Record fields a replay does not compare (the one wall-clock field, as the
-#: golden hashes drop it).
+#: Record fields a replay does not compare (wall clock, as the golden hashes
+#: drop it). ``usage.per_call[].latency_s`` is dropped with it.
 UNCOMPARED_RECORD_FIELDS: frozenset[str] = frozenset({"wall_time_s"})
 
 #: Field names that would carry a credential; none may appear anywhere in a cassette.
 AUTH_FIELD_NAMES: frozenset[str] = frozenset(
-    {"api_key", "api-key", "x-api-key", "authorization", "anthropic-api-key", "proxy-authorization"}
+    {"api_key", "api-key", "x-api-key", "authorization", "anthropic-api-key", "x-goog-api-key", "proxy-authorization"}
 )
 
-#: An Anthropic key's shape.
-_KEY_PATTERN = re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}")
-
-#: The environment variables a key is read from (``config.get_api_key``).
-_KEY_ENV_VARS: tuple[str, ...] = ("ANTHROPIC_API_KEY", "ALIENBIO_ANTHROPIC_API_KEY")
+#: The shape of an Anthropic, OpenAI or Google key.
+_KEY_PATTERN = re.compile(
+    r"sk-ant-[A-Za-z0-9_\-]{8,}|(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_\-]{32,}|AIza[A-Za-z0-9_\-]{30,})"
+)
 
 
 class CassetteError(ValueError):
@@ -123,6 +125,9 @@ def cassette_violation(spec: ExperimentSpec) -> Optional[str]:
             f"{spec.name}: claims registration {spec.registration!r} — a cassette is model text committed to a "
             "public repository, and a registered substrate's transcript never goes there (row 1059 Q1 = A)"
         )
+    others = [m for m in _model_axis_levels(spec) or [spec.model or PINNED_MODEL] if provider_for(m) != ANTHROPIC]
+    if others:
+        return f"{spec.name}: model(s) {others} — cassettes hold Anthropic calls only"
     if spec.drafter in guarded_drafters():
         return f"{spec.name}: drafter {spec.drafter!r} is a guarded world; cassettes come only from unguarded worlds"
     down = sorted(_phase1_variants_in_play(spec) & PHASE1_DOWN_VARIANTS)
@@ -165,15 +170,24 @@ def _block_to_dict(block: Any) -> dict[str, Any]:
 
 def response_to_dict(response: Any) -> dict[str, Any]:
     """The parts of an SDK ``Message`` the provider fn reads: content blocks,
-    usage, ``stop_reason``, ``model``."""
+    usage, ``stop_reason``, ``model``, and the refusal category, thinking
+    tokens and request id when reported."""
     usage = response.usage
+    # Row 1459 — written only when the provider reported them, so an entry
+    # without them is unchanged and one recorded before them still replays.
+    thinking = getattr(getattr(usage, "output_tokens_details", None), "thinking_tokens", None)
+    category = getattr(getattr(response, "stop_details", None), "category", None)
+    request_id = getattr(response, "_request_id", None)
     return {
+        **({"stop_details": {"category": category}} if category is not None else {}),
+        **({"request_id": request_id} if request_id is not None else {}),
         "content": [_block_to_dict(b) for b in response.content],
         "usage": {
             "input_tokens": usage.input_tokens,
             "output_tokens": usage.output_tokens,
             "cache_read_input_tokens": getattr(usage, "cache_read_input_tokens", None),
             "cache_creation_input_tokens": getattr(usage, "cache_creation_input_tokens", None),
+            **({"output_tokens_details": {"thinking_tokens": thinking}} if thinking is not None else {}),
         },
         "stop_reason": getattr(response, "stop_reason", None),
         "model": getattr(response, "model", None),
@@ -182,9 +196,16 @@ def response_to_dict(response: Any) -> dict[str, Any]:
 
 def response_from_dict(d: Mapping[str, Any]) -> Any:
     """A duck-typed ``Message`` carrying exactly what :func:`response_to_dict` kept."""
+    usage = dict(d["usage"])
+    details = usage.pop("output_tokens_details", None)
+    stop_details = d.get("stop_details")
     return SimpleNamespace(
         content=[SimpleNamespace(**b) for b in d["content"]],
-        usage=SimpleNamespace(**d["usage"]),
+        usage=SimpleNamespace(
+            **usage, output_tokens_details=SimpleNamespace(**details) if details is not None else None
+        ),
+        stop_details=SimpleNamespace(**stop_details) if stop_details is not None else None,
+        _request_id=d.get("request_id"),
         stop_reason=d.get("stop_reason"),
         model=d.get("model"),
     )
@@ -414,7 +435,8 @@ def activate(session: CassetteSession) -> Iterator[CassetteSession]:
 def _known_keys() -> list[str]:
     from .. import config
 
-    keys = [os.environ.get(v) for v in _KEY_ENV_VARS] + [config.get_api_key("anthropic")]
+    keys = [os.environ.get(v) for names in config.PROVIDER_ENV_VARS.values() for v in names]
+    keys += [config.get_api_key(provider) for provider in config.PROVIDER_ENV_VARS]
     return [k for k in keys if k and len(k) >= 8]
 
 
@@ -464,6 +486,9 @@ def _comparable_records(records_path: Path) -> list[dict[str, Any]]:
             d = json.loads(line)
             for name in UNCOMPARED_RECORD_FIELDS:
                 d.pop(name, None)
+            # Row 1459 — each call's wall-clock latency is no more comparable.
+            for call in (d.get("usage") or {}).get("per_call", ()):
+                call.pop("latency_s", None)
             out.append(d)
     return out
 

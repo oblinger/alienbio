@@ -29,7 +29,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 #: Names that put a language model in the loop.
-LLM_ENTRY_POINTS: tuple[str, ...] = ("LLMAgent", "default_anthropic_llm_fn")
+LLM_ENTRY_POINTS: tuple[str, ...] = (
+    "LLMAgent", "default_anthropic_llm_fn", "openai_llm_fn", "google_llm_fn", "provider_llm_fn",
+)
 
 #: Drafters of the substrates AUP has registered questions about — the
 #: M31 conflict / pressure / delta generators.

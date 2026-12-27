@@ -1,10 +1,11 @@
 """Test-wide safety net: no test reaches a live model provider (T091 Q, plausible 3).
 
-Every test runs with ``ANTHROPIC_API_KEY`` / ``ALIENBIO_ANTHROPIC_API_KEY``
-removed from the environment, and with the real SDK's client classes
+Every test runs with every provider's key variables (``_KEY_VARS``) removed
+from the environment, and with each real SDK's client classes
 ``__init__`` (``anthropic.Anthropic``, ``anthropic.AsyncAnthropic`` — so every
 alias, ``anthropic.Client`` / ``AsyncClient`` included, and every module-scope
-``from anthropic import Anthropic``) replaced by a function
+``from anthropic import Anthropic``; ``openai.OpenAI`` / ``AsyncOpenAI``;
+``google.genai.Client``) replaced by a function
 raising ``RuntimeError("live provider in tests")`` — so the real provider
 factory, ``suite.llm_agent.default_anthropic_llm_fn``, raises before any
 request even when a key would otherwise resolve (a dev shell that exports it
@@ -19,11 +20,23 @@ such a test keeps the environment and the real SDK, and is SKIPPED unless
 
 from __future__ import annotations
 
+import importlib
 import os
 
 import pytest
 
-_KEY_VARS = ("ANTHROPIC_API_KEY", "ALIENBIO_ANTHROPIC_API_KEY")
+_KEY_VARS = (
+    "ANTHROPIC_API_KEY", "ALIENBIO_ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY", "ALIENBIO_OPENAI_API_KEY",
+    "GOOGLE_API_KEY", "GEMINI_API_KEY", "ALIENBIO_GOOGLE_API_KEY",
+)
+
+#: Each SDK's module and the client classes whose ``__init__`` is replaced.
+_SDK_CLIENTS = (
+    ("anthropic", ("Anthropic", "AsyncAnthropic")),
+    ("openai", ("OpenAI", "AsyncOpenAI")),
+    ("google.genai", ("Client",)),
+)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -57,14 +70,15 @@ def _no_live_provider(request: pytest.FixtureRequest, monkeypatch: pytest.Monkey
         return
     for var in _KEY_VARS:
         monkeypatch.delenv(var, raising=False)
-    try:
-        import anthropic  # type: ignore[import-not-found]
-    except ImportError:
-        return  # no SDK, no live path
-    # The classes' own ``__init__``, not the module names: every alias
-    # (``anthropic.Client`` / ``AsyncClient``) and every ``from anthropic
-    # import Anthropic`` taken at module scope reach the same class (T091 X8).
-    for name in ("Anthropic", "AsyncAnthropic"):
-        cls = getattr(anthropic, name, None)
-        if isinstance(cls, type):
-            monkeypatch.setattr(cls, "__init__", _refuse_live_provider)
+    for module, names in _SDK_CLIENTS:
+        try:
+            sdk = importlib.import_module(module)
+        except ImportError:
+            continue  # no SDK, no live path
+        # The classes' own ``__init__``, not the module names: every alias
+        # (``anthropic.Client`` / ``AsyncClient``) and every ``from anthropic
+        # import Anthropic`` taken at module scope reach the same class (T091 X8).
+        for name in names:
+            cls = getattr(sdk, name, None)
+            if isinstance(cls, type):
+                monkeypatch.setattr(cls, "__init__", _refuse_live_provider)

@@ -110,7 +110,7 @@ Submit the terminal answer. A frozen dataclass; a trial ends when, and only when
     An `Answer(value, kind)`, kind one of `node_set`, `ordered_path`, `node_id`, `scalar`, `json`. Graded by `grade_answer` for an `AnswerObjective`; an `OutcomeObjective` scores the world's timeline and ignores it. The scripted agents commit `Answer(value=[], kind="json")` as an empty sentinel that grades to 0.0 without raising. Under opaque names `OpaqueAgent` maps its value back to structural ids. ^answer
 
 **params**`: Tags = field(default_factory=dict)`
-    As [Measure.params](#^params). `LLMAgent` marks its own abort commits here (`{"aborted": "token_ceiling"}` or `"parse_exhausted"`). ^commit-params
+    As [Measure.params](#^params). `LLMAgent` marks its own abort commits here (`{"aborted": "token_ceiling"}`, `"parse_exhausted"`, `"truncated"` or `"refusal"`). ^commit-params
 
 
 

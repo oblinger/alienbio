@@ -227,10 +227,10 @@ def test_the_realism_judge_runs_on_the_real_provider_fn_with_no_forced_tool(monk
     assert len(sent) == 1 and meter.calls == 1
     assert "tools" not in sent[0] and "tool_choice" not in sent[0]
     assert json.loads(sent[0]["messages"][0]["content"])["judge"] is True
-    # A main-line context still gets the forced tool.
+    # A main-line context still gets the tool.
     fn = default_anthropic_llm_fn("claude-sonnet-5", structured=True)
     fn("D", {"turn": 0}, Seed(1))
-    assert sent[-1]["tool_choice"] == {"type": "tool", "name": "emit_action"}
+    assert sent[-1]["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
 
 
 # ── Q9 — repeated pairs are one judgment ────────────────────────────────────

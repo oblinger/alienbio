@@ -41,10 +41,11 @@ def _parser() -> argparse.ArgumentParser:
 
 def _judge_llm_fn(model: Optional[str]) -> tuple[LLMFn, Any]:
     """The live judge provider and its usage meter. A seam: tests replace it."""
-    from alienbio.suite.llm_agent import PINNED_MODEL, UsageMeter, default_anthropic_llm_fn
+    from alienbio.suite.llm_agent import PINNED_MODEL, UsageMeter
+    from alienbio.suite.providers import provider_llm_fn
 
     meter = UsageMeter()
-    return default_anthropic_llm_fn(model or PINNED_MODEL, structured=False, meter=meter), meter
+    return provider_llm_fn(model or PINNED_MODEL, structured=False, meter=meter), meter
 
 
 class _SpendExhausted(Exception):

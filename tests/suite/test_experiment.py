@@ -907,7 +907,7 @@ def test_a_priced_trial_lands_its_line_before_the_price_lookup(tmp_path, monkeyp
     monkeypatch.setattr(exp_mod.MassTrialRunner, "run", run_with_usage)
     from alienbio.suite import store as store_mod  # the one pricing of a landed line lives in the store (T091)
 
-    monkeypatch.setattr(store_mod, "price_for", lambda *a, **k: (_ for _ in ()).throw(ValueError("no published price (forced)")))
+    monkeypatch.setattr(store_mod, "usage_cost_usd", lambda *a, **k: (_ for _ in ()).throw(ValueError("no published price (forced)")))
 
     with pytest.raises(ValueError, match="no published price"):
         run_experiment(spec, out_dir=tmp_path / "run")
