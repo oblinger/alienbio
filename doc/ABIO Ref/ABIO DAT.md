@@ -1,4 +1,4 @@
-:>> [ABIO](../ABIO.md) → [ABIO Ref](ABIO%20Ref.md) → [ABIO DAT](ha://pop/ABIO~DAT) 
+:>> [ABIO](../ABIO.md) → [ABIO Ref](ABIO%20Ref.md) → [ABIO DAT](ABIO%20DAT.md) 
 # ABIO DAT
 What alienbio actually uses [dvc_dat](https://github.com/oblinger/dvc-dat) for.
 
@@ -69,7 +69,7 @@ scope.
 
 ## See Also
 
-- [dvc_dat concepts](https://github.com/oblinger/dvc-dat/blob/main/docs/concepts.md) — the library's own mental model
+- [dvc_dat concepts](https://github.com/oblinger/dvc-dat/blob/main/doc/concepts.md) — the library's own mental model
 - [[ABIO Expr Spec]] — what a spec is in this package now
 - ~~[[ABIO Files]]~~ — where everything lives
 - [[ABIO Data]] — the `data/` folder

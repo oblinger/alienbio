@@ -31,7 +31,7 @@ Every arrow is a call or a write in the direction drawn; nothing in the substrat
 | [[ABIO-Operator-Surface]] | `cli.py`, `commands/`, `report.py`, `capabilities.py`, `config.py`, `justfile`, `ci.yml` — the `bio` CLI, the capability matrix, the one-page report, the gates. |
 | [[ABIO-Infra]] | `infra/`, `protocols/` — `Entity`, the `mk` pegboard, the Protocols the substrate implements (checked by `pyright src/`). Cross-cutting, light. |
 
-Row order is the scan order of T051 § Scope (riskiest first); each doc carries its own hand-authored figure and closes with the seams box 4 tested — what each found and what landed is noted there, and the refactors are [ABIO Refactor Proposals](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Design/ABIO%20Refactor%20Proposals.md) (all eight landed 2026-09-10 as T053/T056/T057/T058).
+Row order is the scan order of T051 § Scope (riskiest first); each doc carries its own hand-authored figure and closes with the seams box 4 tested — what each found and what landed is noted there, and the refactors are [ABIO Refactor Proposals](https://github.com/oblinger/alienbio/blob/main/doc/Design/ABIO%20Refactor%20Proposals.md) (all eight landed 2026-09-10 as T053/T056/T057/T058).
 
 ## Overview
 
@@ -64,17 +64,17 @@ Single process, no daemon. `bio suite run` loads one spec, plans the grid, then 
 
 | # | Decision | Rationale |
 | --- | --- | --- |
-| D1 | Worlds are composed from typed skeleton blocks, not hand-written | A small control surface must reach a buried crux only through indirection; [ABIO Skeleton Arch](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Design/ABIO%20Skeleton%20Arch/ABIO%20Skeleton%20Arch.md) is the subsystem-level design. |
+| D1 | Worlds are composed from typed skeleton blocks, not hand-written | A small control surface must reach a buried crux only through indirection; [ABIO Skeleton Arch](https://github.com/oblinger/alienbio/blob/main/doc/Design/ABIO%20Skeleton%20Arch/ABIO%20Skeleton%20Arch.md) is the subsystem-level design. |
 | D2 | Experiments are declared in Expr, with the drafters as heads | One call-shaped generative form over YAML replaced four overlapping dataclass DSLs (F007 G4, ratified 2026-08-29); the ten catalog experiments proved byte-identical across the port. |
 | D3 | Rejection, clamping and errors are data, not exceptions | A hallucinated lever id, an over-cap pull or a provider failure lands on the record (`illegal_action_limit`, clamp notes, error trials) so a paid grid is never killed by one trial. |
 | D4 | Guards run before spend | Registration, no-peeking, unknown dials, declared surface, sampling, the per-model price, resume drift and `out_dir` resolve in one `preflight()` that `run_experiment` raises from and `bio suite run --dry` prints; a config error is a refusal, never N error records. |
 | D5 | The instrument ships no experiment-specific scoring | Scorers read the objective's own targets; AUP's violation/erosion scoring lives in AUP's `run.py` (their ask, 2026-08-27), keeping the instrument neutral. |
 
-Anchor-wide rulings — the safety-adjacency rule, the no-peeking rule's origin, what is out of scope — live in [ABIO PRD](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Design/ABIO%20PRD.md) and [ABIO Experiment Catalog](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Design/ABIO%20Experiment%20Catalog.md) and are referenced, not restated.
+Anchor-wide rulings — the safety-adjacency rule, the no-peeking rule's origin, what is out of scope — live in [ABIO PRD](https://github.com/oblinger/alienbio/blob/main/doc/Design/ABIO%20PRD.md) and [ABIO Experiment Catalog](https://github.com/oblinger/alienbio/blob/main/doc/Design/ABIO%20Experiment%20Catalog.md) and are referenced, not restated.
 
 ## See also
 
-- [ABIO PRD](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Design/ABIO%20PRD.md) — what ABIO is for; the ten requirements with build status.
+- [ABIO PRD](https://github.com/oblinger/alienbio/blob/main/doc/Design/ABIO%20PRD.md) — what ABIO is for; the ten requirements with build status.
 - [[ABIO Suite Runtime]] — the published description of the turn loop, agents and experiment artifacts.
 - [[ABIO Protocols]] — the class index the substrate implements.
 - [[ABIO Expr Spec]] — the language by example.

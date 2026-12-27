@@ -30,5 +30,5 @@ Comprehensive specification of the Alien Biology system's design and operation.
 
 ## Project Tracking
 
-- **[ABIO Roadmap](https://github.com/oblinger/alienbio/blob/main/doc/ABIO%20Design/ABIO%20Roadmap.md)** — Milestones and release plan
+- **[ABIO Roadmap](https://github.com/oblinger/alienbio/blob/main/doc/Design/Roadmap/Roadmap.md)** — Milestones and release plan
 - **ABIO Todo** — Tasks, open questions, and documentation todos
