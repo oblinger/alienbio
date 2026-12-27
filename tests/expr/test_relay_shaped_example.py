@@ -373,3 +373,18 @@ def test_the_thriftier_solver_skips_exactly_what_the_survey_settles(spec, drafts
     hold, thrift = (_run(spec, agent, world, task, _dials(45, 2), 1) for agent in ("hold-commit", "thrift-commit"))
     assert len(hold.action_log) - len(thrift.action_log) == sum(2 + 2 * len(responses[source]) for source in settled)
     assert hold.objective_score == thrift.objective_score == 1.0
+
+
+def test_a_shaped_record_carries_per_action_credit_and_the_shipped_world_does_not(spec, drafts):
+    """The shaped world declares its key's items, so every record scores each
+    action beside the whole mechanism: the solver names every action, a foil
+    names some and scores 0 on the whole. The shipped draw declares nothing."""
+    world, task = drafts(1, 45, 2)
+    hold, foil = (_run(spec, agent, world, task, _dials(45, 2), 1) for agent in ("hold-commit", "reduce-commit"))
+    assert hold.item_score is not None and hold.item_score["f1"] == 1.0
+    assert hold.item_score["hits"] == hold.item_score["key"] == 8
+    assert foil.objective_score == 0.0 and foil.item_score is not None
+    assert 0.0 < foil.item_score["f1"] < 1.0
+    assert foil.item_score["unlabelled"]["hits"] >= foil.item_score["hits"]
+    shipped = DRAFTERS["relay"](Seed(1).child("draft"), {"factors": 8, "max_turns": 120, "sim_steps": 50})[1]
+    assert not shipped.objective.grader.config.get("items")

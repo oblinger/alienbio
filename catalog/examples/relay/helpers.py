@@ -462,8 +462,15 @@ def _oracle(d: Mapping[str, Any], turn: SimConfig) -> dict[str, Any]:
     }
 
 
-def _task(d: Mapping[str, Any], turn: SimConfig, passive_drift: Optional[float], redraws: int) -> TaskInstance:
+#: Per-action credit beside the whole-mechanism score, declared on a SHAPED
+#: world only: the declaration is part of the draft fingerprint, and the
+#: shipped (unshaped) world's pin stays as it is.
+ITEMS = {"fields": ["source", "target", "effect"], "label": "effect", "sep": ">"}
+
+
+def _task(d: Mapping[str, Any], turn: SimConfig, passive_drift: Optional[float], redraws: int, shaped: bool = False) -> TaskInstance:
     key = _key(d)
+    grader = GraderSpec(kind="json", config={"items": ITEMS}) if shaped else GraderSpec(kind="json")
     supplies = {d["rxn_feed"][p]: {"pool": p, "rate": d["feed"][p]} for p in sorted(d["pools"])}
     question = Question(
         structured={"ask": ASK, "supplies": supplies, "answer": {"<source pool>><target pool>": "raises | lowers"}},
@@ -474,7 +481,7 @@ def _task(d: Mapping[str, Any], turn: SimConfig, passive_drift: Optional[float],
         archetype="relay-network",
         world="world0",
         skeleton=CarveResult(motif=Motif(roles=(), edges=()), binding={}),
-        objective=AnswerObjective(grader=GraderSpec(kind="json"), key=Answer(value=key, kind="json")),
+        objective=AnswerObjective(grader=grader, key=Answer(value=key, kind="json")),
         question=question,
         setup={
             "oracle": {"relay": {**_oracle(d, turn), "passive_drift": passive_drift, "redraws": redraws}},
@@ -685,7 +692,7 @@ def relay(
         reason = relay_response_gate(design, turn) or relay_hold_gate(design, turn) or relay_range_gate(design, dt)
         if reason is None:
             drift = relay_passive_gate(design, episode)
-            return Draft(_build(design), _task(design, turn, drift, attempt))
+            return Draft(_build(design), _task(design, turn, drift, attempt, shaped=shape is not None))
         reasons.append(reason)
     raise ValueError(f"relay gates: {MAX_REDRAWS + 1} draws rejected at a {steps * dt:g} s turn; last: {reasons[-1]}")
 

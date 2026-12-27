@@ -53,7 +53,7 @@ PINS = {
     # Bench world 2, pinned after burn-worlds (per-seed pool order, _settle at rest) landed.
     "catalog/examples/relay/relay.yaml": "e473f8de4217fa588e8523262977e561138f18606ddba5c02a1ce38803160d8f",
     # Row 1455: the same network drawn to an exact shape, a new spec beside relay.yaml.
-    "catalog/examples/relay/relay-shaped.yaml": "9688a3015554237c384f98cadbd89ba03119c01e18ab5c091bcb7e1f3a696ea3",
+    "catalog/examples/relay/relay-shaped.yaml": "af99c22582b7d7d3e884189f1b69a18ea0d863e56c5b58b1e7138c363dbc7d3c",
 }
 
 
