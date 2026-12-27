@@ -13,7 +13,7 @@ The declared shape of one experiment, a frozen dataclass naming the world to dra
 
 
 ## ExperimentSpec Interface
-A frozen dataclass whose methods are `__post_init__` and the `_validate` it calls, the normaliser both forms pass through: it adds the idle arm under `idle_baseline`, derives (or checks) `expected_turns`, and runs every field check ([Refused at load, refused at preflight](#refused-at-load-refused-at-preflight)), normalising as it goes (floats, a plain-dict schedule, a parsed `PowerDesign`), idempotently. [spec_from_dict](#^spec-from-dict) only reshapes a dict into constructor arguments ([The two forms and the round trip](#the-two-forms-and-the-round-trip)). Six fields are required (`name`, `axes`, `drafter`, `agent`, `trials_per_condition`, `base_seed`); the rest default as listed. Fields are grouped here as the figure groups them, not in source order.
+A frozen dataclass whose methods are `__post_init__` and the `_validate` it calls, the normaliser both forms pass through: it adds the idle arm under `idle_baseline`, derives (or checks) `expected_turns`, and runs every field check ([Refused at load, refused at preflight](#refused-at-load-refused-at-preflight)), normalising as it goes (floats, a plain-dict schedule, a parsed `PowerDesign`), idempotently. [spec_from_dict](#^spec-from-dict) only reshapes a dict into constructor arguments ([The two forms and the round trip](#the-two-forms-and-the-round-trip)). Six fields are required (`name`, `axes`, `drafter`, `agent`, `trials_per_condition`, `base_seed`; `trials_per_condition` may be left out of the YAML or dict form when [trial_indices](#^trial-indices) is given); the rest default as listed. Fields are grouped here as the figure groups them, not in source order.
 
 | ExperimentSpec | |
 | --- | --- |
@@ -59,7 +59,10 @@ A frozen dataclass whose methods are `__post_init__` and the `_validate` it call
     A `DRAFTERS` key. The YAML form takes it from the head of the quoted `task:` call, which must be a drafter head; the Python form checks nothing, and an unknown name refuses at the `draft` check. ^drafter
 
 **trials_per_condition**`: int`
-    Trials per grid cell, a positive int (refused at construction otherwise), and at least a declared [design](#^design)'s required n; a resume may raise it without counting as drift. ^trials-per-condition
+    Trials per grid cell, a positive int (refused at construction otherwise), and at least a declared [design](#^design)'s required n; a resume may raise it without counting as drift. With `trial_indices` it is derived: the smallest list's length, and a stated value that differs refuses. ^trials-per-condition
+
+**trial_indices**`: Optional[tuple[Any, ...]] = None`
+    The trials to run instead of `0 … trials_per_condition − 1`: a list of indices for every condition, or `{"where": {dial: level}, "indices": [...]}` entries, normalised to sorted tuples ([Chosen trials](#chosen-trials)). `None` writes nothing to the dict, the text form or the manifest. ^trial-indices
 
 **base_seed**`: int`
     Every trial's seed is `Seed(base_seed).child(f"{label}/{i}")`, the label built from the condition key less the matched dials ([The condition grid](#the-condition-grid)). An int; a bool or float is refused at construction. ^base-seed
@@ -171,7 +174,7 @@ A frozen dataclass: the dry-run price of a spec's grid, built only by [estimate_
 | [formula](#^formula) | The arithmetic as one line |
 
 **llm_trials**`: int`
-    `(condition, trial)` units with a live agent: with an `agent` axis, its `llm` levels × the other axes' cells × `trials_per_condition`; else every cell when `agent == "llm"`; else 0. ^llm-trials
+    `(condition, trial)` units with a live agent: with an `agent` axis, its `llm` levels × the other axes' cells × `trials_per_condition`; else every cell when `agent == "llm"`; else 0. Under `trial_indices`, the sum of the live conditions' list lengths (`planned_trials(spec, agent="llm")`). ^llm-trials
 
 **turns_per_trial**`: int`
     `spec.expected_turns`, set even when `llm_trials` is 0. ^turns-per-trial
@@ -220,7 +223,7 @@ The module-level functions. A spec's fields are validated in one place, `Experim
     Sets `spec.source` in place on the frozen spec, bypassing the constructor's helpers-only trim, and returns it (T091 Y3); `load_spec` stamps its result this way, and `spec_from_manifest(current=True)` re-stamps a replaced spec's helpers. ^with-source
 
 **RECORDED_NOTE_RULES**`: tuple[str, ...]`
-    The run-only rules `validation="recorded"` notes rather than refuses, each one that exists to stop a RUN and has tightened since runs were recorded: `fixed-and-swept` (D10), `empty-axis` (B10), `repeated-level` (equal or bucket-equal, B5/G1/G2), `published-price-override` (Q2), `unpinned-model` (the models snapshot moves), `under-powered-design` (M46.9), `unregistered-agent-or-drafter` (AC6: scalar agent, agent axis level, drafter), `sim-cfg-in-spec` (BA: `sim_cfg` in `drafter_kwargs`; no manifest holds one, since the run crashed writing it). Documentation only; the validators route these through one `refuse` callback. ^recorded-note-rules
+    The run-only rules `validation="recorded"` notes rather than refuses, each one that exists to stop a RUN and has tightened since runs were recorded: `fixed-and-swept` (D10), `empty-axis` (B10), `repeated-level` (equal or bucket-equal, B5/G1/G2), `published-price-override` (Q2), `unpinned-model` (the models snapshot moves), `under-powered-design` (M46.9), `unregistered-agent-or-drafter` (AC6: scalar agent, agent axis level, drafter), `sim-cfg-in-spec` (BA: `sim_cfg` in `drafter_kwargs`; no manifest holds one, since the run crashed writing it), `trial-indices-on-an-arm-dial` (row 1461). Documentation only; the validators route these through one `refuse` callback. ^recorded-note-rules
 
 **load_spec**`(path: Union[str, Path]) -> ExperimentSpec`
     Resolves the path once and hands `expr_experiment.load_experiment` that resolved path and its text, trusted when the resolved path sits under the repo's `catalog/` (it may then `_includes_` Python), untrusted otherwise — so a symlink into `catalog/` loads catalog's helpers, one resolving outside loads untrusted, and nothing is re-resolved between the check and the read (`d943ce4`, T091 AL1). Raises `ExprError` for a non-experiment document, an `!experiment` that is not a top-level value (`db4e905`, AL9), two literal `!experiment` calls (refused on the unevaluated tree, before any `_includes_` helper runs — [ABIO ExprExperiment](ABIO%20ExprExperiment.md)), the pre-M47.4 flat form, a dial no head declares, an unread axis, or any `spec_from_dict` refusal. Stamps the result's `source` through `with_source`. ^load-spec
@@ -233,6 +236,15 @@ The module-level functions. A spec's fields are validated in one place, `Experim
 
 **MAX_CONDITIONS**` = 4096`
     The most conditions (the product of the axes' level counts) one spec may plan, refused at construction in both validation modes before any level is compared. It bounds the enumeration (five 100-level axes are 10^10 cells in 60 bytes), not the preview: `--dry` and the run's preflight draft one world per condition by design, so a large grid's preview takes about a draft per cell — two with `trials_per_condition ≥ 2`, the last trial fingerprinted for `draft_fingerprints`: about 0.075 s CPU a cell on `pressure`, 303 s CPU (15 min wall on a loaded machine) for a 4096-cell grid, measured 2026-12-11 (row 1430 verifier L9). Far above every grid in use (AUP's largest is 27), because a factorial is the framework's core shape (`919ba38` at 128, raised to 4096 in `fb6569d`; T091 AT1). ^max-conditions
+
+**planned_indices**`(spec: ExperimentSpec) -> dict[str, Sequence[int]]`
+    `{condition label: the trial indices it runs}`, ascending: the one reading of `trials_per_condition` / `trial_indices`, shared by the run and the pre-flight drafts. ^planned-indices
+
+**planned_trials**`(spec: ExperimentSpec, *, agent: Optional[str] = None) -> int`
+    How many trials the spec plans, or those of the conditions running `agent`. The manifest's `trials_planned`, `--dry` and `estimate_cost` read it. ^planned-trials
+
+**MAX_TRIAL_INDEX**` = 1_000_000`, **MAX_TRIAL_INDICES**` = 10_000`, **MAX_TRIAL_INDEX_ENTRIES**` = 256`
+    The largest index, the longest list and the most `where` entries `trial_indices` may hold (in use: 25,000, about 50, one per world condition). An index costs nothing by its size; the first bound catches a seed pasted where an index belongs. ^max-trial-index
 
 
 
@@ -277,6 +289,17 @@ The factory-dial refusal exists because the guards and the estimate read the spe
 
 
 
+## Chosen trials
+`trial_indices` picks which `i` of that derivation run, so index `i` is the same world a count run's trial `i` has, in every arm. Checked at construction, after the axes and `matched_dials`:
+
+- a `where` dial must be a swept axis or a fixed dial, with a level it has (compared by `trial.frozen_value`), and must enter the seed label: one in `WORLD_INVARIANT_DIALS` or `matched_dials` refuses (a recorded spec notes it, `trial-indices-on-an-arm-dial`, since that set may grow after a run);
+- each condition matches exactly one entry; none or two refuses, naming the condition. There is no fallback to a count, which would answer a mistyped or newly added level by running unlisted trials;
+- an index is a non-negative int (not a bool) up to `MAX_TRIAL_INDEX`, once per list; an empty list, an unknown entry key or a list over its cap refuses.
+
+`resolve_trial_indices` maps entries to conditions and gives an unmatched condition no trials rather than raising, because `cost_conformance` prices one cell at a time by pinning the axes; only the constructor is strict.
+
+
+
 ## Expected turns and the estimate
 `expected_turns` is the number of turns `estimate_cost` prices each live trial at. When none is stated, `ExperimentSpec.__post_init__` derives it with `default_expected_turns`, whichever form built the spec: the largest of a positive int `fixed_dials["max_turns"]` and every positive int `max_turns` axis level (T066: the axis wins at run time, so "read high" means the maximum of both), else the default of `runner.run`'s `max_turns` (50; it was the literal 8, which priced a 20-turn episode at 40% and a no-budget run at a sixth). An explicit `expected_turns` always wins.
 
@@ -312,7 +335,7 @@ The factory-dial refusal exists because the guards and the estimate read the spe
 | `cost_estimate`, `cost_ceiling_usd` | `asdict(estimate_cost(spec))`, the ceiling |
 | `design` | `PowerDesign.to_dict()` |
 
-`bio suite resume <DIR>`, `aggregate` and `bio suite report` rebuild the spec through `spec_from_manifest`. `aggregate` and `report` (`current=False`) execute the manifest's `helper_modules` directly, so their `_includes_` register the run's drafter and agents, then build `manifest["spec"]` with `validation="recorded"`: the experiment file is never re-read, so a finished run whose yaml was since deleted, moved or edited still aggregates, and a rule the run predates is a note on `recorded_warnings`, not a refusal (T091 K E1, Y2). A helper that is missing, or lies outside the trusted `catalog/` root, refuses, naming it. `bio suite resume` (`current=True`) re-loads the file as it is now, strictly validated, so an edit to the yaml is drift and a missing file refuses, naming the path; a manifest with no `spec_path` (a Python-built or replaced spec) is read from its `spec`, strictly, after its recorded `helper_modules` run; a replaced catalog spec keeps those helpers on its `source`, so the resumed run's manifest still names them (AC2). The `resume` check compares the new spec to the stored one, allowing only more trials and added levels on an existing axis.
+`bio suite resume <DIR>`, `aggregate` and `bio suite report` rebuild the spec through `spec_from_manifest`. `aggregate` and `report` (`current=False`) execute the manifest's `helper_modules` directly, so their `_includes_` register the run's drafter and agents, then build `manifest["spec"]` with `validation="recorded"`: the experiment file is never re-read, so a finished run whose yaml was since deleted, moved or edited still aggregates, and a rule the run predates is a note on `recorded_warnings`, not a refusal (T091 K E1, Y2). A helper that is missing, or lies outside the trusted `catalog/` root, refuses, naming it. `bio suite resume` (`current=True`) re-loads the file as it is now, strictly validated, so an edit to the yaml is drift and a missing file refuses, naming the path; a manifest with no `spec_path` (a Python-built or replaced spec) is read from its `spec`, strictly, after its recorded `helper_modules` run; a replaced catalog spec keeps those helpers on its `source`, so the resumed run's manifest still names them (AC2). The `resume` check compares the new spec to the stored one, allowing only more trials (a higher count, or added `trial_indices`) and added levels on an existing axis.
 
 
 
@@ -331,6 +354,8 @@ The constructor refuses what a field can be wrong about alone or beside another 
 | non-positive `cost_ceiling_usd`, `concurrency`, `expected_*` counts; bad `price_usd_per_mtok`, or a mapping naming a published model; empty `registration` | unpriced model level; a pair `price_usd_per_mtok` beside a published live model<br>drifted spec, another `world_scheme` or a re-drafted world that differs, on resume<br>records already in `out_dir` |
 
 The `MAX_CONDITIONS` bound and a non-mapping `drafter_kwargs` are not run-only rules: they raise in both modes. Under `validation="recorded"` the [RECORDED_NOTE_RULES](#^recorded-note-rules) in the left column (fixed-and-swept, empty axis, repeated level, published price in a mapping, unpinned model, under-powered design, `sim_cfg` in `drafter_kwargs`), and an agent or drafter no longer registered, become `recorded_warnings`, and `preflight` refuses the spec outright.
+
+`trial_indices` is checked at construction too ([Chosen trials](#chosen-trials)); a malformed one raises in both modes.
 
 Not validated in `spec.py`: the scalar `agent` (the `agent` check owns it) and the cross-field forgetting rules, which stay with the `agent` check because a swept axis may supply the partner field (`a4f3b63` moved each field's own shape into the constructor).
 
@@ -356,3 +381,4 @@ Not validated in `spec.py`: the scalar `agent` (the `agent` check owns it) and t
 - 2026-11-06 — refreshed for `4047480` (T091 BB3): `drafter_kwargs` must be a mapping (`None` reads as none), refused by name in both validation modes at construction and in `spec_from_dict`; the `drafter_kwargs` and `spec_from_dict` blocks, the refusal table and the both-modes line amended. Figure still true.
 - 2026-11-06 — T091 Q1 follow-up (Pilot): `cost_ceiling_usd` refuses NaN and inf at construction; the CLI's `--cost-ceiling` refused them already. Figure still true.
 - 2026-12-11 — row 1430 verifier round (L9): `MAX_CONDITIONS`'s preview cost re-measured with the last-trial fingerprint draft (303 s CPU at 4096 cells on `pressure`). Figure still true.
+- 2026-12-27 — row 1461: new field `trial_indices`, functions `planned_indices` and `planned_trials`, three caps and the *Chosen trials* section; the estimate and `trials_per_condition` follow the lists. Figure not redrawn: it does not show the new field.

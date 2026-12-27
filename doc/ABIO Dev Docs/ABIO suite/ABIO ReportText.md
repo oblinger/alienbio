@@ -61,7 +61,7 @@ Fixed, top to bottom; a family section prints only when its summary returns rows
 
 
 ## The design block
-Printed when the manifest carries `design` (`power.PowerDesign.to_dict`). The verdict is `ok` when the spec's `trials_per_condition` is at least `required_trials_per_condition`, and `UNDERPOWERED` otherwise, including when either is missing. `alpha_used` is `alpha / len(rmap.contrasts)` under `bonferroni`; it is printed and compared with nothing, since no p-value is computed anywhere in the report.
+Printed when the manifest carries `design` (`power.PowerDesign.to_dict`). The verdict is `ok` when the spec's `trials_per_condition` is at least `required_trials_per_condition`, and `UNDERPOWERED` otherwise, including when either is missing. Under `trial_indices` that count is the smallest list's length. `alpha_used` is `alpha / len(rmap.contrasts)` under `bonferroni`; it is printed and compared with nothing, since no p-value is computed anywhere in the report.
 
 The primary contrast pools every other swept dial but drops records with `agent == "idle"` from both sides unless the contrast's axis is `agent` (T088 report_text 1). Every catalog spec that declares one also sets `idle_baseline: true`; before the fix the idle twin sat on both sides: two live trials per side at scores 0/0.1 and 1/0.9 give `d = 12.7`, and adding two idle zeros per side read `d = 1.15` from the same live arm.
 

@@ -58,7 +58,7 @@ Hypotheses for the latent-bug pass (T051 box 4).
 
 | HYPOTHESIS | Why it would be quiet | Where |
 | --- | --- | --- |
-| ~~Resume after an edited axis~~ | Fixed `41e132f`: `preflight`'s `resume` check (`_resume_spec_drift`) refuses a spec that drifted from the manifest before any line is reused; only more `trials_per_condition` or added axis levels may change | `guards.py` `_resume_spec_drift` |
+| ~~Resume after an edited axis~~ | Fixed `41e132f`: `preflight`'s `resume` check (`_resume_spec_drift`) refuses a spec that drifted from the manifest before any line is reused; only more `trials_per_condition`, more `trial_indices` or added axis levels may change | `guards.py` `_resume_spec_drift` |
 | Resume overwrites the manifest hash | the manifest is rebuilt from the current spec, keeping only `started_at`; `aggregate` then re-keys everything through it | `experiment.py` ~2679–2687, ~2804 |
 | ~~Pricing falls back to `PINNED_MODEL`~~ | Fixed `0d20f64` (T051 box 4): `estimate_cost` prices every `model`-axis level and an unpriced level refuses at the `price` check, before spend | `spec.py` `estimate_cost` |
 | ~~`expected_turns` falls through to the literal 8~~ | Fixed `0d20f64` (T051 box 4): with no budget declared it is the runner's `max_turns` default (50) | `spec.py` `default_expected_turns` |

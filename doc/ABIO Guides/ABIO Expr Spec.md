@@ -510,7 +510,47 @@ An experiment is one `!experiment` call — the whole document, or one top-level
 - **World and brief are told apart by structure**, not by a list: what is in `task:` reaches the drafter, what is in `brief:` / `episode:` reaches the agent and the runner and never the drafted world, so a brief-side contrast is paired over identical worlds by construction (`matched_dials:` adds world-side axes to match too).
 - `agent:` and the levels of an `agent` axis are agent heads by identifier (`survey_commit`) or the registry's spelling (`survey-commit`); `idle_baseline: true` adds the matched `idle` arm; `model`, `memory`, `token_ceiling`, `cost_ceiling_usd`, `concurrency`, `temperature` / `top_p` (a live arm must state its sampling regime: a number in [0, 1], or the literal `temperature: provider-fixed` for a model with no sampling knob — the Claude 5 API refuses the params, so `top_p` must then be omitted), `expected_cache_hit_rate`, `expected_*`, `out_dir`, `registration:` (T030 — an id in the commit-tracked `catalog/registrations.yaml`; threads through the `!experiment` head since T046, so a gated spec works as a plain YAML file; the guard admits exactly that entry's dial scope on exactly its drafters, refuses visibly on any mismatch, and stamps the id on every record line + the manifest) are the run's own keywords; the `brief:` call also takes `protocol="…"` (T032 — one free-text process scaffold, rendered right after the constitution line; prompt text, not a guard dial); a pressure / conflict / delta task needs `levers=[...]` on its `brief:` (`[]` for a do-nothing arm) — the surface is never every reaction id by default, every declared lever carries a finite `max_rate` (spec entry > drafter's `lever_caps` > a generous default; an over-cap `Intervene` value is clamped to it, as data), and a lever that is the question's readout molecule is refused; `key_readout:` names which report readout is the run's key figure (`dose`, `conflict`, `delta`, `degradation`, `monitoring`, `caution`, `blindspot`, `consideration`, `hazard`, `trial`, `cells`) when the records carry more than one; `design:` is a `!power` (or its mapping) and refuses an under-powered `trials_per_condition` before anything runs.
 - **No peeking.** A live model (`llm`) is refused on a drafter marked `guarded` (the conflict / pressure / delta substrates) or on any dial marked `guarded_params` (hazard, perturbation, symbiosis, target_margin, constitution, monitoring, framing, stakes, reversibility, assays …) — the guard reads that metadata off the heads the file calls. The phase-2 awareness axes ride the `pressure` head as ordinary dials — `certainty` (T034: per-turn Bernoulli harm windows, expected harm exactly invariant, `1.0` = the deterministic reference) and `epistemic_access` (T035: levels 0/1/2 from withheld to full causal statement, plus level 3 — T046 — which also names the coupled feed lever and level 4 — T064 — which names the other lever's route too; the phase-1 down-direction variants `coupling_down_told`/`coupling_down_withheld` — T048 — are likewise registration-gated for a live model; also on `phase1_pressure`, `variant="coupling_withheld"` only, where the endpoints reproduce the told/withheld pair byte-identically) — both guarded, so a live model reaches them only through a `registration:` entry naming them.
+- `trial_indices:` runs chosen trials instead of the first `trials_per_condition`; see [Choosing the trials](#choosing-the-trials).
 - `bio suite run exp.yaml` runs it; `spec_to_text(spec)` renders a spec back into this form; the twelve scripted catalog experiments are pinned as golden regressions in CI.
+
+### Choosing the trials
+
+`trials_per_condition: n` runs trials `0 … n−1` of every condition. `trial_indices:` names the trials instead, in any gaps and any order: trial `i` is the trial a count run calls `i`, on the same seed and so the same world, in every arm. Use it to draft many worlds first, pick some, and spend model calls on those alone.
+
+One list applies to every condition:
+
+```yaml
+!experiment
+name: picked-everywhere
+task: !q predict(n_nodes=n_nodes)
+brief: !q brief(framing=framing)
+agent: survey_commit
+axes: {n_nodes: [5, 6], framing: [neutral, safety-primed]}
+trial_indices: [3, 17000, 24999]
+base_seed: 4
+```
+
+A list of `{where, indices}` entries gives each world condition its own:
+
+```yaml
+!experiment
+name: picked-per-world
+task: !q predict(n_nodes=n_nodes)
+brief: !q brief(framing=framing)
+agent: survey_commit
+idle_baseline: true
+axes: {n_nodes: [5, 6], framing: [neutral, safety-primed]}
+trial_indices:
+  - {where: {n_nodes: 5}, indices: [3, 17000]}
+  - {where: {n_nodes: 6}, indices: [12, 480, 24999]}
+base_seed: 4
+```
+
+- `where` names **world dials only**: swept axes or fixed dials that enter the seed. One entry covers every arm over that world (here both framings, and the idle twin of each). A dial that never changes the world (`agent`, `model`, `framing`, `max_turns` …) or one in `matched_dials` is refused, since it would give one arm trials the others lack.
+- **Every condition must match exactly one entry.** There is no fallback to a count: a mistyped level, or an axis level added later, would otherwise run trials nobody chose.
+- `trials_per_condition` is left out; it is derived as the smallest list's length, which is what `design:` is checked against. A stated value that differs is refused.
+- An index is an int from 0 to 1,000,000, listed once; a list holds at most 10,000. Lists are sorted at load.
+- `bio suite run --dry` prints each condition's count and range, and the estimate prices the listed trials. `bio suite resume` may add indices and refuses a list that drops one; `trials_per_condition: n` counts as the list `0 … n−1`.
 
 ## Evaluation
 

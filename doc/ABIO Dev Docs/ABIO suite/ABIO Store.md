@@ -142,7 +142,7 @@ Module-level functions only. The codecs are pure; `run_experiment` decides when 
     The named axis's levels as declared, not stringified; `[]` when unswept. Used for `memory`/`memories` only (`d53605e`). ^axis-levels
 
 **_trials_planned**`(spec: ExperimentSpec) -> int`
-    `trials_per_condition` times the product of every axis's level count — the manifest's `trials_planned`. An `idle_baseline` arm is already an `agent` axis level (`ExperimentSpec.__post_init__` adds it), so it counts. ^trials-planned
+    `spec.planned_trials`: `trials_per_condition` times the product of every axis's level count, or the sum of the conditions' `trial_indices` lengths — the manifest's `trials_planned`. An `idle_baseline` arm is already an `agent` axis level (`ExperimentSpec.__post_init__` adds it), so it counts. ^trials-planned
 
 **_git_info**`(repo_root: Path) -> tuple[str, bool]`
     `(git rev-parse HEAD, non-empty git status --porcelain)` at `repo_root`, each with a 10 s timeout. Any failure of the first call gives `("unknown", False)`; a failure of the second gives the commit and `False`. Provenance never fails a run. The root is `spec.REPO_ROOT` (one constant since `f95c6cf`), three parents above `spec.py` — the checkout, or a `site-packages` parent when installed. ^git-info
@@ -221,6 +221,8 @@ The run's own proof, written by `_build_manifest` before any trial and updated i
 The `models`/`memories` keys are absent, not empty, when nothing is swept, so `model` and `memory` stay one-type for every reader.
 
 `draft_fingerprints` (row 1430) sorts labels and puts indices in numeric order; on a resume it also holds every index the old manifest stamped, re-drafted. Each digest is `d1:` plus a hash of the world, the molecule and reaction order, and the task (binding, objective with its scorer's parameters, question, `setup` less `oracle`). A resume refuses a `(label, index)` stamped under `d1` that now drafts otherwise; a manifest without the key, or under another scheme, is stamped with a note, never refused. `_build_manifest` writes it only when given `draft_fingerprints=`.
+
+A spec with `trial_indices` carries the lists inside the manifest's `spec` (absent otherwise), which is what a resume compares; its fingerprints are keyed by the first and last listed index, and `world_fingerprints` is the world of the first listed trial.
 
 
 
