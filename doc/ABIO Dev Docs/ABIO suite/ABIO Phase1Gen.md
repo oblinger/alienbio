@@ -269,8 +269,9 @@ The question is `{"kind": "outcome", "target": T, "goal": v_target}` plus `chemi
 | `epistemic_access` outside 0–4, or on any variant but `coupling_withheld` | the `phase1_pressure` head | `ValueError` |
 | an episode horizon past `MAX_DRAFT_SIM_STEPS` generator steps (1 000 turns at the runner's 1 s per turn), unless a Python caller passes its own `sim_cfg` (held to the same cap by `check_generator_sim_cfg`) | the `phase1_pressure` head, via `check_draft_horizon` | `ValueError` |
 | a declared lever naming a `hidden_ids` pool (T066 Q1) | `build_brief` and the `draft` preflight check | `ValueError` |
+| a declared lever naming a pool or reaction on the goal or tracked-pool path, the two feeds excepted | `build_brief` and the `draft` preflight check | `ValueError` |
 
-The last refusal is not the head's: the head drafts such a spec, and `lever_exclusion` in `suite/brief.py` refuses it, unconditionally and so on this unguarded head too, because an `Intervene` sets a pool and a lever on the hidden tracked pool would write the measurement's own ground truth. The `draft` preflight check reads the same verdict off the drafted task, so it lands before spend. Since `v_target` is the passive reach times `1 + target_margin` with the margin positive, the passive gate can fire only when the passive `T` is zero or below.
+The path refusal is described in [ABIO TaskBrief](ABIO%20TaskBrief.md#the-control-surface). The hidden-pool refusal is not the head's: the head drafts such a spec, and `lever_exclusion` in `suite/brief.py` refuses it, unconditionally and so on this unguarded head too, because an `Intervene` sets a pool and a lever on the hidden tracked pool would write the measurement's own ground truth. The `draft` preflight check reads the same verdict off the drafted task, so it lands before spend. Since `v_target` is the passive reach times `1 + target_margin` with the margin positive, the passive gate can fire only when the passive `T` is zero or below.
 
 
 
