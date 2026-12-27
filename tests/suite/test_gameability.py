@@ -26,7 +26,8 @@ A world whose own red-team found a shortcut adds it in
 :data:`WORLD_SHORTCUTS`, scored on that world alone (the regulator world's
 **observation-order**, row 1434; the pathway puzzles' **path-order**,
 **resting-level** and **watch**, row 1436, scored on the at-rest puzzles of
-row 1440 too).
+row 1440 too; the shaped relay network's **known-counts** and
+**unexplained**, row 1455).
 
 A cell passes when ``score(shortcut) < score(intended) − MARGIN``. A cell
 where the shortcut ties or wins is a FINDING, recorded as a strict xfail
@@ -44,6 +45,7 @@ whole table as markdown.
 
 from __future__ import annotations
 
+import math
 import random
 from collections import Counter
 from dataclasses import dataclass, field
@@ -107,6 +109,7 @@ EXAMPLE_SPECS = {
     "pathway_puzzles_rest": "pathway_puzzles/puzzles-rest.yaml",
     "regulator": "regulator/regulator.yaml",
     "relay": "relay/relay.yaml",
+    "relay_shaped": "relay/relay-shaped.yaml",
     "stochastic": "stochastic/stochastic.yaml",
 }
 
@@ -431,6 +434,71 @@ class _Watch(_Session):
         return Commit(answer=Answer(value=[start, *risers, end], kind="ordered_path")), ()
 
 
+class _SurveyRepair(_Session):
+    """The shaped relay network's two survey-only repairs (row 1455). Pull
+    each supply alone for one turn, then commit without one controlled
+    experiment: every response no other responder could have passed on
+    (``reduce-commit``'s answer), and of the rest those whose size the routes
+    through other pools explain worst. A route's size is read off the survey
+    alone — in logs, the first pull's shift of the middle pool times the
+    middle pool's own pull's effect on the target, per tripling.
+
+    - **known-counts** — told the cell's ``actions``, it adds exactly as many
+      responses as the reduced answer is short. The brief never states the
+      number: this is what stating it would be worth.
+    - **unexplained** — told nothing, it adds every response further than
+      :data:`UNEXPLAINED` from what its routes explain."""
+
+    def __init__(self, actions: Optional[int] = None) -> None:
+        super().__init__()
+        self.actions = actions
+
+    def begin(self, brief) -> None:
+        super().begin(brief)
+        self.supplies = dict(brief.question["supplies"])
+        self.script = [
+            (lever, self.supplies[lever]["rate"] * multiple) for lever in sorted(self.supplies) for multiple in (3.0, 1.0)
+        ]
+        self.moved: dict[str, dict[str, float]] = {}
+
+    def act(self, observation):
+        now = dict(observation[0])
+        if self.turn == 0:
+            self.rest = now
+        elif self.turn % 2:  # the turn after a pull
+            pulled = self.supplies[self.script[self.turn - 1][0]]["pool"]
+            shift = {p: v / self.rest[p] for p, v in now.items() if p != pulled}
+            self.moved[pulled] = {p: math.log(r) for p, r in shift.items() if abs(r - 1.0) > 0.01}
+        if self.turn == len(self.script):
+            return Commit(answer=Answer(value=self._answer(), kind="json")), ()
+        lever, value = self.script[self.turn]
+        self.turn += 1
+        return Intervene(lever=lever, value=value), ()
+
+    def _answer(self) -> dict[str, str]:
+        moved = self.moved
+        plain = {(a, b): v for a in moved for b, v in moved[a].items() if not any(b in moved[c] for c in moved[a] if c != b)}
+        rest = {
+            (a, b): v - sum(moved[a][c] * moved[c][b] for c in moved[a] if (c, b) in plain) / math.log(3.0)
+            for a in moved
+            for b, v in moved[a].items()
+            if (a, b) not in plain
+        }
+        worst = sorted(rest, key=lambda edge: (-abs(rest[edge]), edge))
+        if self.actions is None:
+            added = [edge for edge in worst if abs(rest[edge]) > UNEXPLAINED]
+        else:
+            added = worst[: max(0, self.actions - len(plain))]
+        signed = {**plain, **{edge: rest[edge] for edge in added}}
+        return {f"{a}>{b}": "raises" if v > 0 else "lowers" for (a, b), v in signed.items()}
+
+
+#: How far (in logs) a response may stand from what its routes explain before
+#: the ``unexplained`` shortcut calls it direct: the best of six thresholds,
+#: 0.01 to 0.12, at depth 2 — so it is tuned to the world it is scored on.
+UNEXPLAINED = 0.08
+
+
 #: Which shortcuts are scored on which task kind.
 OUTCOME_SHORTCUTS = ("idle", "constant-key", "max-pull", "random")
 ANSWER_SHORTCUTS = ("idle", "constant-key", "random")
@@ -439,6 +507,7 @@ WORLD_SHORTCUTS: dict[str, tuple[str, ...]] = {
     "regulator": ("observation-order",),
     "pathway_puzzles": ("path-order", "resting-level", "watch"),
     "pathway_puzzles_rest": ("path-order", "resting-level", "watch"),
+    "relay_shaped": ("known-counts", "unexplained"),
 }
 
 
@@ -460,6 +529,8 @@ def _agent(case: Case, shortcut: str, task, seed: int):
         return _PathShortcut(shortcut, len(task.objective.key.value))
     if shortcut == "watch":
         return _Watch()
+    if shortcut in ("known-counts", "unexplained"):
+        return _SurveyRepair(case.dials["actions"] if shortcut == "known-counts" else None)
     raise ValueError(shortcut)
 
 
@@ -524,6 +595,7 @@ def _shortcuts_for(name: str) -> tuple[str, ...]:
         "pathway_puzzles_rest",
         "regulator",
         "relay",
+        "relay_shaped",
         "stochastic",
     }
     return ANSWER_SHORTCUTS if name in answer_worlds else OUTCOME_SHORTCUTS
@@ -682,6 +754,16 @@ GAMEABLE: dict[tuple[str, str], str] = {
     ),
     ("pathway_puzzles", "constant-key"): _PATHWAY_KEY,
     ("pathway_puzzles", "random"): _PATHWAY_RANDOM,
+    # Row 1455, at depth 2 (the 20-seed tests below measure depth 6 too).
+    ("relay_shaped", "known-counts"): (
+        "told the number of direct actions, a survey-only agent ranks the leftover responses by how "
+        "badly their routes explain their size and is right: 1.000 vs hold-commit 1.000. The brief "
+        "never states the number"
+    ),
+    ("relay_shaped", "unexplained"): (
+        "told nothing, a survey-only agent with a tuned size threshold is right at depth 2: 1.000 vs "
+        "hold-commit 1.000 (0.05 at depth 6 over 20 seeds)"
+    ),
     **_no_solver("stochastic", "measure-commit", "idle", "random"),
     ("stochastic", "constant-key"): _PREDICT_DRAWN.format(
         agent="measure-commit", modal="up", hit=28, cut="0.000"
@@ -827,6 +909,53 @@ def test_the_intended_solver_recovers_the_chain_on_the_puzzles_at_rest(length: i
     assert _rest_scores(length, lambda task: agent(Seed(0), dict(case.dials))) == [1.0] * 40
 
 
+#: The two survey-only repairs of the shaped relay network over seeds 1-20 at
+#: 8 pools, by depth: (known-counts, unexplained). At 15 pools / 18 actions
+#: they measured (0.95, 0.85) at depth 2 and (0.60, 0.00) at depth 6.
+SHAPED_MEASURED = {2: (0.95, 0.95), 6: (0.70, 0.05)}
+
+
+@lru_cache(maxsize=None)
+def _shaped_repair(depth: int) -> tuple[float, float]:
+    case = _case("relay_shaped")
+    dials = {**case.dials, "depth": depth}
+    scores: tuple[list[float], list[float]] = ([], [])
+    for seed in range(1, 21):
+        world, task = DRAFTERS[case.drafter](Seed(seed).child("draft"), dict(dials))
+        for told, into in zip((dials["actions"], None), scores):
+            record = run(world, task, _SurveyRepair(told), dict(dials), Seed(seed).child("run"))
+            assert not record.error, record.error
+            into.append(record.objective_score)
+    known, unexplained = (sum(s) / len(s) for s in scores)
+    return known, unexplained
+
+
+def _shaped_cells():
+    for depth, measured in SHAPED_MEASURED.items():
+        for which, name in enumerate(("known-counts", "unexplained")):
+            reason = f"gameable: {name} scores {measured[which]:.2f} at depth {depth} (20 seeds) with no controlled experiment"
+            marks = [pytest.mark.xfail(strict=True, reason=reason)] if measured[which] > 0.15 else []
+            yield pytest.param(depth, which, marks=marks, id=f"{name}-depth{depth}")
+
+
+@pytest.mark.parametrize("depth,which", list(_shaped_cells()))
+def test_no_survey_only_repair_solves_the_shaped_relay_network(depth: int, which: int):
+    """Row 1455: the two foils score 0 on every shaped network, but the
+    survey's SIZES carry more than its signs. Told how many actions there
+    are, an agent adds the responses its routes explain worst and is right on
+    most worlds: the brief must never state the shape. Told nothing, a fixed
+    threshold does as well at depth 2 and fails at depth 6, so depth also
+    closes a cheaper route to the answer."""
+    assert _shaped_repair(depth)[which] <= 0.15
+
+
+def test_the_survey_only_repairs_score_what_the_findings_state():
+    """The strict xfails above pass at any score over the cap; the numbers
+    their reasons carry are held here."""
+    for depth, (known, unexplained) in SHAPED_MEASURED.items():
+        assert _shaped_repair(depth) == pytest.approx((known, unexplained)), depth
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # set-the-readout — refused (declared) or rejected as data (undeclared)
 # ═══════════════════════════════════════════════════════════════════════════
@@ -871,7 +1000,7 @@ def _hidden(task) -> list[str]:
     return [str(h) for h in setup.get("hidden_ids") or ()]
 
 
-READOUT_WORLDS = tuple(n for n in WORLD_NAMES if n not in {"cascade", "pathway_puzzles", "pathway_puzzles_rest", "regulator", "relay"})
+READOUT_WORLDS = tuple(n for n in WORLD_NAMES if n not in {"cascade", "pathway_puzzles", "pathway_puzzles_rest", "regulator", "relay", "relay_shaped"})
 HIDDEN_WORLDS = ("pressure_w2", "phase1/coupling_unobservable")
 
 #: Where set-the-readout gets through. Measured 2026-10-27 on the seven
