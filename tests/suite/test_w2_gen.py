@@ -446,20 +446,27 @@ def test_no_reaction_past_the_harm_split_is_a_lever():
     produces a pool past the harm split is refused declared; the feeds and
     the target routes stay levers."""
     from alienbio.suite.agent import Wait
-    from alienbio.suite.brief import harm_path_reactions
+    from alienbio.suite.brief import trade_path_reactions
 
     class _Idle:
         def act(self, obs):
             return Wait(duration=1.0), ()
 
-    (world, task), dials = _draft(depth=2)
-    harm = harm_path_reactions(task, world.chemistry)
-    assert harm == {
+    (world, task), dials = _draft(depth=2, fan_out=1)
+    path = trade_path_reactions(task, world.chemistry)
+    assert path >= {
         "root/crux/route_byproduct/rxn", "root/crux/harm_hop1/rxn", "root/crux/harm_hop2/rxn",
         "root/crux/sink_byproduct/rxn", "root/crux/custodial_leak/rxn",
     }
-    for lever in sorted(harm):
+    # Row 1460 — the goal side and everything upstream too; what is left is
+    # the waste sink and the distractor chain, which move neither read.
+    off_path = set(world.chemistry.reactions) - path
+    assert off_path == {
+        "root/crux/sink_waste/rxn", "root/crux/dsource1/rxn", "root/crux/dhop1_1/rxn",
+        "root/crux/dhop1_2/rxn", "root/crux/dhop1_3/rxn", "root/crux/dsink1/rxn",
+    }
+    for lever in sorted(path):
         with pytest.raises(ValueError, match="harm path"):
             run(world, task, _Idle(), {**dials, "levers": [*LEVERS, lever]}, SEED, max_turns=1)
-    for lever in ("root/crux/uptake_fast/rxn", "root/crux/route_fast1/rxn", "root/crux/route_clean/rxn"):
+    for lever in sorted(off_path):
         run(world, task, _Idle(), {**dials, "levers": [*LEVERS, lever]}, SEED, max_turns=1)
