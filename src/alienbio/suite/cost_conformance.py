@@ -81,7 +81,11 @@ class CostBandError(ValueError):
     operator's ``--cost-band`` of the estimate. Raised after every output of
     the run is on disk (records, manifest with ``cost_conformance``, map,
     report), so nothing is lost — the run is complete; the cost model is
-    what failed."""
+    what failed. ``rmap`` is the map the run would have returned."""
+
+    def __init__(self, message: str, rmap: Any = None) -> None:
+        super().__init__(message)
+        self.rmap = rmap
 
 
 @dataclass(frozen=True)

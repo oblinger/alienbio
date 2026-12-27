@@ -18,11 +18,13 @@ token and cost ceilings respected, our usage equal to the provider's. The
 fake pass also runs each arm with the scripted probe-answer agent, probes on
 and off, and fails unless transcript and actions are identical. A live
 pass runs only the arms the guards admit for a live model and names every
-skipped arm and why; it appends one line to --ledger, an INTERRUPTED one
-with the arms' recorded spend when it raises after an arm ran. The ledger
-must open for append before any arm runs; a write that still fails after
-the pass prints the line on stderr instead. Exit 0 pass, 1 a violation, an
-INCOMPLETE pass (the budget left an arm or a trial unrun) or a failed ledger
+skipped arm and why. The first reply saying the account has no credit ends
+the arms on that provider; they are listed as not run. The pass appends one
+line to --ledger, an INTERRUPTED one with the arms' recorded spend when it
+raises after an arm ran. The ledger must open for append before any arm
+runs; a write that still fails after the pass prints the line on stderr
+instead. Exit 0 pass, 1 a violation, an INCOMPLETE pass (the budget, or an
+account with no credit, left an arm or a trial unrun) or a failed ledger
 write, 2 a refusal — including an --inject pass in which no arm tripped the
 injected check (the injection did not fire, so it proved nothing).
 """

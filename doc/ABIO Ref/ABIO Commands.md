@@ -16,9 +16,9 @@ The reference for the `bio` CLI's four commands — `suite`, `report`, `test-mat
 | | `bio config test-key <provider>` | Check a key with one live call — billed for `anthropic`. |
 | | `bio config show` | Show the config, keys masked. There is no default agent or model setting: a run's model comes from its spec or `PINNED_MODEL`. |
 
-`bio suite run` and `bio suite resume` exit 1 when every landed trial is an error record. When only some are, they exit 0. Either way stderr shows one `error=<Class>: N` line per error class and the `bio suite resume <DIR>` command that retries them. A scripted arm's trials count as landed, so a run whose live trials all failed beside a clean scripted arm exits 0.
+`bio suite run` and `bio suite resume` exit 1 when every landed live-model trial is an error record. Scripted trials, the idle baseline's included, do not count; in a run where no live-model trial landed, every landed trial counts. When only some are errors, they exit 0. Either way stderr shows one `error=<Class>: N` line per error class and the `bio suite resume <DIR>` command that retries them.
 
-A provider account with no credit, or one that has reached its spend limit, stops the run at the first refused call. That call is not retried. A `stopped early (no_credit)` line names the provider, the records so far are kept, and `bio suite resume <DIR>` continues once the account has credit.
+A provider account with no credit, or one that has reached its spend limit, ends that provider's trials at the first refused call. That call is not retried. Trials already running can each be refused once, so at most `concurrency` calls are. Other providers' trials and scripted ones run on. A `stopped early (no_credit)` line names the provider and how many trials and conditions were skipped, the records so far are kept, and `bio suite resume <DIR>` runs the skipped trials once the account has credit. When the run is also outside its `--cost-band`, these lines print before that error.
 
 Every verb takes `--help`; `-v` goes before the command or after a `suite` verb.
 

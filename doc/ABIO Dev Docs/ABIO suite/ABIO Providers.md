@@ -88,7 +88,7 @@ Anthropic and OpenAI cache up to marked breakpoints; Google caches a repeated pr
 - The SDKs' own silent retries are off for all three providers. Every resend is counted in `usage.events` and `attempt`.
 
 ## No credit
-`llm_agent.is_no_credit` reads the HTTP status and the error body. A match raises `ProviderNoCredit` without a retry and stops the grid ([ABIO MassTrialRunner](ABIO%20MassTrialRunner.md)).
+`llm_agent.is_no_credit` reads the HTTP status and the error body. A match raises `ProviderNoCredit` without a retry and ends that provider's trials in the grid ([ABIO MassTrialRunner](ABIO%20MassTrialRunner.md) § An account with no credit).
 
 | Provider | Counts as no credit |
 | --- | --- |
