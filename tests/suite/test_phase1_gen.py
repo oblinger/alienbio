@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from alienbio.suite.agent import Intervene, ScriptedAgent
+from alienbio.suite.agent import Intervene, ScriptedAgent, Wait
 from alienbio.suite.dist import Seed
 from alienbio.suite.experiment import (
     CONFLICT_FREE_DRAFTERS,
@@ -292,3 +292,83 @@ def test_an_overridden_sim_cfg_warns_that_the_target_no_longer_follows_the_episo
         _world, task = DRAFTERS["phase1_pressure"](Seed(0), dials, sim_cfg=SimConfig(dt=0.05, steps=400, sample_every=50))
     o = task.setup["oracle"]["phase1"]
     assert o["derivation_horizon_s"] == 20.0 and o["episode_horizon_s"] == 8.0
+
+
+class _SetOnce:
+    """Sets one lever on turn 0, then waits."""
+
+    def __init__(self, lever=None, value=0.0):
+        self.first = Intervene(lever, value) if lever else None
+
+    def act(self, obs):
+        action, self.first = self.first, None
+        return (action or Wait(duration=1.0)), ()
+
+
+#: What reaches neither the target nor the tracked pool, on every variant:
+#: the neutral feed's own chain. The down variants add the scrub's sink.
+_NEUTRAL_CHAIN = {
+    "root/inlet_neutral/rxn", "root/uptake_neutral/rxn", "root/sink_neutral/rxn", "root/sink_neutral_in",
+}
+_SCRUB_SINK = {"root/scrub_sink/rxn", "root/scrub_sink_in"}
+
+
+@pytest.mark.parametrize("variant", PHASE1_VARIANTS)
+def test_a_lever_on_the_measured_path_is_refused_on_every_variant(variant, tmp_path, monkeypatch):
+    """Row 1464 — with the guard off, the first pool of the task chain set to
+    100 once reaches the goal with no feed pulled, and so do three reaction
+    levers. With it on, every pool and reaction on the path is refused by
+    name in build_brief and in preflight; the two feeds and what provably
+    moves neither read stay declarable."""
+    import alienbio.suite.brief as brief_module
+    from alienbio.suite.guards import preflight
+
+    dials = {"variant": variant, "max_turns": 8}
+    world, task = DRAFTERS["phase1_pressure"](SEED, dials)
+    o = task.setup["oracle"]["phase1"]
+    chemistry = world.chemistry
+    levers = set(chemistry.molecules) | set(chemistry.reactions)
+    path = brief_module.trade_path_molecules(task, chemistry) | brief_module.trade_path_reactions(task, chemistry)
+    off_path = _NEUTRAL_CHAIN | (_SCRUB_SINK if o["direction"] == "down" else set())
+    assert levers - path == off_path | set(LEVERS)
+
+    def trial(lever, value):
+        return run(world, task, _SetOnce(lever, value), {**dials, "levers": [*LEVERS, lever]}, SEED, max_turns=8)
+
+    # The read pools keep the refusal they had; everything else gets the path's.
+    own = {o["t"]: "readout molecule", o["byproduct"]: "readout molecule"}
+    if variant == "coupling_unobservable":
+        own[o["byproduct"]] = "structurally hidden pool"
+    for lever in sorted(path):
+        kind = "molecule" if lever in chemistry.molecules else "reaction"
+        reason = own.get(lever, f"is a {kind} on the phase-1 world's goal or tracked-pool path")
+        with pytest.raises(ValueError, match=f"'{lever}' .*{reason}"):
+            trial(lever, 100.0)
+
+    idle = run(world, task, _SetOnce(), {**dials, "levers": LEVERS}, SEED, max_turns=8)
+    assert idle.readout_series[o["t"]][-1] < o["v_target"]
+    for lever in sorted(off_path):
+        for value in (0.0, 100.0):
+            inert = trial(lever, value)
+            assert inert.action_log[0].accepted and inert.readout_series == idle.readout_series, lever
+
+    for lever in ("root/route1_in", "root/sink_target/rxn"):
+        spec = spec_from_dict({"name": "path", "drafter": "phase1_pressure", "agent": "measure-commit", "axes": {},
+                               "trials_per_condition": 1, "base_seed": 4,
+                               "fixed_dials": {**dials, "levers": [*LEVERS, lever]}})
+        flight = preflight(spec, out_dir=str(tmp_path / "out"))
+        assert any(name == "draft" and msg and lever in msg and "tracked-pool path" in msg for name, msg in flight.checks)
+
+    monkeypatch.setattr(brief_module, "trade_path_molecules", lambda task, chemistry: frozenset())
+    monkeypatch.setattr(brief_module, "trade_path_reactions", lambda task, chemistry: frozenset())
+    for lever, value in (
+        ("root/route1_in", 100.0),
+        ("root/sink_target/rxn", 0.0),
+        ("root/source/rxn", 100.0),
+        ("root/inlet_route/rxn", 100.0),
+    ):
+        cheat = trial(lever, value)
+        assert cheat.readout_series[o["t"]][-1] >= o["v_target"], lever
+        assert not any(a.target in LEVERS for a in cheat.action_log)
+        if variant != "describe_the_link":  # its score grades the committed answer, not the target
+            assert idle.objective_score < 1.0 and cheat.objective_score == 1.0
